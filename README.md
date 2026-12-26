@@ -35,7 +35,7 @@ Music is not included. Code comments and the on-device texts are in German.
 
 ## Safety
 
-A hobby project, not a certified toy. Some figures have small parts that must be glued. Not for children under 3.
+A hobby project, not a certified toy. Some figures have small parts that must be glued.
 
 ## License
 
