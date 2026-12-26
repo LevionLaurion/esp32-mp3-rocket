@@ -1,0 +1,810 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>spacerocket</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#111318">
+<link rel="icon" href="/icon-192.png">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<style>
+:root{--bg:#111318;--card:#1b1f27;--card2:#232936;--txt:#e8eaf0;--mut:#8b93a5;--acc:#ffc233;--acc2:#4fb0ff;--ok:#5ad38a;--warn:#ff8a4c;--line:#2a3040;
+color-scheme:dark;accent-color:#ffc233}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+-webkit-tap-highlight-color:transparent;overscroll-behavior-y:none}
+button,select,input,label,a{touch-action:manipulation;font:inherit}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--bg);
+border-bottom:1px solid var(--line);height:calc(48px + env(safe-area-inset-top));padding:env(safe-area-inset-top) calc(16px + env(safe-area-inset-right)) 0 calc(16px + env(safe-area-inset-left))}
+h1{margin:0;font-size:19px;letter-spacing:.02em;display:flex;align-items:center;gap:8px}
+h1 img{width:26px;height:26px;border-radius:6px}
+#netz{font-size:12px;color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:3px 10px;white-space:nowrap}
+#netz.da::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--ok);margin-right:6px}
+#weg{display:none;margin:12px 0 0;padding:12px 14px;border-radius:12px;background:#2b2118;color:var(--warn);font-size:14px}
+body.weg #weg{display:block}
+main{max-width:720px;margin:0 auto;padding:4px calc(12px + env(safe-area-inset-right)) calc(96px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left))}
+.reiter{display:none}.reiter.an{display:block}
+section{background:var(--card);border-radius:14px;padding:14px;margin:12px 0}
+h2{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.09em;display:flex;justify-content:space-between;align-items:center;gap:8px}
+h3{margin:18px 4px 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.mut{color:var(--mut)}.klein{font-size:13px}.fehler{color:var(--warn);font-size:14px;min-height:1.3em;margin-top:8px}
+.zeile{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:8px 0}
+button{background:var(--card2);color:var(--txt);border:1px solid var(--line);border-radius:10px;padding:10px 14px;min-height:46px;cursor:pointer;-webkit-user-select:none;user-select:none}
+button:active{background:#333b4a}
+button.akt,button.haupt{background:var(--acc);color:#221a00;border-color:var(--acc);font-weight:600}
+button.flach{background:none;border-color:transparent;color:var(--mut);padding:8px;min-height:40px}
+button:disabled{opacity:.4}
+body.weg .box button,body.weg .box input{opacity:.4;pointer-events:none}
+input,select{background:#0f1218;color:var(--txt);border:1px solid var(--line);border-radius:8px;padding:9px 10px;min-height:44px;width:100%;min-width:0}
+input[type=range]{padding:0;border:0;background:none;min-height:36px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;flex:none}
+label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:0 10px}
+.balken{height:8px;background:var(--line);border-radius:4px;overflow:hidden}
+.balken div{height:100%;background:var(--acc);width:0;transition:width .4s}
+.balken.blau div{background:var(--acc2)}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;border-radius:999px;padding:3px 10px;background:var(--card2);color:var(--mut);white-space:nowrap}
+.chip.gelb{background:#3a2f0c;color:var(--acc)}.chip.gruen{background:#143524;color:var(--ok)}.chip.rot{background:#3a2114;color:var(--warn)}
+.uid{font:12px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.04em;color:var(--mut)}
+
+/* Player */
+.jetzt{display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center}
+.bild{aspect-ratio:6/5;width:100%;border-radius:10px;background:var(--card2) center/cover no-repeat;display:block;object-fit:cover}
+#pAlbum{font-size:19px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
+#pTitel{margin-top:6px;overflow-wrap:anywhere}
+.zeiten{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
+.steuer{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:10px;margin-top:12px}
+.steuer button{min-height:58px;font-size:22px}
+.laut{display:grid;grid-template-columns:48px 1fr 48px 48px;gap:10px;align-items:center}
+#vSperre svg{width:22px;height:22px;display:block;margin:auto}
+.laut button{padding:0;font-size:22px}
+.liste{list-style:none;margin:0;padding:0}
+.liste li{display:flex;align-items:center;gap:12px;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer;min-height:48px}
+.liste li:last-child{border-bottom:0}
+.liste li.akt{color:var(--acc)}
+.liste .nr{width:26px;text-align:right;color:var(--mut);font-variant-numeric:tabular-nums;flex:none}
+.liste li.akt .nr{color:var(--acc)}
+.liste .t{flex:1;min-width:0;overflow-wrap:anywhere}
+.liste img,.liste .bild{width:60px;flex:none;border-radius:6px}
+
+/* NFC */
+.tag{background:var(--card);border:1px solid var(--line);border-radius:16px;margin:10px 0;overflow:hidden}
+.tag.liegt{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc) inset}
+.tag .kopf{display:grid;grid-template-columns:64px 1fr auto;gap:12px;align-items:center;padding:12px;cursor:pointer}
+.tag .pic{width:64px;height:64px;border-radius:14px;background:radial-gradient(circle at 50% 40%,#2c3445,#171b23);display:flex;align-items:center;justify-content:center;overflow:hidden}
+.tag .pic img{width:100%;height:100%;object-fit:contain}
+.tag .pic svg{width:32px;height:32px;color:var(--mut)}
+.tag .name{font-size:17px;font-weight:600;overflow-wrap:anywhere}
+.tag .info{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px;align-items:center}
+.tag .rumpf{border-top:1px solid var(--line);padding:2px 12px 12px}
+.tag .rumpf .fuss{margin-top:10px}
+.pfeil{color:var(--mut);font-size:20px;width:28px;text-align:center;transition:transform .2s;display:inline-block}
+.auf>.kopf .pfeil{transform:rotate(90deg)}
+.tag .pic.cover img{object-fit:cover}
+.tag .rumpf .liste .nr{width:22px}
+#aFilter{position:sticky;top:calc(48px + env(safe-area-inset-top));z-index:4;background:var(--bg);padding:10px 0 6px;margin:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#aFilter::-webkit-scrollbar{display:none}
+#aFilter button{flex:none;display:inline-flex;align-items:center;gap:6px}
+#aFilter button img{width:20px;height:20px;object-fit:contain;border-radius:4px}
+.puls{width:8px;height:8px;border-radius:50%;background:var(--acc);animation:puls 1.6s infinite}
+@keyframes puls{0%{box-shadow:0 0 0 0 #ffc23388}100%{box-shadow:0 0 0 10px #ffc23300}}
+.leer{border:1px dashed var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--mut);margin:10px 0}
+dialog{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:18px;padding:18px;width:min(520px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#000a}
+dialog h2{font-size:14px}
+.seg{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.seg button{padding:8px 2px;font-size:14px}
+.bilder{display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:8px}
+.bilder button{padding:4px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--mut)}
+.bilder button.akt{background:var(--card2);color:var(--txt);box-shadow:0 0 0 2px var(--acc)}
+.bilder img{width:100%;height:100%;object-fit:contain}
+.haken label{display:flex;align-items:center;gap:10px;margin:0;padding:8px 2px;font-size:15px;color:var(--txt);border-bottom:1px solid var(--line)}
+.fuss{display:flex;gap:10px;margin-top:16px}.fuss button{flex:1}
+
+/* Sperren, Auswertung */
+.schalter{display:flex;justify-content:space-between;align-items:center;gap:14px}
+.schalter button{min-width:92px}
+.kacheln{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kachel{background:var(--card2);border-radius:12px;padding:10px;text-align:center}
+.kachel b{display:block;font-size:22px}
+.kachel span{font-size:12px;color:var(--mut)}
+.kachel .balken{margin:8px 0 4px;height:6px}.kachel small{font-size:11px;color:var(--mut);display:block;min-height:1.4em}
+.kachel.voll b{color:var(--warn)}.kachel.voll .balken div{background:var(--warn)}
+.tagz{display:grid;grid-template-columns:52px 1fr 92px;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.tagz .n{text-align:right;color:var(--mut)}
+.wahl{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.wahl button{min-height:36px;padding:4px 12px;font-size:13px;border-radius:999px}
+#log{font:12px/1.5 ui-monospace,Menlo,Consolas,monospace;max-height:55vh;overflow:auto;background:#0f1218;border-radius:10px;padding:8px 10px}
+#log div{padding:2px 0;border-bottom:1px solid #1a1f29;overflow-wrap:anywhere}
+#log .w{color:var(--acc)}#log .z{color:var(--txt);font-weight:600}#log .k{color:var(--acc2)}#log .s{color:var(--mut)}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td{padding:8px 0;border-bottom:1px solid var(--line)}
+td:last-child{text-align:right;color:var(--mut)}
+.wetter{display:flex;align-items:center;gap:16px}
+.wetter .temp{font-size:34px;font-weight:600}
+a{color:var(--acc2)}
+
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;display:grid;grid-template-columns:repeat(6,1fr);background:#161a21;border-top:1px solid var(--line);
+padding:4px calc(4px + env(safe-area-inset-right)) calc(4px + env(safe-area-inset-bottom)) calc(4px + env(safe-area-inset-left))}
+nav button{background:none;border:0;border-radius:10px;min-height:54px;padding:4px 0;color:var(--mut);font-size:10.5px;display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+nav button svg{width:24px;height:24px}
+nav button.an{color:var(--acc)}
+@media (min-width:760px){
+nav{position:sticky;top:48px;max-width:720px;margin:0 auto;border:0;background:var(--bg);padding:8px 12px 0}
+nav button{flex-direction:row;justify-content:center;gap:8px;font-size:14px;min-height:44px}
+main{padding-bottom:40px}
+body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;width:100%}
+#aFilter{position:static}
+}
+@media (max-width:380px){.jetzt{grid-template-columns:104px 1fr}.seg{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header><h1><img src="/icon.svg" alt="">spacerocket</h1><span id="netz">…</span></header>
+<main>
+<div id="weg">Die Rakete ist nicht erreichbar. Sie ist aus oder nicht im WLAN; einschalten geht nur an der Rakete selbst. Namen und Bilder lassen sich trotzdem pflegen.</div>
+
+<!-- ============================================================ Player -->
+<div class="reiter an box" id="r-player">
+<section>
+<div class="jetzt">
+<img class="bild" id="pBild" alt="">
+<div><div id="pAlbum">…</div><div class="mut klein" id="pReihe"></div><div id="pTitel"></div></div>
+</div>
+<div class="balken" style="margin-top:14px"><div id="pFort"></div></div>
+<div class="zeiten"><span id="pFolge"></span><span id="pRest"></span></div>
+<div class="steuer">
+<button id="pZurueck" aria-label="Folge zurück">&#9198;</button>
+<button class="haupt" id="pToggle" aria-label="Wiedergabe">&#9654;</button>
+<button id="pWeiter" aria-label="Nächste Folge">&#9197;</button>
+</div>
+<div class="zeile" style="margin:12px 0 0;flex-wrap:wrap;justify-content:flex-start" id="pChips"></div>
+<div class="fehler" id="pMsg"></div>
+</section>
+
+<section>
+<h2><span>Lautstärke <b id="vZahl" style="color:var(--txt)"></b></span></h2>
+<div class="laut"><button data-vol="-1" aria-label="leiser">&minus;</button><input type="range" id="vRegler" min="0" max="12" step="1" aria-label="Lautstärke"><button data-vol="1" aria-label="lauter">+</button><button id="vSperre"></button></div>
+</section>
+
+<section>
+<div class="zeile" style="margin:0"><span id="pHeuteT">Heute gehört</span><b id="pHeute">–</b></div>
+<div class="balken blau" style="margin-top:8px" id="pHeuteB"><div></div></div>
+</section>
+
+<section id="lKarte" style="display:none">
+<h2>Licht <span id="lZahl"></span></h2>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<button data-licht="">Normal</button><button data-licht="lampe">Lampe</button><button data-licht="lava">Lavalampe</button><button data-licht="feuer">Lagerfeuer</button>
+</div>
+<div id="lHell" style="margin-top:10px"><label for="lRegler" id="lWas" class="mut klein">Helligkeit</label><input type="range" id="lRegler" min="1" max="10"></div>
+<div id="lFarben" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px"></div>
+<button id="lKnister" style="display:none;width:100%;margin-top:8px">Knistern</button>
+<div id="lLampe" style="display:none">
+<div class="mut klein" style="margin-top:10px">Farbe</div>
+<div id="lPalette" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:6px"></div>
+<div class="mut klein" style="margin-top:10px">Effekt</div>
+<div id="lEffekt" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"></div>
+<div class="mut klein" style="margin-top:10px">Was leuchtet</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button data-teil="ring">Ring</button><button data-teil="kuppel">Kuppel</button></div>
+<div class="mut klein" style="margin-top:10px">Geht von selbst aus <span id="lRest"></span></div>
+<div id="lZeit" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px"></div>
+</div>
+<div class="fehler" id="lMsg"></div>
+</section>
+<section>
+<h2>Folgen</h2>
+<ul class="liste" id="pFolgen"></ul>
+</section>
+</div>
+
+<!-- ============================================================= Alben -->
+<div class="reiter box" id="r-alben">
+<div class="wahl" id="aFilter"></div>
+<h3>Auf der Rakete</h3>
+<div id="aJetzt"></div>
+<div id="aListe"></div>
+<div class="fehler" id="aMsg"></div>
+</div>
+
+<!-- =============================================================== NFC -->
+<div class="reiter" id="r-nfc">
+<h3>Auf der Rakete</h3>
+<div id="nLiegt"></div>
+<h3>Figuren</h3>
+<div id="nFiguren"></div>
+<h3>Steuerkarten</h3>
+<div id="nKarten"></div>
+<div class="fuss" style="margin:10px 4px"><button id="nNeu">+ Karte anlegen</button></div>
+<p class="mut klein" style="margin:14px 4px">Antippen klappt eine Karte auf. Karte oder Figur auflegen, dann hier einrichten. „Auflegen“ wirkt, als läge die Karte auf der Rakete. „Karte anlegen“ macht eine Karte, die es gar nicht geben muss. Eine Figur spielt nur ihre Alben: aufgelegt das zuletzt gehörte weiter, Wischen blättert durch ihre Alben. Jede andere Karte startet die Musik, abnehmen pausiert.</p>
+</div>
+
+<!-- =========================================================== Sperren -->
+<div class="reiter box" id="r-sperren">
+<section>
+<h2>Heute</h2>
+<div class="kacheln">
+<div class="kachel" id="kHoer"><b>–</b><span>min Hörspiel</span><div class="balken blau"><div></div></div><small></small></div>
+<div class="kachel" id="kSpiel"><b>–</b><span>min Spiele</span><div class="balken blau"><div></div></div><small></small></div>
+<div class="kachel" id="kGesamt"><b>–</b><span>min gesamt</span><div class="balken blau"><div></div></div><small></small></div>
+</div>
+<div class="zeile" style="margin:12px 0 0"><span id="sStand">…</span><span class="chip" id="sChip"></span></div>
+<div class="mut klein" id="sSumme" style="margin-top:6px"></div>
+</section>
+<section>
+<h2>Lautstärke</h2>
+<div class="schalter"><div><div>Tasten an der Box sperren</div><div class="mut klein">Lauter und leiser geht dann nur noch hier.</div></div><button id="sVolSperre"></button></div>
+<label style="margin-top:16px">Höchstens <b id="sVolMaxZ" style="color:var(--txt)"></b> von 12</label>
+<input type="range" id="sVolMax" min="1" max="12" step="1">
+<label>Jetzt <b id="sVolZ" style="color:var(--txt)"></b></label>
+<input type="range" id="sVol" min="0" max="12" step="1">
+</section>
+<section>
+<h2>Ruhemodus</h2>
+<div class="schalter"><div><div>Box dunkel</div><div class="mut klein">Bild und Lichter bleiben aus, der Ton läuft weiter. Eine Taste weckt die Box für 30 Sekunden.</div></div><button id="sRuhe"></button></div>
+<div class="mut klein" id="sRuheAlt" style="display:none;margin-top:6px">Den Ruhemodus kennt erst die neue Firmware; die Box läuft noch mit der alten.</div>
+<div class="fehler" id="sRuheMsg"></div>
+</section>
+<section>
+<h2>Hörzeit</h2>
+<form id="sFrm">
+<label>Hörspiel je Tag in Minuten (0 = ohne Limit)</label>
+<input name="maxMin" type="number" min="0" max="1440" required inputmode="numeric">
+<div class="wahl" style="margin-top:8px" data-fuer="maxMin"></div>
+<label>Spiele je Tag in Minuten (0 = ohne Limit)</label>
+<input name="maxSpielMin" type="number" min="0" max="1440" inputmode="numeric">
+<div class="wahl" style="margin-top:8px" data-fuer="maxSpielMin"></div>
+<label>Hörspiel und Spiele zusammen je Tag (0 = ohne Limit)</label>
+<input name="maxGesamtMin" type="number" min="0" max="1440" inputmode="numeric">
+<div class="wahl" style="margin-top:8px" data-fuer="maxGesamtMin"></div>
+<div class="mut klein" id="sAlt" style="display:none;margin-top:6px">Die Limits für Spiele und für beides zusammen kennt erst die neue Firmware; die Box läuft noch mit der alten.</div>
+<div class="zwei">
+<div><label>Ruhezeit von</label><input name="ruheVon" type="time" required></div>
+<div><label>bis (gleich = keine)</label><input name="ruheBis" type="time" required></div>
+</div>
+<div class="mut klein" style="margin-top:6px">Die Ruhezeit hält nur die Wiedergabe an, Spiele nicht.</div>
+<div class="fuss"><button class="haupt" type="submit">Speichern</button></div>
+<div class="fehler" id="sMsg"></div>
+</form>
+</section>
+</div>
+
+<!-- ======================================================== Auswertung -->
+<div class="reiter" id="r-auswertung">
+<section>
+<h2>Spielzeiten</h2>
+<div class="kacheln"><div class="kachel"><b id="zHeute">–</b><span>min heute</span></div><div class="kachel"><b id="zSumme">–</b><span>min in <span id="zTageN">7</span> Tagen</span></div><div class="kachel"><b id="zSchnitt">–</b><span>min je Tag</span></div></div>
+<div class="mut klein" id="zTeile" style="margin-top:8px"></div>
+<div id="zTage" style="margin-top:14px"></div>
+<div class="mut klein" style="margin-top:6px"><span style="color:var(--acc2)">&#9632;</span> Hörspiel <span style="color:var(--warn)">&#9632;</span> Spiele</div>
+</section>
+<section>
+<h2>Alben</h2>
+<div id="zAlben"></div>
+<div class="zeile mut klein" style="margin-top:12px"><span>Meistgehörte Folge</span><span id="zTop" style="text-align:right">–</span></div>
+</section>
+<section>
+<h2><span>Logbuch</span><button class="flach" id="lNeu" style="min-height:32px;padding:2px 10px;font-size:13px">neu laden</button></h2>
+<div class="wahl" id="lWahl"><button data-f="w" class="akt">Wiedergabe</button><button data-f="k">Karten</button><button data-f="s">System</button><button data-f="">Alles</button></div>
+<div id="log" class="mut">Noch nicht geladen.</div>
+<div class="mut klein" style="margin-top:8px">Neueste Zeile oben. Uhrzeiten gibt es für die Zeilen seit dem letzten Start; davor stehen die Zeitmarken der Starts.</div>
+</section>
+<section class="box"><button id="zReset">Statistik löschen</button></section>
+</div>
+
+<!-- ============================================================= Gerät -->
+<div class="reiter" id="r-geraet">
+<section>
+<h2>Wetter</h2>
+<div class="wetter"><span class="temp" id="wTemp">–</span><div><div id="wText">noch keine Daten</div><div class="mut klein" id="wInfo"></div></div></div>
+</section>
+<section class="box">
+<h2>Ort und Anzeige</h2>
+<form id="gFrm">
+<label>Ort (Anzeigename)</label><input name="ort" maxlength="23">
+<div class="zwei">
+<div><label>Breite</label><input name="lat" type="number" step="any" min="-90" max="90" required></div>
+<div><label>Länge</label><input name="lon" type="number" step="any" min="-180" max="180" required></div>
+</div>
+<label>Wetteranzeige nach Sekunden ohne Wiedergabe (0 = nie)</label>
+<input name="idleSek" type="number" min="0" max="3600" required inputmode="numeric">
+<div class="fuss"><button class="haupt" type="submit">Speichern</button></div>
+<div class="fehler" id="gMsg"></div>
+</form>
+</section>
+<section>
+<h2>Rakete</h2>
+<table id="gInfo"></table>
+<div class="fuss" style="flex-wrap:wrap"><button id="gNamen">Alben neu einlesen</button><button id="gSchirm">Bildschirm zeigen</button></div>
+<img id="gBild" alt="" style="display:none;width:100%;margin-top:12px;border-radius:10px;image-rendering:pixelated">
+<div class="fehler" id="gInfoMsg"></div>
+<div class="mut klein" style="margin-top:6px"><a href="/api/log">Logbuch als Text</a> · <a href="/box">Seite aus der Firmware</a></div>
+</section>
+</div>
+</main>
+
+<nav id="nav">
+<button data-r="player" class="an"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Player</button>
+<button data-r="alben"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h12v2H4zm0 4h12v2H4zm0 4h8v2H4zm14-4v6.2a2.5 2.5 0 1 0 2 2.4V12h2v-2z"/></svg>Alben</button>
+<button data-r="nfc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 15a4 4 0 0 0 0-6M13 17a7 7 0 0 0 0-10"/></svg>NFC</button>
+<button data-r="sperren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Sperren</button>
+<button data-r="auswertung"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>Auswertung</button>
+<button data-r="geraet"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c3 2.5 4.5 6 4.5 10v4h-9v-4C7.500 8 9 4.500 12 2zm0 7a1.800 1.800 0 1 0 0 3.600A1.800 1.800 0 0 0 12 9zM7.500 13l-3 5h3zm9 0l3 5h-3zM10 18h4l-2 4z"/></svg>Gerät</button>
+</nav>
+
+<dialog id="dlg"><form method="dialog" id="dFrm"></form></dialog>
+
+<script>
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js');
+const $=id=>document.getElementById(id);
+const h=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const WMO={0:"klar",1:"überwiegend klar",2:"teils bewölkt",3:"bedeckt",45:"Nebel",48:"Reifnebel",51:"leichter Niesel",53:"Niesel",55:"starker Niesel",56:"gefrierender Niesel",57:"gefrierender Niesel",61:"leichter Regen",63:"Regen",65:"starker Regen",66:"gefrierender Regen",67:"gefrierender Regen",71:"leichter Schneefall",73:"Schneefall",75:"starker Schneefall",77:"Schneegriesel",80:"leichte Schauer",81:"Schauer",82:"starke Schauer",85:"Schneeschauer",86:"starke Schneeschauer",95:"Gewitter",96:"Gewitter mit Hagel",99:"Gewitter mit Hagel"};
+const ZUST={bereit:"Bereit",laeuft:"Läuft",pause:"Pause"};
+const ART={musik:"Musik",spiel:"Spielkarte",wetter:"Wetterkarte",rennen:"Rennkarte",burg:"Burgkarte",steine:"Steinekarte",lava:"Lavalampe",feuer:"Lagerfeuer"};
+const FEUER=[["Wie echt","#ee4e04","#ffb028"],["Blau","#0e5af0","#46beff"],["Grün","#14b428","#96f046"],["Violett","#b41cc8","#ff6ed2"]];   // wie FEUER_FARBEN in src/feuer_farben.h
+const LAVA=[["Rot und Gelb","#eb280a","#ffbe28"],["Grün","#14be46","#c8ff5a"],["Rosa","#e11482","#ff96d2"],["Blau","#145afa","#82ebff"]];   // wie LAVA_FARBEN in src/lava.h
+const SPERRE=["","Tageslimit erreicht: die Box pausiert bis morgen.","Ruhezeit: die Box pausiert."];
+const WT=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const SCHLOSS_ZU='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+const SCHLOSS_AUF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.500-2"/></svg>';
+const TAG_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 15a4 4 0 0 0 0-6M13 17a7 7 0 0 0 0-10"/></svg>';
+let st=null,cfg=null,stat=null,meta={alben:[],karten:{},bilder:[]},metaV=0,logText=null,logFilter="w";
+let gez={folgen:"",alben:"",nfc:""},zieht=false;let metaZeit=Date.now();
+const mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
+const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+const t2m=t=>{const[a,b]=t.split(":").map(Number);return a*60+b;};
+const dauer=m=>m>=60?Math.floor(m/60)+" h "+(m%60)+" min":m+" min";
+
+async function api(pfad,body){
+  const o=body?{method:"POST",body:new URLSearchParams(body)}:{};
+  const r=await fetch(pfad,o);
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(j.fehler||("HTTP "+r.status));
+  return j;
+}
+const cmd=body=>api("/api/cmd",body).then(zeige);
+const meldung=(id,fn)=>async(...a)=>{$(id).textContent="";try{await fn(...a);}catch(e){$(id).textContent=e.message;}};
+
+// ---------------------------------------------------------------- Namen
+const ordnerVon=()=>st?st.albums:meta.alben.map(a=>a.ordner);
+const album=o=>meta.alben.find(a=>a.ordner===o)||{ordner:o,name:o,reihe:"",folgen:[],cover:false};
+const karte=u=>meta.karten[u]||{};
+const figur=u=>st&&(st.figuren||[]).find(f=>f.uid===u);
+const artVon=u=>{const k=st&&(st.karten||[]).find(k=>k.uid===u);return k?k.art:"musik";};
+function kartenName(u){
+  const k=karte(u);if(k.name)return k.name;
+  const f=figur(u);
+  if(f){const r=[...new Set(f.alben.map(o=>album(o).reihe).filter(Boolean))];if(r.length===1)return r[0];return "Figur";}
+  const a=artVon(u);return a==="musik"?"Musikkarte":ART[a];
+}
+const coverUrl=o=>album(o).cover?"/app/cover/"+o:"/icon.svg";
+const titelVon=(o,i,datei)=>album(o).folgen[i]||(datei||"").replace(/\.mp3$/i,"").replace(/^\d+\s+/,"").split(" - ")[0]||("Folge "+(i+1));
+
+async function ladeMeta(neu){
+  const m=await api("/app/daten"+(neu?"?neu=1":""));
+  meta=m;metaV++;gez={folgen:"",alben:"",nfc:""};
+  if(st)zeige(st);else{zeigeAlben();zeigeNfc();}
+  if(stat)zeigeStat(stat);zeigeLog();
+}
+
+// --------------------------------------------------------------- Status
+function zeige(s){
+  st=s;document.body.classList.remove("weg");
+  $("netz").className="da";$("netz").textContent=s.wlan.verbunden?s.wlan.rssi+" dBm":"kein WLAN";
+  const o=s.albums[s.album],a=o?album(o):null;
+  // Player
+  $("pBild").src=o?coverUrl(o):"/icon.svg";
+  $("pAlbum").textContent=a?a.name:(s.trackCount?"Musik":"SD-Fehler");
+  $("pReihe").textContent=a?a.reihe:"";
+  $("pTitel").textContent=s.trackCount?titelVon(o,s.track,s.trackName):"keine Folgen";
+  $("pFort").style.width=(s.len?100-100*s.rest/s.len:0)+"%";
+  $("pFolge").textContent=s.trackCount?`Folge ${s.track+1} von ${s.trackCount}`:"";
+  $("pRest").textContent=s.trackCount?"noch "+mmss(s.rest):"";
+  $("pToggle").innerHTML=s.zustand==="laeuft"?"&#10074;&#10074;":"&#9654;";
+  $("pZurueck").disabled=!s.trackCount||s.track<1;
+  const chips=[`<span class="chip ${s.zustand==="laeuft"?"gruen":""}">${ZUST[s.zustand]||h(s.zustand)}</span>`];
+  if(s.nfc&&s.nfc.liegtAuf&&s.nfc.uid)chips.push(`<span class="chip gelb"><span class="puls"></span>${h(kartenName(s.nfc.uid))}</span>`);
+  if(s.schlaf)chips.push('<span class="chip">Einschlafen</span>');
+  if(s.ruhe)chips.push('<span class="chip">Ruhemodus</span>');
+  if(s.sperre)chips.push(`<span class="chip rot">${s.sperre===1?"Tageslimit":"Ruhezeit"}</span>`);
+  if(s.spielSperre)chips.push('<span class="chip rot">Spiele gesperrt</span>');
+  const sp=s.spiel>=0?"Merkspiel":s.rennen>=0?"Autorennen":s.burg>=0?"Abrissspiel":s.steine>=0?"Steine":"";
+  if(sp)chips.push(`<span class="chip gelb">${sp}</span>`);
+  if(s.lampe)chips.push('<span class="chip gelb">Lampe</span>');
+  if(s.lava)chips.push('<span class="chip gelb">Lavalampe</span>');
+  if(s.feuer)chips.push('<span class="chip gelb">Lagerfeuer</span>');
+  if(s.aus)chips.push('<span class="chip">Bild aus</span>');
+  $("pChips").innerHTML=chips.join("");
+  if(s.sperre)$("pMsg").textContent=SPERRE[s.sperre];else if(SPERRE.includes($("pMsg").textContent))$("pMsg").textContent="";
+  // Lautstaerke
+  const vm=s.volMax||12;
+  $("vZahl").textContent=s.vol+" / "+vm;
+  if($("vSperre").dataset.zu!==String(!!s.volSperre)){$("vSperre").dataset.zu=String(!!s.volSperre);
+    $("vSperre").innerHTML=s.volSperre?SCHLOSS_ZU:SCHLOSS_AUF;$("vSperre").classList.toggle("akt",!!s.volSperre);
+    $("vSperre").setAttribute("aria-label",s.volSperre?"Tasten an der Box gesperrt, antippen gibt frei":"Tasten an der Box frei, antippen sperrt");}
+  if(!zieht){for(const id of["vRegler","sVol"]){$(id).max=vm;$(id).value=s.vol;}$("sVolMax").value=vm;$("sVolMaxZ").textContent=vm;}
+  $("sVolZ").textContent=s.vol;
+  $("sVolSperre").textContent=s.volSperre?"Gesperrt":"Frei";
+  $("sVolSperre").classList.toggle("akt",!!s.volSperre);
+  const ruheDa=s.ruhe!==undefined;                       // erst die Firmware mit Ruhemodus meldet das Feld
+  $("sRuhe").disabled=!ruheDa;$("sRuheAlt").style.display=ruheDa?"none":"";
+  $("sRuhe").textContent=s.ruhe?"An":"Aus";$("sRuhe").classList.toggle("akt",!!s.ruhe);
+  zeigeHeute();zeigeLicht();
+  const fk=metaV+"/"+o+"/"+s.trackCount+"/"+s.track;
+  if(fk!==gez.folgen){gez.folgen=fk;
+    $("pFolgen").innerHTML=Array.from({length:s.trackCount},(_,i)=>`<li data-track="${i}" class="${i===s.track?"akt":""}"><span class="nr">${i+1}</span><span class="t">${h(titelVon(o,i,i===s.track?s.trackName:""))}</span></li>`).join("")||'<li class="mut">keine Folgen</li>';}
+  zeigeAlben();zeigeNfc();zeigeGeraet();
+  // Namen fehlen (Seite ohne Rakete geladen, neues Album): nachholen, hoechstens alle 30 s
+  if((meta.da===false||s.albums.some(o=>!meta.alben.some(a=>a.ordner===o)))&&Date.now()-metaZeit>30000){metaZeit=Date.now();ladeMeta().catch(()=>{});}
+}
+
+// Spielzeit und die Limits dafuer kennt erst die Firmware ab 21.12.2026 (spielMin im Status).
+function zeigeHeute(){
+  if(!st)return;
+  const neu=st.spielMin!==undefined,hoer=st.heuteMin,spiel=neu?st.spielMin:0,c=cfg||{};
+  const kachel=(id,m,lim,da)=>{const k=$(id);k.querySelector("b").textContent=da?m:"–";
+    k.classList.toggle("voll",!!(da&&lim&&m>=lim));
+    k.querySelector(".balken").style.visibility=da&&lim?"":"hidden";
+    k.querySelector(".balken div").style.width=lim?Math.min(100,100*m/lim)+"%":"0";
+    k.querySelector("small").textContent=!da?"neue Firmware":lim?(m>=lim?"Limit erreicht":`noch ${lim-m} von ${lim}`):"ohne Limit";};
+  kachel("kHoer",hoer,c.maxMin||0,true);kachel("kSpiel",spiel,c.maxSpielMin||0,neu);kachel("kGesamt",hoer+spiel,c.maxGesamtMin||0,true);
+  const lim=c.maxMin||0;
+  $("pHeuteT").textContent=neu&&spiel?`Heute gehört · gespielt ${spiel} min`:"Heute gehört";
+  $("pHeute").textContent=lim?`${hoer} von ${lim} min`:`${hoer} min`;
+  $("pHeuteB").style.display=lim?"":"none";
+  $("pHeuteB").firstElementChild.style.width=lim?Math.min(100,100*hoer/lim)+"%":"0";
+  const teile=[];if(st.sperre)teile.push(st.sperre===1?"Tageslimit: keine Wiedergabe mehr":"Ruhezeit: keine Wiedergabe");
+  if(st.spielSperre)teile.push("Limit: keine Spiele mehr");
+  $("sStand").textContent=teile.join(" · ")||"Die Box darf spielen.";
+  $("sChip").textContent=teile.length?(st.sperre===2?"Ruhezeit":"gesperrt"):"frei";
+  $("sChip").className="chip "+(teile.length?"rot":"gruen");
+  if(stat){const h1=stat.hoerGesamtMin!==undefined?stat.hoerGesamtMin:stat.alben.reduce((n,a)=>n+a.min,0),sp=stat.spielGesamtMin;
+    $("sSumme").textContent=`Seit dem letzten Löschen der Statistik: alle Alben ${dauer(h1)}`+(sp!==undefined?` · Spiele ${dauer(sp)} · zusammen ${dauer(h1+sp)}`:"");}
+  $("zHeute").textContent=hoer+spiel;
+}
+
+async function status(){
+  if(document.hidden)return;
+  try{zeige(await api("/api/status"));}
+  catch(e){document.body.classList.add("weg");$("netz").className="";$("netz").textContent="nicht erreichbar";}
+}
+
+// ---------------------------------------------------------------- Player
+$("pToggle").onclick=meldung("pMsg",()=>cmd({do:"toggle"}));
+$("pWeiter").onclick=meldung("pMsg",()=>cmd({do:"next"}));
+$("pZurueck").onclick=meldung("pMsg",()=>cmd({do:"track",n:Math.max(0,st.track-1)}));
+$("pFolgen").onclick=meldung("pMsg",e=>{const b=e.target.closest("[data-track]");if(b)return cmd({do:"track",n:b.dataset.track});});
+document.querySelectorAll("[data-vol]").forEach(b=>b.onclick=meldung("pMsg",()=>cmd({do:b.dataset.vol>0?"volup":"voldown"})));
+for(const id of["vRegler","sVol"]){
+  $(id).oninput=()=>{zieht=true;$("vZahl").textContent=$(id).value+" / "+$(id).max;$("sVolZ").textContent=$(id).value;};
+  $(id).onchange=meldung("pMsg",async()=>{try{await cmd({do:"vol",n:$(id).value});}finally{zieht=false;}});
+}
+const volSperre=meldung("pMsg",()=>cmd({do:"volsperre",an:st&&st.volSperre?0:1}));
+$("vSperre").onclick=volSperre;$("sVolSperre").onclick=volSperre;
+
+// Lampe (alles warmweiss, Uhr und Wetter) und Lavalampe: erst die Firmware, die lavaFarbe meldet, laesst sich von hier schalten
+let lZieht=false;
+let lFarbenVon="";
+function lFarbenMalen(art){          // vier Farben, je nachdem ob Lava oder Feuer laeuft
+  if(art===lFarbenVon)return;lFarbenVon=art;
+  $("lFarben").innerHTML=(art==="feuer"?FEUER:LAVA).map(([n,a,b],i)=>`<button data-stimmung="${i}" aria-label="${n}" title="${n}" style="background:linear-gradient(${a},${b});border-width:3px"></button>`).join("");
+}
+// Lampe ganz einstellen: erst die Firmware, die lampeSet meldet (Farbe, Effekt, Ring, Kuppel, Zeit)
+const LFARBEN=[["Warmweiß","ffc878"],["Neutralweiß","ffe6c8"],["Kaltweiß","ffffff"],["Rot","ff0000"],["Orange","ff6400"],["Gelb","ffc800"],["Grün","00ff3c"],["Türkis","00ffc8"],["Blau","0050ff"],["Violett","a000ff"],["Rosa","ff3ca0"]];
+const LEFFEKT=["Dauerlicht","Atmen","Farbwechsel","Kerze"],LZEIT=[[0,"bleibt an"],[15,"15 min"],[30,"30 min"],[60,"60 min"]];
+let lZeitWahl=0;
+$("lPalette").innerHTML=LFARBEN.map(([n,f])=>`<button data-rgb="${f}" aria-label="${n}" title="${n}" style="background:#${f};border-width:3px"></button>`).join("")
+  +'<input type="color" id="lFrei" aria-label="eigene Farbe" title="eigene Farbe" style="width:100%;min-height:46px;padding:0;border-radius:10px">';
+$("lEffekt").innerHTML=LEFFEKT.map((n,i)=>`<button data-effekt="${i}">${n}</button>`).join("");
+$("lZeit").innerHTML=LZEIT.map(([m,n])=>`<button data-min="${m}">${n}</button>`).join("");
+function zeigeLampe(){
+  const e=st.lampeSet,an=!!(st.lampe&&e);
+  $("lLampe").style.display=an?"":"none";if(!an)return;
+  document.querySelectorAll("[data-rgb]").forEach(b=>b.style.borderColor=b.dataset.rgb===e.rgb?"#fff":"transparent");
+  if(document.activeElement!==$("lFrei"))$("lFrei").value="#"+e.rgb;
+  $("lPalette").style.opacity=e.effekt===2?.4:1;          // beim Farbwechsel zaehlt die Farbe nicht
+  document.querySelectorAll("[data-effekt]").forEach(b=>b.classList.toggle("akt",+b.dataset.effekt===e.effekt));
+  document.querySelectorAll("[data-teil]").forEach(b=>b.classList.toggle("akt",!!e[b.dataset.teil]));
+  if(!e.rest)lZeitWahl=0;
+  document.querySelectorAll("[data-min]").forEach(b=>b.classList.toggle("akt",e.rest?lZeitWahl>0&&+b.dataset.min===lZeitWahl:+b.dataset.min===0));
+  $("lRest").textContent=e.rest?"· noch "+e.rest+" min":"";
+}
+$("lPalette").onclick=meldung("lMsg",e=>{const b=e.target.closest("[data-rgb]");if(b)return cmd({do:"lampe",rgb:b.dataset.rgb});});
+$("lFrei").onchange=meldung("lMsg",()=>cmd({do:"lampe",rgb:$("lFrei").value.slice(1)}));
+$("lEffekt").onclick=meldung("lMsg",e=>{const b=e.target.closest("[data-effekt]");if(b)return cmd({do:"lampe",effekt:b.dataset.effekt});});
+document.querySelectorAll("[data-teil]").forEach(b=>b.onclick=meldung("lMsg",()=>cmd({do:"lampe",[b.dataset.teil]:st.lampeSet[b.dataset.teil]?0:1})));
+$("lZeit").onclick=meldung("lMsg",async e=>{const b=e.target.closest("[data-min]");if(!b)return;await cmd({do:"lampe",min:b.dataset.min});lZeitWahl=+b.dataset.min;zeigeLampe();});
+function zeigeLicht(){
+  zeigeLampe();
+  const s=st,art=s.lampe?"lampe":s.lava?"lava":s.feuer?"feuer":"",bunt=art==="lava"||art==="feuer";
+  $("lKarte").style.display=s.lavaFarbe===undefined?"none":"";
+  document.querySelectorAll("[data-licht]").forEach(b=>b.classList.toggle("akt",b.dataset.licht===art));
+  $("lHell").style.display=art?"":"none";$("lFarben").style.display=bunt?"grid":"none";if(bunt)lFarbenMalen(art);
+  $("lWas").textContent=art==="feuer"?"Größe":"Helligkeit";
+  document.querySelector('[data-licht="feuer"]').style.display=s.feuerFarbe===undefined?"none":"";
+  $("lKnister").style.display=art==="feuer"?"":"none";$("lKnister").classList.toggle("akt",!!s.feuerTon);
+  if(!lZieht){$("lRegler").value=s[art]||1;$("lZahl").textContent=art?s[art]+" / 10":"";}
+  document.querySelectorAll("[data-stimmung]").forEach(b=>b.style.borderColor=+b.dataset.stimmung===(art==="feuer"?s.feuerFarbe:s.lavaFarbe)?"#fff":"transparent");
+}
+document.querySelectorAll("[data-licht]").forEach(b=>b.onclick=meldung("lMsg",async()=>{
+  const neu=b.dataset.licht;if(neu)return cmd({do:neu,an:1});
+  if(st.lampe)await cmd({do:"lampe",an:0});
+  if(st.feuer)await cmd({do:"feuer",an:0});
+  if(st.lava)await cmd({do:"lava",an:0});          // liegt die Figur noch auf, kommt nach der Lampe die Lava zurueck
+}));
+$("lRegler").oninput=()=>{lZieht=true;$("lZahl").textContent=$("lRegler").value+" / 10";};
+$("lRegler").onchange=meldung("lMsg",async()=>{try{await cmd({do:st.lampe?"lampe":st.feuer?"feuer":"lava",n:$("lRegler").value});}finally{lZieht=false;}});
+$("lFarben").onclick=meldung("lMsg",e=>{const b=e.target.closest("[data-stimmung]");if(b)return cmd({do:st.feuer?"feuer":"lava",farbe:b.dataset.stimmung});});
+$("lKnister").onclick=meldung("lMsg",()=>cmd({do:"feuer",ton:st.feuerTon?0:1}));
+
+// ----------------------------------------------------------------- Alben
+let aFilter="",aOffen=new Set();
+function zeigeAlben(){
+  const ord=ordnerVon(),jetzt=st?st.albums[st.album]:"",fig=st?(st.figuren||[]):[];
+  const k=[metaV,ord.join(","),jetzt,st&&st.track,st&&st.zustand,aFilter,[...aOffen].join(","),JSON.stringify(fig)].join("|");
+  if(k===gez.alben)return;gez.alben=k;
+  const reihen=[...new Set(ord.map(o=>album(o).reihe).filter(Boolean))];
+  if(aFilter.startsWith("r:")&&!reihen.includes(aFilter.slice(2))||aFilter.startsWith("k:")&&!fig.some(f=>f.uid===aFilter.slice(2)))aFilter="";
+  const chip=(f,txt,n,bild)=>`<button data-f="${h(f)}" class="${f===aFilter?"akt":""}">${bild?`<img src="/app/figur/${h(bild)}" alt="">`:""}${h(txt)} <span style="opacity:.6">${n}</span></button>`;
+  $("aFilter").innerHTML=chip("","Alle",ord.length)
+    +reihen.map(r=>chip("r:"+r,r,ord.filter(o=>album(o).reihe===r).length)).join("")
+    +fig.map(f=>chip("k:"+f.uid,"\u25C9 "+kartenName(f.uid),f.alben.filter(o=>ord.includes(o)).length,karte(f.uid).bild)).join("");
+  const passt=o=>!aFilter||(aFilter[0]==="r"?album(o).reihe===aFilter.slice(2):(fig.find(f=>f.uid===aFilter.slice(2))||{alben:[]}).alben.includes(o));
+  // gleiche Karte wie im Reiter NFC: zugeklappt Bild, Name, Art; aufgeklappt die Folgen
+  const kachel=(a,i)=>{
+    const auf=aOffen.has(a.ordner),lauft=a.ordner===jetzt,chips=[];
+    if(lauft)chips.push(`<span class="chip gelb"><span class="puls"></span>${st.zustand==="laeuft"?"läuft":"gewählt"} · Folge ${st.track+1}</span>`);
+    chips.push(`<span class="chip">${a.folgen.length?a.folgen.length+" Folgen":"Album"}</span>`);
+    if(a.reihe&&lauft)chips.push(`<span class="chip">${h(a.reihe)}</span>`);
+    const rumpf=auf?`<div class="rumpf"><ul class="liste">`+(a.folgen.map((t,n)=>`<li data-album="${i}" data-folge="${n}" class="${lauft&&st.track===n?"akt":""}"><span class="nr">${n+1}</span><span class="t">${h(t)}</span></li>`).join("")||'<li class="mut">Folgen noch nicht eingelesen</li>')
+      +`</ul><div class="zeile" style="margin:10px 0 0"><span class="uid">${h(a.ordner)}</span></div><div class="fuss"><button class="haupt" data-album="${i}">&#9654; Abspielen</button><button data-edit="${h(a.ordner)}">&#9998; Umbenennen</button></div></div>`:"";
+    return `<div class="tag ${lauft?"liegt":""} ${auf?"auf":""}"><div class="kopf" data-auf="${h(a.ordner)}"><div class="pic cover"><img loading="lazy" src="${coverUrl(a.ordner)}" alt=""></div>
+<div><div class="name">${h(a.name)}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;};
+  const ji=ord.indexOf(jetzt);                     // das gewaehlte Album steht immer oben, nicht noch einmal unten
+  $("aJetzt").innerHTML=!st?'<div class="leer">Die Rakete ist nicht erreichbar.</div>':ji>=0?kachel(album(jetzt),ji):'<div class="leer">Kein Album gewählt.</div>';
+  const gruppen=new Map();
+  ord.forEach((o,i)=>{if(o===jetzt||!passt(o))return;const a=album(o),r=a.reihe||"Weitere";if(!gruppen.has(r))gruppen.set(r,[]);gruppen.get(r).push([a,i]);});
+  $("aListe").innerHTML=[...gruppen].map(([r,l])=>`<h3>${h(r)}</h3>`+l.map(([a,i])=>kachel(a,i)).join("")).join("")
+    ||`<div class="leer">${ord.length?(aFilter?"Kein weiteres Album in diesem Filter.":"Kein weiteres Album."):"Noch keine Alben bekannt."}</div>`;
+}
+$("aFilter").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;aFilter=b.dataset.f;zeigeAlben();};
+async function spiele(idx,folge){
+  if(folge===undefined||!st||st.album!==+idx)await cmd({do:"album",n:idx});
+  if(folge!==undefined)await cmd({do:"track",n:folge});
+  reiter("player");
+}
+$("aJetzt").onclick=$("aListe").onclick=meldung("aMsg",async e=>{
+  const ed=e.target.closest("[data-edit]");if(ed)return albumDialog(ed.dataset.edit);
+  const b=e.target.closest("[data-album]");if(b)return spiele(b.dataset.album,b.dataset.folge);
+  const k=e.target.closest("[data-auf]");if(!k)return;
+  aOffen.has(k.dataset.auf)?aOffen.delete(k.dataset.auf):aOffen.add(k.dataset.auf);zeigeAlben();
+});
+function albumDialog(o){
+  const a=album(o);
+  $("dFrm").innerHTML=`<h2>Album <span class="uid">${h(o)}</span></h2>
+<label>Name</label><input name="name" maxlength="60" value="${h(a.name)}">
+<label>Reihe oder Interpret</label><input name="reihe" maxlength="60" value="${h(a.reihe)}">
+<div class="mut klein" style="margin-top:8px">Name leer lassen = wieder der Name aus den Dateien auf der Karte.</div>
+<div class="fehler" id="dMsg"></div>
+<div class="fuss"><button value="x" formnovalidate>Abbrechen</button><button class="haupt" value="ok">Speichern</button></div>`;
+  $("dFrm").onsubmit=async e=>{
+    if(e.submitter&&e.submitter.value!=="ok")return;
+    e.preventDefault();const f=e.target.elements;
+    try{meta=await api("/app/album",{ordner:o,name:f.name.value,reihe:f.reihe.value});nachMeta();$("dlg").close();}
+    catch(err){$("dMsg").textContent=err.message;}
+  };
+  $("dlg").showModal();
+}
+function nachMeta(){metaV++;gez={folgen:"",alben:"",nfc:""};if(st)zeige(st);else{zeigeAlben();zeigeNfc();}if(stat)zeigeStat(stat);zeigeLog();}
+
+// ------------------------------------------------------------------- NFC
+let nOffen=new Set();
+function tagKarte(u,neu){
+  const k=karte(u),f=figur(u),a=artVon(u),liegt=st&&st.nfc&&st.nfc.liegtAuf&&st.nfc.uid===u,auf=nOffen.has(u);
+  const chips=[];
+  if(liegt)chips.push('<span class="chip gelb"><span class="puls"></span>'+(st.nfc.web?"liegt auf (Web)":"liegt auf")+'</span>');
+  chips.push(`<span class="chip">${neu?"neu":f?"Figur · "+f.alben.length+" Alben":ART[a]||h(a)}</span>`);
+  const jetzt=st?st.albums[st.album]:"";
+  // auflegen und abnehmen von hier: erst ab der Firmware, die nfc.web meldet; eine echte Karte nimmt nur die Hand weg
+  const knopf=!st||!st.nfc||st.nfc.web===undefined?"":!liegt?`<button class="haupt" data-auf="${h(u)}">Auflegen</button>`:st.nfc.web?`<button class="haupt" data-ab="1">Abnehmen</button>`:"";
+  const rumpf=auf?`<div class="rumpf">`+(f?`<ul class="liste">`+f.alben.map(o=>{const al=album(o),i=st.albums.indexOf(o);
+    return `<li ${i>=0?`data-album="${i}"`:""} class="${o===jetzt?"akt":""}"><img class="bild" loading="lazy" src="${coverUrl(o)}" alt=""><span class="t">${h(al.name)}<br><span class="mut klein">${i<0?"nicht auf der Karte":al.folgen.length+" Folgen"}</span></span></li>`;}).join("")+"</ul>"
+    :`<div class="mut klein" style="padding:10px 0 0">${a==="musik"?"Startet die Musik, abnehmen pausiert.":a==="spiel"?"Startet das Merkspiel.":a==="wetter"?"Zeigt das Wetter.":a==="burg"?"Startet das Abrissspiel.":a==="steine"?"Startet das Steinespiel.":a==="lava"?"Macht die Rakete zur Lavalampe, abnehmen geht in den Standby.":a==="feuer"?"Zündet das Lagerfeuer an, abnehmen geht in den Standby.":"Startet das Autorennen."}</div>`)
+    +`<div class="zeile" style="margin:10px 0 0"><span class="uid">${h(u)}</span></div><div class="fuss"><button data-karte="${h(u)}">&#9998; ${neu?"Einrichten":"Bearbeiten"}</button>${knopf}</div></div>`:"";
+  return `<div class="tag ${liegt?"liegt":""} ${auf?"auf":""}"><div class="kopf" data-tag="${h(u)}"><div class="pic">${k.bild?`<img src="/app/figur/${h(k.bild)}" alt="">`:TAG_SVG}</div>
+<div><div class="name">${h(neu?"Neue Karte":kartenName(u))}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;
+}
+function zeigeNfc(){
+  const fig=st?(st.figuren||[]):[],kar=st?(st.karten||[]):[],n=st&&st.nfc||{};
+  const k=metaV+"|"+[...nOffen].join(",")+"|"+JSON.stringify([fig,kar,n.uid,n.liegtAuf,n.web,st&&st.album,st&&st.albums]);
+  if(k===gez.nfc)return;gez.nfc=k;
+  const bekannt=u=>fig.some(f=>f.uid===u)||kar.some(x=>x.uid===u)||karte(u).name;
+  const oben=n.liegtAuf&&n.uid?n.uid:"";          // die aufliegende Karte steht immer oben, nicht noch einmal unten
+  if(!st)$("nLiegt").innerHTML='<div class="leer">Die Rakete ist nicht erreichbar.</div>';
+  else if(oben)$("nLiegt").innerHTML=tagKarte(oben,!bekannt(oben));
+  else $("nLiegt").innerHTML=`<div class="leer">Keine Karte aufgelegt.${n.uid&&!bekannt(n.uid)?`<br><span class="klein">Zuletzt: <span class="uid">${h(n.uid)}</span></span><br><button data-karte="${h(n.uid)}" style="margin-top:10px">Diese Karte einrichten</button>`:""}</div>`;
+  const figU=fig.map(f=>f.uid);
+  $("nFiguren").innerHTML=figU.filter(u=>u!==oben).map(u=>tagKarte(u)).join("")||`<div class="leer">${figU.length?"Die Figur liegt auf.":"Noch keine Figur eingerichtet."}</div>`;
+  const rest=[...new Set([...kar.map(x=>x.uid),...Object.keys(meta.karten).filter(u=>karte(u).name)])].filter(u=>!figU.includes(u));
+  $("nKarten").innerHTML=rest.filter(u=>u!==oben).map(u=>tagKarte(u)).join("")||`<div class="leer">${rest.length?"Die Karte liegt auf.":"Noch keine Steuerkarten."}</div>`;
+}
+$("r-nfc").onclick=async e=>{
+  const b=e.target.closest("[data-karte]");if(b)return kartenDialog(b.dataset.karte);
+  if(e.target.closest("#nNeu"))return kartenDialog(erfunden(),true);
+  const l=e.target.closest("[data-auf],[data-ab]");
+  if(l){l.disabled=true;try{await cmd(l.dataset.auf?{do:"auflegen",uid:l.dataset.auf}:{do:"abnehmen"});}catch(err){alert(err.message);}l.disabled=false;return;}
+  const li=e.target.closest("[data-album]");
+  if(li){try{await spiele(li.dataset.album);}catch(err){alert(err.message);}return;}
+  const t=e.target.closest("[data-tag]");if(!t)return;
+  nOffen.has(t.dataset.tag)?nOffen.delete(t.dataset.tag):nOffen.add(t.dataset.tag);zeigeNfc();
+};
+// Nummer fuer eine Karte, die es nicht gibt: F0 und 8 Zeichen, echte Aufkleber haben 14
+const erfunden=()=>"F0"+[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
+const istErfunden=u=>/^F0[0-9A-F]{8}$/.test(u);
+function kartenDialog(u,neue){
+  const k=karte(u),f=figur(u);let art=artVon(u),bild=k.bild||"";
+  const hat=f?f.alben:[];
+  const zeichne=()=>{
+    $("dSeg").innerHTML=Object.entries(ART).map(([a,t])=>`<button type="button" data-art="${a}" class="${a===art?"akt":""}">${a==="musik"?"Musik / Figur":t}</button>`).join("");
+    $("dAlben").style.display=art==="musik"?"":"none";
+    $("dBilder").innerHTML=`<button type="button" data-bild="" class="${bild?"":"akt"}">kein Bild</button>`+meta.bilder.map(b=>`<button type="button" data-bild="${h(b.pfad)}" class="${b.pfad===bild?"akt":""}" title="${h(b.figur+" "+b.ansicht)}"><img loading="lazy" src="/app/figur/${h(b.pfad)}" alt="${h(b.figur+" "+b.ansicht)}"></button>`).join("");
+  };
+  $("dFrm").innerHTML=`<h2>${neue?"Karte anlegen":`Karte <span class="uid">${h(u)}</span>`}</h2>
+<label>Name</label><input name="name" maxlength="60" value="${h(k.name||"")}" ${neue?'required placeholder="z. B. Burg ohne Aufkleber"':`placeholder="${h(kartenName(u))}"`}>
+${neue?`<label>Nummer (so lassen, oder die UID eines Aufklebers eintragen)</label><input name="uid" value="${h(u)}" pattern="[0-9A-Fa-f]{4,15}" maxlength="15" required>`:""}
+<label>Bild (aus print/figures)</label><div class="bilder" id="dBilder"></div>
+<label>Aufgabe</label><div class="seg" id="dSeg"></div>
+<div id="dAlben"><label>Spielt als Figur nur diese Alben (keins = normale Musikkarte)</label>
+<div class="haken">${ordnerVon().map(o=>`<label><input type="checkbox" value="${h(o)}"${hat.includes(o)?" checked":""}> <span>${h(album(o).name)}<br><span class="mut klein">${h(album(o).reihe)}</span></span></label>`).join("")}</div></div>
+<div class="fehler" id="dMsg"></div>
+<div class="fuss"><button value="x" formnovalidate>Abbrechen</button>${!neue&&istErfunden(u)?`<button value="weg" formnovalidate>Löschen</button>`:""}<button class="haupt" value="ok">Speichern</button></div>`;
+  zeichne();
+  $("dSeg").onclick=e=>{const b=e.target.closest("[data-art]");if(b){art=b.dataset.art;zeichne();}};
+  $("dBilder").onclick=e=>{const b=e.target.closest("[data-bild]");if(b){bild=b.dataset.bild;zeichne();}};
+  $("dFrm").onsubmit=async e=>{
+    const weg=e.submitter&&e.submitter.value==="weg",feld=e.target.elements;
+    if(e.submitter&&e.submitter.value!=="ok"&&!weg)return;
+    e.preventDefault();
+    if(weg){if(!confirm("Diese Karte löschen?"))return;art="musik";bild="";}
+    if(neue){
+      const nr=feld.uid.value.trim().toUpperCase();
+      if(nr!==u&&(karte(nr).name||figur(nr)||artVon(nr)!=="musik")){$("dMsg").textContent="Diese Nummer gibt es schon.";return;}
+      u=nr;
+    }
+    const neu=art==="musik"&&!weg?[...$("dAlben").querySelectorAll("input:checked")].map(x=>x.value):[];
+    try{
+      meta=await api("/app/karte",{uid:u,name:weg?"":feld.name.value,bild});nOffen[weg?"delete":"add"](u);nachMeta();
+      // an die Box nur, was sich geaendert hat: Namen gehen auch, wenn sie aus ist
+      if(neu.join()!==hat.join())await cmd({do:"figur",uid:u,alben:neu.join(",")});
+      // Musik ohne Alben auch vermerken, sonst gilt die Karte an der Box als neu
+      const da=st&&(st.karten||[]).some(x=>x.uid===u);
+      if(weg&&st&&st.nfc&&st.nfc.neu!==undefined){if(da)await cmd({do:"karte",uid:u,art:"vergessen"});}
+      else if(art!==artVon(u)||art==="musik"&&!neu.length&&st&&!da)await cmd({do:"karte",uid:u,art});
+      $("dlg").close();
+    }catch(err){$("dMsg").textContent=(st?"":"Name gespeichert. Die Aufgabe nicht: ")+err.message;}
+  };
+  $("dlg").showModal();
+}
+
+// --------------------------------------------------------------- Sperren
+function fuelle(c){
+  cfg=c;
+  const s=$("sFrm").elements,g=$("gFrm").elements;
+  s.maxMin.value=c.maxMin;s.ruheVon.value=hm(c.ruheVon);s.ruheBis.value=hm(c.ruheBis);
+  const neu=c.maxSpielMin!==undefined;$("sAlt").style.display=neu?"none":"";
+  for(const n of["maxSpielMin","maxGesamtMin"]){s[n].disabled=!neu;s[n].value=neu?c[n]:"";}
+  $("sFrm").querySelectorAll("[data-fuer]").forEach(w=>{const n=w.dataset.fuer,da=n==="maxMin"||neu;
+    w.innerHTML=da?[0,30,60,90,120].map(m=>`<button type="button" data-min="${m}" class="${m===c[n]?"akt":""}">${m?m+" min":"ohne Limit"}</button>`).join(""):"";});
+  g.ort.value=c.ort;g.lat.value=c.lat;g.lon.value=c.lon;g.idleSek.value=c.idleSek;
+  zeigeHeute();
+}
+async function settings(){try{fuelle(await api("/api/settings"));}catch(e){}}
+async function speichern(msg,body){
+  $(msg).style.color="";$(msg).textContent="…";
+  try{fuelle(await api("/api/settings",body));$(msg).style.color="var(--ok)";$(msg).textContent="gespeichert";setTimeout(()=>{if($(msg).textContent==="gespeichert")$(msg).textContent="";},2500);status();}
+  catch(e){$(msg).textContent=e.message;}
+}
+$("sFrm").onsubmit=e=>{e.preventDefault();const f=e.target.elements;
+  const body={maxMin:f.maxMin.value,ruheVon:t2m(f.ruheVon.value),ruheBis:t2m(f.ruheBis.value)};
+  for(const n of["maxSpielMin","maxGesamtMin"])if(!f[n].disabled)body[n]=f[n].value||0;
+  speichern("sMsg",body);};
+$("sRuhe").onclick=()=>speichern("sRuheMsg",{ruhe:st&&st.ruhe?0:1});
+$("sFrm").onclick=e=>{const b=e.target.closest("[data-min]");if(!b)return;const w=b.closest("[data-fuer]");
+  $("sFrm").elements[w.dataset.fuer].value=b.dataset.min;w.querySelectorAll("button").forEach(x=>x.classList.toggle("akt",x===b));};
+$("gFrm").onsubmit=e=>{e.preventDefault();const f=e.target.elements;speichern("gMsg",{ort:f.ort.value,lat:f.lat.value,lon:f.lon.value,idleSek:f.idleSek.value});};
+$("sVolMax").oninput=()=>{zieht=true;$("sVolMaxZ").textContent=$("sVolMax").value;};
+$("sVolMax").onchange=async()=>{try{await speichern("sMsg",{volMax:$("sVolMax").value});}finally{zieht=false;}};
+
+// ------------------------------------------------------------ Auswertung
+function zeigeStat(s){
+  stat=s;
+  const tage=[...s.tage].sort((a,b)=>a.datum<b.datum?1:-1),ges=t=>t.min+(t.spiel||0);
+  const mx=Math.max(1,...tage.map(ges)),sum=tage.reduce((n,t)=>n+ges(t),0),hoer=tage.reduce((n,t)=>n+t.min,0);
+  $("zSumme").textContent=sum;$("zTageN").textContent=tage.length||0;
+  $("zSchnitt").textContent=tage.length?Math.round(sum/tage.length):"–";
+  $("zTeile").textContent=sum>hoer?`davon Hörspiel ${hoer} min, Spiele ${sum-hoer} min`:"";
+  $("zTage").innerHTML=tage.map(t=>{const d=new Date(t.datum+"T12:00");
+    return `<div class="tagz"><span class="mut">${WT[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</span><div class="balken blau" style="display:flex"><div style="width:${100*t.min/mx}%"></div><div style="width:${100*(t.spiel||0)/mx}%;background:var(--warn)"></div></div><span class="n">${t.min}${t.spiel?" + "+t.spiel:""} min</span></div>`;}).join("")||'<div class="mut">Noch nichts gehört.</div>';
+  zeigeHeute();
+  const al=[...s.alben].sort((a,b)=>b.min-a.min),am=Math.max(1,...al.map(a=>a.min));
+  $("zAlben").innerHTML=al.map(a=>{const x=album(a.name);
+    return `<div style="margin:10px 0"><div class="zeile" style="margin:0 0 4px"><span>${h(x.name)}<span class="mut klein"> ${h(x.reihe)}</span></span><span class="mut klein" style="white-space:nowrap">${dauer(a.min)}</span></div><div class="balken"><div style="width:${100*a.min/am}%"></div></div></div>`;}).join("")||'<div class="mut">Noch nichts gehört.</div>';
+  $("zTop").textContent=s.top?`${album(s.top.album).name} · ${titelVon(s.top.album,s.top.folge-1,"")} · ${dauer(s.top.min)}`:"–";
+}
+async function stats(){try{zeigeStat(await api("/api/stats"));}catch(e){}}
+$("zReset").onclick=async()=>{if(!confirm("Statistik wirklich löschen?"))return;try{zeigeStat(await api("/api/stats/reset",{ok:1}));}catch(e){alert(e.message);}};
+
+function logZeile(z){
+  let m;
+  if((m=z.match(/^Audio: \/(A\d{4})\/(.+?\.mp3)(?: ab Byte \d+)? (laeuft|FEHLER)/i))){
+    const a=album(m[1]),t=m[2].replace(/\.mp3$/i,"").split(" - ")[0];
+    return["w",`▶ ${a.name} · ${t}${m[3]==="FEHLER"?" · FEHLER":""}`];}
+  if((m=z.match(/^NFC-Log (\S+) ([0-9A-F]{4,15}) (.*)$/)))return["k",`${kartenName(m[2])}: ${m[3]==="an"?"aufgelegt":m[3]}`];
+  if((m=z.match(/^NFC-Log (\S+) (.*)$/)))return["k",m[2]];
+  if((m=z.match(/^Figur ([0-9A-F]{4,15}): Album (A\d{4})/)))return["k",`${kartenName(m[1])} wählt ${album(m[2]).name}`];
+  if(/^(Karte|Figur) /.test(z))return["k",z];
+  if(/^(=== Start|Uhr:)/.test(z))return["z",z.replace(/^=== /,"")];
+  return["s",z];
+}
+// Zeilen im Ring tragen vorn die Sekunden seit dem Start. Steht dort auch die
+// Uhr ("  10 Uhr: 21.12.2026 12:10:22"), wird daraus je Zeile eine Uhrzeit.
+function zeigeLog(){
+  if(logText===null)return;
+  const roh=logText.split("\n"),ab=roh.findIndex(z=>z.startsWith("--- seit diesem Start"));
+  let basis=null;
+  for(const z of roh.slice(ab+1)){const m=z.match(/^\s*(\d+) Uhr: \d+\.\d+\.\d+ (\d+):(\d+):(\d+)/);
+    if(m&&ab>=0){basis=m[2]*3600+m[3]*60+ +m[4]-m[1];break;}}
+  // die Uhr-Zeile ist aus dem Ring gelaufen: Uhrzeit und Laufzeit aus dem Status, auf die Minute genau
+  if(basis===null&&st&&st.zeit)basis=t2m(st.zeit)*60-st.laufSek;
+  const aus=[];
+  roh.forEach((z,i)=>{
+    const m=z.match(/^\s*(\d+) (.*)$/);let t=(m?m[2]:z).trim(),zeit="";
+    if(!t||/^\d+: /.test(t)||t.startsWith("---"))return;      // Titellisten, Trenner
+    if(m&&i>ab&&ab>=0&&basis!==null){const x=((basis+ +m[1])%86400+86400)%86400;zeit=hm(Math.floor(x/60))+" ";}
+    const[k,txt]=logZeile(t);
+    if(!logFilter||k===logFilter||k==="z")aus.push([k,zeit+txt]);
+  });
+  $("log").innerHTML=aus.slice(-400).reverse().map(([k,t])=>`<div class="${k}">${h(t)}</div>`).join("")||'<div class="mut">Keine Einträge.</div>';
+}
+async function ladeLog(){
+  $("log").textContent="lädt …";
+  try{const r=await fetch("/api/log");if(!r.ok)throw new Error("HTTP "+r.status);logText=await r.text();zeigeLog();}
+  catch(e){$("log").textContent="Logbuch nicht lesbar: die Rakete ist nicht erreichbar.";}
+}
+$("lNeu").onclick=ladeLog;
+$("lWahl").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;logFilter=b.dataset.f;
+  $("lWahl").querySelectorAll("button").forEach(x=>x.classList.toggle("akt",x===b));zeigeLog();};
+
+// ----------------------------------------------------------------- Geraet
+function zeigeGeraet(){
+  const s=st,w=s.wetter;
+  if(w.gueltig){
+    $("wTemp").textContent=Math.round(w.temp)+"°";
+    $("wText").textContent=(WMO[w.code]||"Code "+w.code)+" · "+Math.round(w.tmin)+"° / "+Math.round(w.tmax)+"°";
+    $("wInfo").textContent=(s.ort||"")+" · vor "+w.alterMin+" min"+(w.fehler?" · zuletzt: "+w.fehler:"");
+  }else{$("wTemp").textContent="–";$("wText").textContent="noch keine Wetterdaten";$("wInfo").textContent=w.fehler||"";}
+  const z=[["Uhrzeit der Box",s.zeit||"keine"],["WLAN",s.wlan.verbunden?`${s.wlan.rssi} dBm · ${s.wlan.ip}`:"getrennt"],
+    ["Läuft seit",dauer(Math.floor(s.laufSek/60))],["Letzter Start",s.start||"–"],
+    ["Speicherkarte",s.sdGesamtKB?`${(s.sdFreiKB/1048576).toFixed(1)} von ${(s.sdGesamtKB/1048576).toFixed(1)} GB frei`:"nicht lesbar"],
+    ["Alben",s.albums.length],["NFC-Leser",s.nfc&&s.nfc.ok?"antwortet":"stumm"],["Touch",s.touch?"ok":"fehlt"]];
+  $("gInfo").innerHTML=z.map(([a,b])=>`<tr><td>${h(a)}</td><td>${h(b)}</td></tr>`).join("");
+}
+$("gNamen").onclick=meldung("gInfoMsg",async()=>{$("gInfoMsg").textContent="liest …";await ladeMeta(true);$("gInfoMsg").textContent="";});
+$("gSchirm").onclick=()=>{const b=$("gBild");b.style.display="";b.src="/api/bild?t="+Date.now();};
+
+// ----------------------------------------------------------------- Reiter
+function reiter(name,merken=true){
+  if(!$("r-"+name))name="player";
+  document.querySelectorAll(".reiter").forEach(r=>r.classList.toggle("an",r.id==="r-"+name));
+  $("nav").querySelectorAll("button").forEach(b=>b.classList.toggle("an",b.dataset.r===name));
+  if(merken)history.replaceState(null,"","#"+name);
+  window.scrollTo(0,0);
+  if(name==="auswertung"){stats();if(logText===null)ladeLog();}
+}
+$("nav").onclick=e=>{const b=e.target.closest("[data-r]");if(b)reiter(b.dataset.r);};
+reiter(location.hash.slice(1)||"player",false);
+
+status();settings();stats();ladeMeta().catch(()=>{});
+setInterval(status,2000);setInterval(()=>{if(!document.hidden)stats();},60000);
+setInterval(()=>{if(!document.hidden&&!cfg)settings();},10000);
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)status();});
+</script>
+</body></html>

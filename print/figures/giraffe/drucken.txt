@@ -1,0 +1,9 @@
+Kugelgiraffe im Comic-Stil (Karte fuer Kinderlieder)
+
+1. platte_gelb_giraffe.3mf drucken: PLA, Schicht 0,2 mm (auch die erste), 4 Waende,
+   100 % Fuellung, Stuetzen AUS. Ein Teil, Fuss D36, 41,4 hoch, etwa 17 g.
+2. Im Slicer eine Pause bei 1,0 mm setzen: Schicht 5 fertig, vor Schicht 6.
+   Aufkleber (25 mm, duenner als 0,4 mm) flach in die Vertiefung kleben, weiterdrucken.
+3. Vor dem Spielen ein Probestueck fuenfmal aus 85 cm auf harten Boden fallen lassen, auch auf den
+   Kopf, kraeftig an Kopf, Ohren, Hoernchen und Augen drehen und ziehen, auf scharfe Kanten pruefen. Bei Rissen wegwerfen.
+4. Nicht fuer Kinder unter 3 oder Kinder, die noch Dinge in den Mund nehmen.

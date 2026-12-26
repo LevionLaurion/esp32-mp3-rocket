@@ -1,0 +1,32 @@
+Kleine Lavalampe: klare Huelle mit Steckdeckel, innen ein loses Stueck Wachs, das rasselt
+
+Alles Schicht 0,2 mm (auch die erste), 100 % Fuellung, Stuetzen AUS. Ein AMS braucht es nicht.
+
+1. passring_falz.3mf: PETG, 6 Waende, 6 g. Zwei Probe-Ringe fuer die Steckverbindung. Klemmen sie,
+   muss die Huelle neu gerechnet werden: collar_d und lug_d 0,1 bis 0,2 kleiner.
+2. platte_orange_wachs.3mf: PLA orange (oder andere Farbe), 4 Waende. 20 hoch, etwa 5 g.
+   Faeden und Grate abputzen.
+3. platte_klar_huelle_mit_langem_deckel.3mf: PETG transparent (kein PLA), 6 Waende. Huelle und Deckel liegen nebeneinander,
+   der Deckel kopfueber, zusammen etwa 27 g. Klarer wird es langsam, eher heiss und mit wenig Luefter;
+   wird die Schraege am Deckel unsauber, dort mehr Luefter und langsamere Aussenwand.
+   Eine Pause bei 1,0 mm: Schicht 5 fertig, vor Schicht 6. Aufkleber (25 mm, duenner als 0,4 mm) flach
+   in die Vertiefung der Huelle kleben, weiterdrucken.
+   Ist die Huelle schon gedruckt: platte_klar_nur_langer_deckel.3mf (knapp 12 g, ohne Pause) passt darauf.
+4. Zusammenbauen: erst trocken probieren. Wachs mit der flachen Seite nach unten hinein. 2K-Epoxid sparsam in
+   die drei Kanaele und die Rillen am Kragen, vorher anrauen. Deckel mit den drei Nasen in die Kanaele stecken,
+   ganz herunterdruecken und von oben gesehen im Uhrzeigersinn etwa 60 Grad bis zum Anschlag drehen.
+   Aushaerten lassen, wie auf dem Kleber steht.
+5. KLEBEN IST PFLICHT: ohne Kleber laesst sich der Deckel wieder aufdrehen, und das Wachs (19 x 20)
+   ist klein genug zum Verschlucken.
+6. Vor dem Spielen kraeftig am Deckel ziehen und drehen und ein Probestueck fuenfmal aus 85 cm auf harten Boden
+   fallen lassen, auch auf die Kappe. Bewegt sich etwas oder gibt es einen Riss: wegwerfen.
+   Auch spaeter ab und zu nachsehen.
+7. Nicht fuer Kinder unter 3 oder Kinder, die noch Dinge in den Mund nehmen.
+
+Der Deckel ist seit 25.12.2026 4 mm laenger (ganze Lampe 45,2 hoch), die Schraege steht 20 statt 35 Grad
+aus der Senkrechten.
+
+Gerechnet (Schaetzung, ohne Kleber, Ziel 2): Deckel abziehen mit 90 N 1,98-fach (knapp darunter), Kappe umbiegen
+mit 90 N am Wulst 2,35-fach, weiter oben an der Kappe hoechstens 1,6-fach (NICHT bestanden, die kurze Kappe hatte
+hoechstens 1,8), Huelle seitlich 136 N 2,1-fach, 400 N von oben mindestens 7,8-fach. Ein schlechter Druck haelt
+Abziehen, Umbiegen und seitlichen Druck nicht. Sturz, Verdrehen und die Klebung selbst sind nicht gerechnet.

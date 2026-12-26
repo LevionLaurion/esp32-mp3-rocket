@@ -1,0 +1,14 @@
+[Unit]
+Description=ESP32 MP3 Rocket web app on 127.0.0.1:8778
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/esp32-mp3-rocket
+# Address of the rocket in your network
+Environment=SPACEROCKET_ZIEL=http://speakerrocket.local
+ExecStart=/usr/bin/python3 -u -m server.web
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=default.target
