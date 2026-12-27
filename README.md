@@ -14,6 +14,13 @@
 - Clock and weather when idle
 - Web page for parents: volume, quiet hours, time limits
 
+## Moving pictures
+
+While a story plays, the display shows little animated scenes. These are examples; you can let Claude [paint your own](tools/pictures/README.md) to match your stories.
+
+| ![Lighthouse](tools/pictures/lighthouse.gif) | ![Sheep](tools/pictures/sheep.gif) | ![Fire engine](tools/pictures/fire_engine.gif) |
+|:-:|:-:|:-:|
+
 ## Hardware
 
 ESP32-S3 N16R8 · 240x280 touch display (ST7789V2, CST816T) · PN532 NFC reader · Adafruit Audio BFF · Visaton BF 45 speaker · WS2813 LED ring · 4 buttons · 3D-printed case (PETG)
@@ -28,8 +35,6 @@ ESP32-S3 N16R8 · 240x280 touch display (ST7789V2, CST816T) · PN532 NFC reader 
 4. Put your own MP3s on the SD card, one folder per album: `/A0001/01 Title - Album.mp3`
 
 Optional: a nicer [web app](server/README.md) for a NUC or Raspberry Pi at home.
-
-Also optional: let Claude paint [moving pictures](tools/pictures/README.md) for your audio stories.
 
 Music is not included. Code comments and the on-device texts are in German.
 

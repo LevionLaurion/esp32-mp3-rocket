@@ -1,6 +1,7 @@
 # Moving pictures for stories
 
-![Sheep](sheep.gif)
+| ![Lighthouse](lighthouse.gif) | ![Sheep](sheep.gif) | ![Fire engine](fire_engine.gif) |
+|:-:|:-:|:-:|
 
 Turns an audio story into small animated picture-book scenes that follow the plot on the rocket's display.
 
