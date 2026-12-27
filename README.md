@@ -38,8 +38,6 @@ Optional: a nicer [web app](server/README.md) for a NUC or Raspberry Pi at home.
 
 Music is not included. Code comments and the on-device texts are in German.
 
-<p align="center"><img src="photos/campfire_2.jpg" width="260" alt="Campfire"> <img src="photos/racing_2.jpg" width="260" alt="Racing"></p>
-
 ## Safety
 
 A hobby project, not a certified toy. Some figures have small parts that must be glued.
