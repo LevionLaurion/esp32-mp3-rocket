@@ -1,12 +1,7 @@
-"""Knistern zum Lagerfeuer der speakerrocket (src/feuer.h), alles hier errechnet.
+"""Crackling campfire, fully calculated and loopable: karte/system/feuer.wav
 
-Drei Schichten wie bei echtem Feuer: ein leises Rauschen, das auf und ab geht, viele
-kurze Knackser in Gruppen und ab und zu ein dumpfer Knall vom Holz. Anfang und Ende
-sind leise, die Box spielt die Datei immer wieder von vorn.
-
-Aufruf:  python tools/sounds/feuer.py
-Ausgabe: karte/system/feuer.wav (22050 Hz, 16 bit, mono), auf die Box mit
-         curl -F datei=@karte/system/feuer.wav "http://<box>/api/datei?pfad=/system/feuer.wav"
+    python tools/sounds/feuer.py
+    curl -F datei=@karte/system/feuer.wav "http://speakerrocket.local/api/datei?pfad=/system/feuer.wav"
 """
 import os
 import numpy as np
@@ -24,7 +19,7 @@ def band(x, a, b):
     return sosfilt(butter(2, [a, b], 'bandpass', fs=SR, output='sos'), x)
 
 
-def welle(takt):                                             # weiches Auf und Ab, 0..1
+def welle(takt):                                             # soft up and down, 0..1
     p = z.random(int(SEK / takt) + 3)
     return np.interp(t / takt, np.arange(len(p)), p)
 
@@ -46,14 +41,14 @@ def knack(wo, laut, ms, tief, hoch):
 
 
 s = 0.4
-while s < SEK - 1:                                           # Gruppen von Knacksern
+while s < SEK - 1:                                           # groups of crackles
     for _ in range(z.integers(1, 9)):
         s += z.exponential(0.045)
         f = z.uniform(1200, 4200)
         knack(int(s * SR), min(0.75, 0.10 * z.pareto(2.2) + 0.06), z.uniform(0.6, 4), f * 0.6, min(f * 2.2, 10000))
     s += z.exponential(0.32)
 s = 3.0
-while s < SEK - 2:                                           # dumpfer Knall, dahinter ein paar Knackser
+while s < SEK - 2:                                           # dull pop followed by crackles
     knack(int(s * SR), z.uniform(0.4, 0.75), z.uniform(7, 14), 260, 1500)
     for _ in range(z.integers(2, 6)):
         knack(int((s + z.uniform(0.02, 0.35)) * SR), z.uniform(0.1, 0.4), z.uniform(1, 3), 1500, 6000)
@@ -62,4 +57,4 @@ rand = np.clip(np.minimum(t, SEK - t) / 1.2, 0, 1)
 aus = np.tanh(aus * rand * 1.1) * 0.6
 os.makedirs(os.path.dirname(AUS), exist_ok=True)
 wavfile.write(AUS, SR, (aus * 32767).astype(np.int16))
-print(AUS, 'Spitze %.2f, Mittel %.3f' % (np.abs(aus).max(), np.sqrt((aus ** 2).mean())))
+print(AUS, 'peak %.2f, average %.3f' % (np.abs(aus).max(), np.sqrt((aus ** 2).mean())))

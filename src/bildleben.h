@@ -1,38 +1,31 @@
-// Bildleben: das Albumbild bewegt sich ein wenig, solange die Folge laeuft.
-//
-// Je Album kann /A0001/anim.txt sagen, was sich wo bewegt. Koordinaten
-// gelten im Bild auf dem Display (0..175, links oben 0 0), Zeiten in ms,
-// Farben als RRGGBB oder Name (rot, blau, gelb, orange, gruen, weiss, lila).
-// Eine Zeile je Effekt, # leitet einen Kommentar ein:
-//
-//   licht  x y r farbe periode [versatz]  Rundumlicht: blitzt im Takt auf
-//   blink  x y r farbe an aus [versatz]   Lampe, hart an und aus
-//   rad    x y r periode                  Scheibe dreht sich (negativ = links)
-//   glanz  periode                        heller Streifen huscht uebers Bild
-//   aus                                   gar nichts bewegen
-//
-// versatz ist ein Bruchteil der Periode (0..1), damit zwei Lichter
-// abwechselnd blitzen. Ohne anim.txt bekommt jedes Bild "glanz 9000".
+// Small movements in the album picture, from /A0001/anim.txt. Pixels, times in ms,
+// colors as RRGGBB or name (rot, blau, gelb, orange, gruen, weiss, lila).
+//   licht  x y r color period [offset]   flashing light
+//   blink  x y r color on off [offset]   lamp, on and off
+//   rad    x y r period                  turning wheel (negative = left)
+//   glanz  period                        light streak across the picture
+//   aus                                  no movement
+// offset = fraction of the period (0..1). Without anim.txt: "glanz 9000".
 #pragma once
 #include <Arduino.h>
 #include <math.h>
 
 #define BL_MAX   12
-#define BL_GLANZ_MS 1100               // so lange braucht der Streifen uebers Bild
+#define BL_GLANZ_MS 1100
 
 struct BlEffekt {
   enum Art : uint8_t { LICHT, BLINK, RAD, GLANZ } art;
   int16_t  x, y, r;
   uint8_t  rot, gruen, blau;
-  int32_t  a, b;                       // Periode / an, aus
+  int32_t  a, b;                       // period / on, off
   float    versatz;
 };
 
 class Bildleben {
 public:
-  static const int W = 240, H = 200;   // Groesse des Albumbilds
+  static const int W = 240, H = 200;   // size of the album picture
 
-  // Text aus anim.txt; nullptr = Datei fehlt
+  // text from anim.txt, nullptr = no file
   void laden(const char *txt) {
     n = 0;
     if (!txt) { BlEffekt e = {}; e.art = BlEffekt::GLANZ; e.a = 9000; fx[n++] = e; return; }
@@ -53,7 +46,7 @@ public:
 
   int  anzahl() const { return n; }
 
-  // Rechteck, das sich in diesem Bild aendern kann (fuer Kopie und Push)
+  // rectangle that may change in this frame
   bool feld(uint32_t t, int &x0, int &y0, int &x1, int &y1) {
     x0 = W; y0 = H; x1 = y1 = -1;
     bool glanz = false;
@@ -69,8 +62,7 @@ public:
     return x1 >= x0 && y1 >= y0;
   }
 
-  // Effekte auf bild anwenden; bild enthaelt im Feld schon das Albumbild,
-  // quelle ist das unveraenderte Albumbild (fuer drehende Scheiben).
+  // Apply the effects to bild; quelle is the unchanged picture
   void zeichne(uint32_t t, const uint16_t *quelle, uint16_t *bild) {
     for (int i = 0; i < n; i++) if (fx[i].art == BlEffekt::RAD) rad(fx[i], t, quelle, bild);
     for (int i = 0; i < n; i++) {
@@ -134,7 +126,7 @@ private:
       e.art = BlEffekt::GLANZ;
       e.a = max(BL_GLANZ_MS + 500, atoi(w[1]));
     } else {
-      return;                            // "aus" und Unbekanntes: kein Effekt
+      return;
     }
     fx[n++] = e;
   }
@@ -147,7 +139,7 @@ private:
     return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3);
   }
 
-  // Leuchtfleck: im Kern r voll, nach aussen bis 2,5 r weich auslaufend
+  // Light spot with a soft edge
   void leuchte(const BlEffekt &e, float staerke, uint16_t *bild) {
     const int rr = (e.r * 5) / 2;
     for (int dy = -rr; dy <= rr; dy++) {
@@ -168,7 +160,7 @@ private:
     }
   }
 
-  // Scheibe um ihre Mitte drehen (aus der Quelle, also ohne Verschmieren)
+  // Turn a disc around its center
   void rad(const BlEffekt &e, uint32_t t, const uint16_t *quelle, uint16_t *bild) {
     int32_t per = abs(e.a);
     float w = 2.0f * PI * (float)(t % per) / per * (e.a < 0 ? -1.0f : 1.0f);
@@ -187,7 +179,7 @@ private:
     }
   }
 
-  // Diagonaler heller Streifen von links oben nach rechts unten
+  // Diagonal light streak
   void glanz(float p, uint16_t *bild) {
     const float breite = 16.0f;
     float l = -2 * breite + p * (W + H + 4 * breite);

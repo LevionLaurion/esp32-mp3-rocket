@@ -1,4 +1,4 @@
-// Von tools/player/bilder.py geschrieben, nicht von Hand aendern
+// Sizes for player.h
 #pragma once
 #define WELLE_X 52
 #define WELLE_B 136
@@ -13,7 +13,7 @@ static const int CL_SPULE_X[2] = { 103, 163 };
 #define KI_GRAS 172
 #define KI_LEER 0x0821
 #define KI_N 7
-// Lage, Breite, volle Hoehe, Hoehe in Ruhe, Stelle der Bilder (Mund zu, dann offen)
+// position, width, full height, resting height, offset of the pictures (mouth closed, open)
 struct KiGiraffe { int x, b, h, ruhe, ab; };
 static const KiGiraffe KI_GIRAFFE[KI_N] = {
   { 0, 50, 104, 58, 48000 },

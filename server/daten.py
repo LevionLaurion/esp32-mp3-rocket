@@ -1,11 +1,7 @@
-"""Namen und Bilder fuer die Oberflaeche: Alben, Folgen, Karten und Figuren.
+"""Names and pictures for albums, cards and figures.
 
-Die Box kennt nur Ordner (A0001) und Karten-UIDs. Wie ein Album heisst, steht
-in den Dateinamen der Folgen ("NN Titel - Album.mp3"); die liest dieser Dienst
-einmal je Album als Ordnerliste von der Box (GET /api/datei?pfad=/A0001) und
-merkt sie sich. MP3-Dateien selbst fasst er nicht an. Die Reihe (optional)
-steht in karte/alben.json, eigene Namen und die Namen und Bilder der Karten in
-namen.json im Zustandsordner. Bilder kommen aus dem Kartenspiegel karte/.
+Album names come from the file names on the box ("NN Title - Album.mp3"), series (optional) from
+karte/alben.json, your own names from namen.json.
 """
 import json
 import os
@@ -39,7 +35,7 @@ def _lesen(datei, vorgabe):
 
 
 def _schreiben(datei, inhalt):
-    """Erst daneben, dann umbenennen: nie eine halbe Datei."""
+    """Write next to it, then rename."""
     datei.parent.mkdir(parents=True, exist_ok=True)
     neu = datei.with_suffix(".neu")
     neu.write_text(json.dumps(inhalt, ensure_ascii=False, indent=1),
@@ -61,9 +57,9 @@ def _namen():
     return n
 
 
-# ------------------------------------------------------------------ Alben
+# ---- Albums
 def folge(datei):
-    """'02 Kapitel 2 - Folgen 9-12 - Ballon.mp3' -> ('Kapitel 2', 'Folgen 9-12 - Ballon')"""
+    """'02 Chapter 2 - Balloon.mp3' -> ('Chapter 2', 'Balloon')"""
     name = re.sub(r"\.mp3$", "", datei, flags=re.I)
     name = re.sub(r"^\d+[\s._-]+", "", name)
     titel, _, album = name.partition(" - ")
@@ -71,7 +67,7 @@ def folge(datei):
 
 
 def _mp3(liste):
-    """Folgen eines Ordners in der Reihenfolge der Box (nach Namen)."""
+    """Tracks of a folder, sorted by name like on the box."""
     if not isinstance(liste, list):
         return []
     namen = [str(e.get("name", "")).rsplit("/", 1)[-1] for e in liste
@@ -81,11 +77,11 @@ def _mp3(liste):
 
 
 def _dateien(ordner, holen, alt, neu):
-    """Dateinamen der Folgen: gemerkt, sonst von der Box, sonst aus dem Spiegel."""
+    """Track names: cached, else from the box, else from karte/."""
     if alt and not neu:
         return alt
     roh = holen("/api/datei?pfad=/" + ordner) if holen else None
-    time.sleep(0.2)                 # die Box spielt nebenher: nicht draengeln
+    time.sleep(0.2)                 # go easy on the box while it plays
     if roh:
         try:
             gefunden = _mp3(json.loads(roh))
@@ -97,8 +93,7 @@ def _dateien(ordner, holen, alt, neu):
 
 
 def alben(ordnerliste, holen=None, neu=False):
-    """Alben mit Namen, Reihe und Folgentiteln. ordnerliste: von der Box
-    (status.albums) oder None, wenn sie nicht da ist - dann die gemerkten."""
+    """Albums with name, series and tracks. ordnerliste None = box is off, use the cache."""
     with _schloss:
         listen = _lesen(LISTEN, {})
         if not isinstance(listen, dict):
@@ -139,7 +134,7 @@ def album_setzen(ordner, name, reihe):
         n = _namen()
         eintrag = {"reihe": _text(reihe)}
         if _text(name):
-            eintrag["name"] = _text(name)      # leer = wieder aus den Dateinamen
+            eintrag["name"] = _text(name)      # empty = back to the file names
         n["alben"][ordner] = eintrag
         _schreiben(NAMEN, n)
 
@@ -151,9 +146,9 @@ def cover(ordner):
     return datei.read_bytes() if datei.is_file() else None
 
 
-# ------------------------------------------------------- Karten und Figuren
+# ---- Cards and figures
 def figurbilder():
-    """Bilder der gedruckten Figuren aus print/figures/<name>/*.png."""
+    """Pictures from print/figures/<name>/*.png."""
     aus = []
     if FIGUREN.is_dir():
         for ordner in sorted(p for p in FIGUREN.iterdir() if p.is_dir()):
@@ -173,7 +168,7 @@ def figurbild(pfad):
 
 
 def _vorgaben():
-    """Aus figur.txt je Figur: 'Figur <Name>' und 'NFC-Aufkleber: <UID>'."""
+    """From figur.txt: 'Figur <name>' and 'NFC-Aufkleber: <UID>'."""
     aus = {}
     if not FIGUREN.is_dir():
         return aus
@@ -196,7 +191,7 @@ def _vorgaben():
 
 
 def karten():
-    """uid -> {name, bild}: Vorgaben aus figur.txt, darueber das Gesetzte."""
+    """uid -> {name, bild}: from figur.txt, overridden by your own."""
     with _schloss:
         aus = _vorgaben()
         for uid, e in _namen()["karten"].items():
@@ -204,7 +199,7 @@ def karten():
                 vor = aus.get(uid, {})
                 aus[uid] = {**vor, **e}
                 if not e.get("name") and vor.get("name"):
-                    aus[uid]["name"] = vor["name"]   # leer gespeichert = Name aus figur.txt
+                    aus[uid]["name"] = vor["name"]   # empty = name from figur.txt
         return aus
 
 

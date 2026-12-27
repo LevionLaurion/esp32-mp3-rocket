@@ -1,9 +1,4 @@
-// speakerrocket - Weboberflaeche, als eine Seite im Flash
-//
-// Eine einzige HTML-Seite ohne externe Abhaengigkeiten; sie spricht die
-// JSON-API in main.cpp an (/api/status, /api/cmd, /api/settings,
-// /api/stats). Das Logbuch (/api/log) ist unten verlinkt. Zum Pruefen am Rechner den Text zwischen den Klammern
-// von R"html( ... )html" in eine Datei speichern.
+// Web page in flash, uses the JSON API in main.cpp
 
 #pragma once
 #include <pgmspace.h>

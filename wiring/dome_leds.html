@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Wiring plan dome LEDs</title>
+<style>
+@page { size: A4 landscape; margin: 10mm; }
+html { background: #ddd; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { margin: 0; padding: 8mm 0; font-family: Arial, Helvetica, sans-serif; color: #111; background: #ddd; }
+.blatt:last-child { page-break-after: auto; break-after: auto; }
+.blatt { width: 277mm; height: 189mm; margin: 0 auto 8mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25);
+         overflow: hidden; position: relative; break-after: page; box-sizing: border-box; padding: 6mm 8mm 0; }
+.blatt:last-child { break-after: auto; }
+h2 { font-size: 4.4mm; margin: 0 0 2.5mm; }
+h3 { font-size: 3.2mm; margin: 2.6mm 0 1.2mm; }
+h3:first-child { margin-top: 0; }
+p, li { font-size: 2.7mm; line-height: 1.35; }
+p { margin: 0 0 1.4mm; }
+ol, ul { margin: 0 0 1.4mm; padding-left: 4.8mm; }
+li { margin-bottom: 0.7mm; }
+.zeile { display: flex; gap: 6mm; }
+.zeichnung { flex: none; }
+.zeichnung svg { display: block; }
+.text { flex: 1; min-width: 0; }
+table { border-collapse: collapse; width: 100%; font-size: 2.65mm; margin-bottom: 1.8mm; }
+th, td { border: 0.2mm solid #999; padding: 0.8mm 1.3mm; vertical-align: top; text-align: left; }
+th { background: #eee; }
+.kasten { border: 0.3mm solid #1f5fa8; background: #f2f7fc; padding: 1.5mm 2.2mm; margin: 1.7mm 0; font-size: 2.6mm; line-height: 1.35; }
+.warn { border-color: #b45a00; background: #fff6ec; }
+.ok { border-color: #1d9a35; background: #eff8f0; }
+.f { display: inline-block; width: 5mm; height: 1.7mm; border: 0.2mm solid #777; vertical-align: middle; margin-right: 1.2mm; }
+.fuss { position: absolute; left: 8mm; right: 8mm; bottom: 2.5mm; font-size: 2.1mm; color: #333; display: flex; justify-content: space-between; border-top: 0.3mm solid #000; padding-top: 1mm; }
+@media print { html, body { background: #fff; padding: 0; } .blatt { margin: 0; box-shadow: none; } }
+</style>
+</head><body>
+<div class="blatt">
+<h2>Dome LEDs</h2>
+<div class="zeile">
+<div class="zeichnung" style="width:172mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 150" style="width:172mm;height:155.4mm;font-family:Arial,Helvetica,sans-serif">
+<rect x="3" y="58" width="36" height="84" rx="2" fill="#f4f8f4" stroke="#000" stroke-width="0.45"/>
+<text x="21" y="64" font-size="2.8" text-anchor="middle" fill="#111" font-weight="bold">Main board</text>
+<text x="21" y="67.6" font-size="2.1" text-anchor="middle" fill="#444">ESP32-S3 N16R8</text>
+<circle cx="39" cy="84" r="2" fill="#c9a24a" stroke="#000" stroke-width="0.3"/>
+<text x="35" y="85.2" font-size="3.3" text-anchor="end" fill="#111" font-weight="bold">G</text>
+<text x="35" y="88.6" font-size="1.75" text-anchor="end" fill="#555">right row, pin 1</text>
+<circle cx="39" cy="104" r="2" fill="#c9a24a" stroke="#000" stroke-width="0.3"/>
+<text x="35" y="105.2" font-size="3.3" text-anchor="end" fill="#111" font-weight="bold">42</text>
+<text x="35" y="108.6" font-size="1.75" text-anchor="end" fill="#555">right row, pin 6</text>
+<circle cx="39" cy="124" r="2" fill="#c9a24a" stroke="#000" stroke-width="0.3"/>
+<text x="35" y="125.2" font-size="3.3" text-anchor="end" fill="#111" font-weight="bold">5V</text>
+<text x="35" y="128.6" font-size="1.75" text-anchor="end" fill="#555">left row, pin 21</text>
+<rect x="106" y="66" width="46" height="40" rx="1" fill="#1c5a4a" stroke="#000" stroke-width="0.45"/>
+<path d="M109.4 82 L113.5 76.6 L117.6 82 H115.8 V93 H111.2 V82 Z" fill="none" stroke="#fff" stroke-width="0.4"/>
+<text x="130.5" y="83.4" font-size="3.0" text-anchor="middle" fill="#fff" font-weight="bold">Bottom side</text>
+<text x="130.5" y="87.2" font-size="2.1" text-anchor="middle" fill="#d9efe6">with arrow, no chip</text>
+<path d="M112.5 71 V55.5" stroke="#1f5fa8" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M123.5 71 V50.5" stroke="#1d9a35" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M134.5 71 V45.5" stroke="#d01c1c" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M145.5 71 V40.5" stroke="#7a4a21" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M94 40.5 H147" stroke="#7a4a21" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M94 40.5 V28" stroke="#7a4a21" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="94" cy="40.5" r="1.0" fill="#7a4a21"/>
+<path d="M147 40.5 V28" stroke="#7a4a21" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="147" cy="40.5" r="1.0" fill="#7a4a21"/>
+<circle cx="145.5" cy="40.5" r="1.0" fill="#7a4a21"/>
+<path d="M98 45.5 H151" stroke="#d01c1c" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M98 45.5 V28" stroke="#d01c1c" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="98" cy="45.5" r="1.0" fill="#d01c1c"/>
+<path d="M151 45.5 V28" stroke="#d01c1c" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="151" cy="45.5" r="1.0" fill="#d01c1c"/>
+<circle cx="134.5" cy="45.5" r="1.0" fill="#d01c1c"/>
+<path d="M102 50.5 H155" stroke="#1d9a35" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M102 50.5 V28" stroke="#1d9a35" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="102" cy="50.5" r="1.0" fill="#1d9a35"/>
+<path d="M155 50.5 V28" stroke="#1d9a35" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="155" cy="50.5" r="1.0" fill="#1d9a35"/>
+<circle cx="123.5" cy="50.5" r="1.0" fill="#1d9a35"/>
+<path d="M106 55.5 H159" stroke="#1f5fa8" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M106 55.5 V28" stroke="#1f5fa8" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="106" cy="55.5" r="1.0" fill="#1f5fa8"/>
+<path d="M159 55.5 V28" stroke="#1f5fa8" stroke-width="1.0" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="159" cy="55.5" r="1.0" fill="#1f5fa8"/>
+<circle cx="112.5" cy="55.5" r="1.0" fill="#1f5fa8"/>
+<path d="M91 28 V17 A9 9 0 0 1 109 17 V28 Z" fill="#fbfbfb" stroke="#000" stroke-width="0.45"/>
+<rect x="90" y="25.4" width="20" height="2.6" fill="#eee" stroke="#000" stroke-width="0.35"/>
+<text x="100" y="15.6" font-size="2.5" text-anchor="middle" fill="#111" font-weight="bold">LED left</text>
+<text x="100" y="19.2" font-size="2.0" text-anchor="middle" fill="#444">RGB 5 mm</text>
+<text x="94" y="24.2" font-size="2.3" text-anchor="middle" fill="#7a4a21" font-weight="bold">R</text>
+<text x="98" y="24.2" font-size="2.3" text-anchor="middle" fill="#d01c1c" font-weight="bold">+</text>
+<text x="102" y="24.2" font-size="2.3" text-anchor="middle" fill="#1d9a35" font-weight="bold">G</text>
+<text x="106" y="24.2" font-size="2.3" text-anchor="middle" fill="#1f5fa8" font-weight="bold">B</text>
+<path d="M144 28 V17 A9 9 0 0 1 162 17 V28 Z" fill="#fbfbfb" stroke="#000" stroke-width="0.45"/>
+<rect x="143" y="25.4" width="20" height="2.6" fill="#eee" stroke="#000" stroke-width="0.35"/>
+<text x="153" y="15.6" font-size="2.5" text-anchor="middle" fill="#111" font-weight="bold">LED right</text>
+<text x="153" y="19.2" font-size="2.0" text-anchor="middle" fill="#444">RGB 5 mm</text>
+<text x="147" y="24.2" font-size="2.3" text-anchor="middle" fill="#7a4a21" font-weight="bold">R</text>
+<text x="151" y="24.2" font-size="2.3" text-anchor="middle" fill="#d01c1c" font-weight="bold">+</text>
+<text x="155" y="24.2" font-size="2.3" text-anchor="middle" fill="#1d9a35" font-weight="bold">G</text>
+<text x="159" y="24.2" font-size="2.3" text-anchor="middle" fill="#1f5fa8" font-weight="bold">B</text>
+<circle cx="112.5" cy="71" r="2.5" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/><circle cx="112.5" cy="71" r="1.1" fill="#1f5fa8"/>
+<text x="115.5" y="75.6" font-size="2.6" text-anchor="start" fill="#fff" font-weight="bold">B</text>
+<circle cx="123.5" cy="71" r="2.5" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/><circle cx="123.5" cy="71" r="1.1" fill="#1d9a35"/>
+<text x="126.5" y="75.6" font-size="2.6" text-anchor="start" fill="#fff" font-weight="bold">G</text>
+<circle cx="134.5" cy="71" r="2.5" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/><circle cx="134.5" cy="71" r="1.1" fill="#d01c1c"/>
+<text x="137.5" y="75.6" font-size="2.6" text-anchor="start" fill="#fff" font-weight="bold">+</text>
+<circle cx="145.5" cy="71" r="2.5" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/><circle cx="145.5" cy="71" r="1.1" fill="#7a4a21"/>
+<text x="148.5" y="75.6" font-size="2.6" text-anchor="start" fill="#fff" font-weight="bold">R</text>
+<rect x="109.5" y="97.5" width="8" height="8" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/>
+<text x="113.5" y="96" font-size="2.8" text-anchor="middle" fill="#fff" font-weight="bold">GND</text>
+<rect x="125.0" y="97.5" width="8" height="8" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/>
+<text x="129.0" y="96" font-size="2.8" text-anchor="middle" fill="#fff" font-weight="bold">DI</text>
+<rect x="140.5" y="97.5" width="8" height="8" fill="#e6e6e6" stroke="#000" stroke-width="0.25"/>
+<text x="144.5" y="96" font-size="2.8" text-anchor="middle" fill="#fff" font-weight="bold">+</text>
+<path d="M39 84 H80 V112 H113.5 V101.5" stroke="#111" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M39 104 H48" stroke="#1f5fa8" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M60 104 H74 V118 H129.0 V101.5" stroke="#1f5fa8" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M39 124 H144.5 V101.5" stroke="#d01c1c" stroke-width="1.3" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="113.5" cy="101.5" r="1.0" fill="#111"/>
+<circle cx="129.0" cy="101.5" r="1.0" fill="#1f5fa8"/>
+<circle cx="144.5" cy="101.5" r="1.0" fill="#d01c1c"/>
+<rect x="48" y="101.6" width="12" height="4.8" rx="0.6" fill="#fff" stroke="#000" stroke-width="0.4"/>
+<text x="54" y="105" font-size="2.4" text-anchor="middle" fill="#111" font-weight="bold">100 Ω</text>
+<text x="54" y="109.6" font-size="1.75" text-anchor="middle" fill="#555">at the board, in heat shrink</text>
+<text x="44" y="82" font-size="2.3" text-anchor="start" fill="#111" font-weight="bold">black</text>
+<text x="63" y="102.2" font-size="2.3" text-anchor="start" fill="#1f5fa8" font-weight="bold">blue</text>
+<text x="44" y="122" font-size="2.3" text-anchor="start" fill="#d01c1c" font-weight="bold">red</text>
+<path d="M92 60 V108.5 M92 127.5 V130.5 M92 139 V146" stroke="#777" stroke-width="0.5" stroke-dasharray="2 1.2"/>
+<rect x="89.8" y="108.5" width="4.4" height="19" rx="2.2" fill="none" stroke="#777" stroke-width="0.5"/>
+<text x="92" y="134" font-size="1.9" text-anchor="middle" fill="#555">Hole D4 through</text>
+<text x="92" y="136.6" font-size="1.9" text-anchor="middle" fill="#555">the platform</text>
+<text x="87" y="145.4" font-size="2.0" text-anchor="end" fill="#555">in the tube ←</text>
+<text x="97" y="145.4" font-size="2.0" text-anchor="start" fill="#555">→ in the dome</text>
+</svg></div>
+<div class="text">
+<table>
+<tr><th>Wire</th><th>Pixel board</th><th>Main board</th></tr>
+<tr><td><span class="f" style="background:#111"></span>black</td><td><b>GND</b>, below the arrow</td><td><b>G</b></td></tr>
+<tr><td><span class="f" style="background:#1f5fa8"></span>blue</td><td><b>DI</b>, middle, bottom side</td><td>via 100 Ω to <b>42</b></td></tr>
+<tr><td><span class="f" style="background:#d01c1c"></span>red</td><td><b>+</b></td><td><b>5V</b></td></tr>
+</table>
+</div>
+</div>
+</div>
+</body></html>

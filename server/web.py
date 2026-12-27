@@ -1,15 +1,7 @@
-"""Zwischenschicht auf einem kleinen Rechner: Seite und API der Rakete im Heimnetz.
+"""Web app for a small computer: serves server/seite.html and passes the API through to the rocket.
 
-Bindet nur auf Loopback. Fuer den Zugriff vom Handy kommt ein Reverse Proxy davor.
-
-Die Oberflaeche liegt hier (server/seite.html, Reiter Player, Alben, NFC,
-Sperren, Auswertung, Geraet) und spricht die JSON-API der Rakete an, die
-unveraendert durchgereicht wird, GET und POST so, wie sie kommen. Namen und
-Bilder fuer Alben, Karten und Figuren liefert server/daten.py unter /app/.
-Die Seite aus der Firmware (src/web_page.h) bleibt unter /box erreichbar.
-Dazu kommt, was eine installierbare Web-App braucht (Manifest, Icons,
-Service Worker ohne Caching). Nur
-Standardbibliothek.
+Listens on localhost only, put a reverse proxy in front. /box is the page from the firmware.
+Standard library only.
 """
 import functools
 import http.client
@@ -27,20 +19,18 @@ from . import daten
 
 PORT = int(os.environ.get("SPACEROCKET_WEB_PORT", "8778"))
 ZIEL = urlsplit(os.environ.get("SPACEROCKET_ZIEL", "http://speakerrocket.local"))
-VERBINDEN_S = 3     # so lange auf die Rakete warten, dann kommt die Ersatzseite
-ANTWORT_S = 30      # so lange darf eine Antwort dauern (Hochladen auf die Karte)
+VERBINDEN_S = 3     # connect timeout, then the offline page
+ANTWORT_S = 30      # answer timeout (uploads)
 BLOCK = 64 * 1024
 SEITE = Path(__file__).with_name("seite.html")
-FORMULAR_MAX = 4096     # Rumpf der eigenen POSTs unter /app/
+FORMULAR_MAX = 4096     # max body of our own POSTs
 
-# Farben der Seite in src/web_page.h (--bg, --txt, --mut, --acc, --acc2, --warn)
 HINTERGRUND = "#111318"
 FARBEN = {"hg": (0x11, 0x13, 0x18), "rumpf": (0xE8, 0xEA, 0xF0),
           "flosse": (0xFF, 0xC2, 0x33), "fenster": (0x4F, 0xB0, 0xFF),
           "flamme": (0xFF, 0x8A, 0x4C)}
 
-# id: eigene PWA-Identitaet, sonst haelt Chrome (Android) die App fuer eine
-# andere auf demselben Host. PNG-Icons sind Pflicht fuer die Installation.
+# id: own PWA identity on this host
 MANIFEST = {"id": "spacerocket", "name": "spacerocket",
             "short_name": "spacerocket", "lang": "en",
             "start_url": "/", "scope": "/", "display": "standalone",
@@ -54,13 +44,11 @@ MANIFEST = {"id": "spacerocket", "name": "spacerocket",
                       {"src": "/icon.svg", "sizes": "any",
                        "type": "image/svg+xml", "purpose": "any"}]}
 
-# Kein Caching: die Seite kommt immer live von der Rakete. Der Worker
-# existiert nur fuer die Installierbarkeit.
+# No caching, only needed to be installable
 SW_JS = """self.addEventListener('install', function(){ self.skipWaiting(); });
 self.addEventListener('activate', function(e){ e.waitUntil(clients.claim()); });
 """
 
-# Kommt in den Kopf der eigenen Seite, der Firmware-Seite und der Ersatzseite.
 KOPF = ('<link rel="manifest" href="/manifest.webmanifest">'
         f'<meta name="theme-color" content="{HINTERGRUND}">'
         '<link rel="icon" href="/icon-192.png">'
@@ -68,12 +56,7 @@ KOPF = ('<link rel="manifest" href="/manifest.webmanifest">'
         "<script>if('serviceWorker' in navigator&&window.isSecureContext)"
         "navigator.serviceWorker.register('/sw.js');</script>")
 
-# Nur fuer die Firmware-Seite unter /box: Zusatz-CSS fuers Handy. Es steht hinter
-# dem <style> der Firmware und gewinnt darum bei gleicher Spezifitaet. Die
-# Seite selbst bleibt in src/web_page.h; hier wird nichts am HTML oder am
-# Skript geaendert, nur umgebrochen, vergroessert und der Rand der
-# installierten App (Notch, Gestenleiste) freigehalten. Aendert die Firmware
-# Klassen oder ids, faellt das CSS still weg - die Seite bleibt benutzbar.
+# Mobile CSS for the firmware page under /box
 SICHT_ALT = b'content="width=device-width,initial-scale=1"'
 SICHT_NEU = b'content="width=device-width,initial-scale=1,viewport-fit=cover"'
 MOBIL = """<style>
@@ -122,7 +105,7 @@ main>div:last-child a{display:inline-block;padding:14px 24px}
 
 
 def _seite(daten):
-    """Startseite der Rakete: Web-App-Kopf und Handy-CSS vor </head>."""
+    """Firmware page plus web app header and mobile CSS."""
     return daten.replace(SICHT_ALT, SICHT_NEU, 1).replace(
         b"</head>", (KOPF + MOBIL).encode() + b"</head>", 1)
 
@@ -148,13 +131,12 @@ p{{margin:0;color:#8b93a5;max-width:22em}}
 
 
 def _teil(x, y):
-    """Welches Teil der Rakete liegt am Punkt (x, y), beide 0..1? Das Motiv
-    bleibt in der inneren 80-%-Zone, damit maskable nichts abschneidet."""
+    """Icon: which part of the rocket is at (x, y), both 0..1?"""
     dx = abs(x - 0.5)
     if dx * dx + (y - 0.43) ** 2 <= 0.055 ** 2:
         return "fenster"
     if 0.16 <= y < 0.36 and dx <= 0.12 * (1 - ((0.36 - y) / 0.20) ** 2) ** 0.5:
-        return "rumpf"                                  # runde Spitze
+        return "rumpf"
     if 0.36 <= y <= 0.70 and dx <= 0.12:
         return "rumpf"
     if 0.52 <= y <= 0.76 and 0.12 < dx <= 0.12 + 0.13 * (y - 0.52) / 0.24:
@@ -175,8 +157,7 @@ def _icon_svg():
 
 @functools.lru_cache(maxsize=None)
 def _icon_png(gr, proben=2):
-    """Dasselbe Motiv als PNG, ohne Bildbibliothek. Je Pixel
-    proben x proben Abtastpunkte, damit die Kanten nicht treppig werden."""
+    """The icon as PNG, without an image library."""
     n = proben * proben
     zeilen = bytearray()
     for zeile in range(gr):
@@ -213,7 +194,7 @@ _schloss = threading.Lock()
 
 
 def _melden(da):
-    """Ins Journal nur, wenn sich etwas aendert - sonst bleibt es leer."""
+    """Log only changes."""
     global _erreichbar
     with _schloss:
         if da != _erreichbar:
@@ -223,9 +204,7 @@ def _melden(da):
 
 
 def _box_get(pfad):
-    """Kleine JSON-Antwort der Rakete (Status, Ordnerliste) oder None.
-    Nie fuer Dateien von der Karte: ein abgebrochener Abruf einer MP3 hat
-    die Box am 21.12.2026 in den Task-Waechter laufen lassen (README)."""
+    """Small JSON answer of the rocket or None. Not for files."""
     klasse = (http.client.HTTPSConnection if ZIEL.scheme == "https"
               else http.client.HTTPConnection)
     rakete = klasse(ZIEL.hostname, ZIEL.port, timeout=VERBINDEN_S)
@@ -245,7 +224,7 @@ def _box_get(pfad):
 class Anfrage(BaseHTTPRequestHandler):
     server_version = "spacerocket"
 
-    def log_message(self, *args):       # das Journal bleibt leer
+    def log_message(self, *args):
         pass
 
     def antworten(self, code, typ, inhalt, cache="no-store"):
@@ -261,7 +240,7 @@ class Anfrage(BaseHTTPRequestHandler):
                        json.dumps(inhalt, ensure_ascii=False).encode())
 
     def app_daten(self, neu):
-        """Namen und Bilder fuer die Seite. Ist die Rakete aus, das Gemerkte."""
+        """Names and pictures, also while the rocket is off."""
         roh = _box_get("/api/status")
         try:
             ordner = json.loads(roh)["albums"] if roh else None
@@ -316,7 +295,7 @@ class Anfrage(BaseHTTPRequestHandler):
             return self.antworten(200, *FEST[pfad])
         if pfad in ICONS:
             return self.antworten(200, "image/png", _icon_png(ICONS[pfad]))
-        if pfad == "/":                     # die eigene Seite, auch ohne Rakete
+        if pfad == "/":                     # our page, works without the rocket
             try:
                 return self.antworten(200, "text/html; charset=utf-8",
                                       SEITE.read_bytes())
@@ -325,7 +304,7 @@ class Anfrage(BaseHTTPRequestHandler):
                                       b"server/seite.html is missing")
         if pfad.startswith("/app/"):
             return self.app_get(pfad, frage)
-        if pfad == "/box":                  # die Seite aus der Firmware
+        if pfad == "/box":                  # firmware page
             return self.durchreichen(pfad, "/")
         self.durchreichen(pfad)
 
@@ -344,7 +323,7 @@ class Anfrage(BaseHTTPRequestHandler):
                        json.dumps({"fehler": "rocket not reachable"}).encode())
 
     def durchreichen(self, pfad, ziel=None):
-        """Anfrage an die Rakete, ziel = anderer Pfad dort (fuer /box)."""
+        """Pass the request to the rocket, ziel = other path there (for /box)."""
         if not self.path.startswith("/"):
             return self.antworten(400, "text/plain; charset=utf-8", b"path missing")
         try:
@@ -371,11 +350,11 @@ class Anfrage(BaseHTTPRequestHandler):
             except (OSError, http.client.HTTPException):
                 return self.nicht_da(pfad)
             rest = laenge
-            while rest > 0:                 # Rumpf blockweise, auch grosse Dateien
+            while rest > 0:                 # in blocks, files can be large
                 try:
                     block = self.rfile.read(min(BLOCK, rest))
                 except OSError:
-                    return                  # der Browser ist weg
+                    return
                 if not block:
                     return
                 try:
@@ -392,7 +371,7 @@ class Anfrage(BaseHTTPRequestHandler):
             except (OSError, http.client.HTTPException):
                 return self.nicht_da(pfad)
             _melden(True)
-            if seite:                       # die Seite bekommt den Web-App-Kopf
+            if seite:
                 return self.antworten(antwort.status, typ, _seite(daten))
             self.weitergeben(antwort, typ)
         finally:
@@ -413,7 +392,7 @@ class Anfrage(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(block)
         except (OSError, http.client.HTTPException):
-            pass        # Rakete oder Browser mitten in der Antwort weg
+            pass
 
 
 def main():

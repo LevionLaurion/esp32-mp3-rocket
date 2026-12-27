@@ -1,27 +1,17 @@
-"""Albumbild mit Bewegung von Claude entwerfen lassen (Claude API).
+"""Let Claude design an album picture with motion (Claude API).
 
-Claude zeichnet keine Pixel, sondern beschreibt die Szene: Formen (Flaechen,
-Linien), ihre Bewegung und ein paar Effekte (Regen, Funkeln, Rauch ...).
-Gezeichnet wird hier, genau wie die Szenen in szenen.py: 4fach gross,
-verkleinert, RGB565 mit festem Raster, Film nur aus den Aenderungen.
-Danach sieht Claude das gezeichnete Ergebnis und bessert nach (--runden).
+Claude describes the scene as shapes, motion and effects; this script draws it.
+Claude then sees the result and improves it (--rounds).
 
-    python tools/pictures/maler.py A0004                 Titelfolge, Motiv 1
-    python tools/pictures/maler.py A0004 --folge 19 --motiv 2 --runden 2
-    python tools/pictures/maler.py A0004 --nehmen        Entwurf wird das Albumbild
-    python tools/pictures/maler.py zeichnen karte/entwurf/A0004/szene.json
-    python tools/pictures/maler.py A0004 --je-folge      3 Bilder je Folge, der Handlung nach
-    python tools/pictures/maler.py alle --je-folge [--neu] [--runden 1]
+    python tools/pictures/maler.py A0004                 title track, motif 1
+    python tools/pictures/maler.py A0004 --track 19 --motif 2 --rounds 2
+    python tools/pictures/maler.py A0004 --accept        use the draft as album picture
+    python tools/pictures/maler.py A0004 --per-track     up to 3 pictures per track
+    python tools/pictures/maler.py all --per-track [--redo]
+    python tools/pictures/maler.py draw karte/entwurf/A0004/szene.json
 
-Je Folge: Claude waehlt aus Inhalt und Szenen 3 Momente mit Startzeit (in der
-motive.json unter "bilder"), malt jeden, und im Album liegen dann
-b<Folge>_<Bild>.bmp/.bin/.json und bilder.txt ("Folge Bild abSekunde") fuer die
-Box. Folge 1 ist der erste Titel im Ordner. Entwuerfe in karte/entwurf/A000x/b1_1/...
-
-Entwurf in karte/entwurf/A000x/ (szene.json, vorschau.gif, blick_*.png),
-erst mit --nehmen landen cover.bmp, film.bin, vorschau.gif und szene.json
-im Album. Was in szene.json steht, zeichnet album.py spaeter ohne API neu.
-Keine Figuren, keine Menschen, keine Schrift: nur Motive.
+Drafts are in karte/entwurf/A000x/. Pictures per track: b<track>_<picture>.bmp/.bin
+and bilder.txt in the album folder.
 """
 import base64
 import concurrent.futures
@@ -45,7 +35,7 @@ from szenen import W, H, Z, OL, drehe               # noqa: E402
 
 PROJEKT = os.path.dirname(os.path.dirname(HIER))
 KARTE = szenen.KARTE
-try:                                                # Schluessel aus .env, ohne ihn auszugeben
+try:                                                # API key from .env
     from dotenv import load_dotenv
     load_dotenv(os.path.join(PROJEKT, '.env'))
 except ImportError:
@@ -54,7 +44,7 @@ except ImportError:
 MODELL = os.environ.get('MALER_MODELL', 'claude-opus-5-5')
 AUFWAND = os.environ.get('MALER_AUFWAND', 'high')
 
-# ------------------------------------------------------------------ Szenenformat
+# ---- Scene format
 
 BEWEGUNGEN = ['keine', 'drehen', 'pendeln', 'schweben', 'schaukeln', 'wandern', 'steigen',
               'pulsieren', 'blinken', 'leuchten', 'flackern']
@@ -65,9 +55,9 @@ _punkt = {'type': 'array', 'items': _zahl}
 SCHEMA = {
     'type': 'object',
     'properties': {
-        'idee': {'type': 'string', 'description': 'ein Satz: was das Bild zeigt und was sich bewegt'},
-        'bilder': {'type': 'integer', 'description': 'Bilder im Film, 16 bis 48'},
-        'dauer_ms': {'type': 'integer', 'description': 'Zeit je Bild, 50 bis 120'},
+        'idee': {'type': 'string', 'description': 'one sentence: what the picture shows and what moves'},
+        'bilder': {'type': 'integer', 'description': 'frames in the film, 16 to 48'},
+        'dauer_ms': {'type': 'integer', 'description': 'time per frame, 50 to 120'},
         'himmel': {'type': 'object', 'properties': {
             'oben': {'type': 'string'}, 'unten': {'type': 'string'}}, 'required': ['oben', 'unten']},
         'formen': {'type': 'array', 'items': {'type': 'object', 'properties': {
@@ -99,57 +89,53 @@ SCHEMA = {
     'required': ['idee', 'bilder', 'dauer_ms', 'himmel', 'formen', 'effekte'],
 }
 
-AUFGABE = f"""Du malst das Albumbild fuer eine Kinder-Musikbox (fuer ein kleines Kind). Das Bild
-ist {W} x {H} Bildpunkte gross, x nach rechts, y nach unten, und laeuft als kurzer Film in
-Endlosschleife. Du gibst die Szene als Daten zurueck, gezeichnet wird sie vom Programm.
+AUFGABE = f"""You paint the album picture for a music box for small children. The picture is
+{W} x {H} pixels, x to the right, y down, and runs as a short endless film. You return the scene
+as data, a program draws it.
 
-Stil: wie ein Bilderbuch fuer Kleinkinder. Wenige grosse, klare Formen, kraeftige freundliche
-Farben, dunkle Umrisslinien (umriss: true, breite 2) an allen Gegenstaenden, Himmel und
-Hintergrund ohne Umriss. Die beigefuegten Bilder zeigen den Stil der anderen Alben, halte
-dich daran. Ein Hauptmotiv, gross und mittig, sofort erkennbar, dazu wenig Beiwerk.
+Style: a picture book for toddlers. Few large, clear shapes, strong friendly colors, dark outlines
+(umriss: true, breite 2) on all objects, none on sky and background. Match the style of the attached
+pictures. One main motif, large, centered and recognizable at once, with few extras.
 
-Streng verboten: Menschen, Gesichter von Menschen, Figuren aus der Hoerspielserie, Schrift,
-Buchstaben, Zahlen, Logos. Erlaubt sind Orte, Gegenstaende, Fahrzeuge, Wetter und Tiere als
-gewoehnliche Tiere.
+Strictly forbidden: people, human faces, characters from the series, text, letters, numbers, logos.
+Allowed: places, objects, vehicles, weather, and ordinary animals.
 
-Formen werden in der Reihenfolge der Liste gemalt, die erste ganz hinten.
-- rechteck: punkte = zwei Ecken [[x0,y0],[x1,y1]], rundung = Eckenradius
-- ellipse: punkte = zwei Ecken des umgebenden Rechtecks
-- polygon: punkte = Eckpunkte (mindestens 3); glatt: true macht daraus eine weiche Kurve
-  durch die Punkte (gut fuer Huegel, Wolken, Flammen, Schwaenze)
-- linie: punkte = Linienzug, breite = Strichstaerke, glatt wie oben; farbe = Strichfarbe
-farbe als "#rrggbb", leer = ohne Fuellung. deckkraft 0 bis 1 (1 = deckend), weich = Unschaerfe
-in Bildpunkten (0 = scharf, fuer Lichtschein 3 bis 8). Formen duerfen ueber den Rand ragen.
+formen (shapes) are painted in list order, the first one at the back. art is one of:
+- rechteck (rectangle): punkte = two corners [[x0,y0],[x1,y1]], rundung = corner radius
+- ellipse: punkte = two corners of the bounding box
+- polygon: punkte = at least 3 corners; glatt: true makes a smooth curve (hills, clouds, flames)
+- linie (line): punkte = path, breite = width, glatt as above, farbe = line color
+farbe = "#rrggbb", empty = no fill. deckkraft = opacity 0 to 1, weich = blur in pixels (0 = sharp,
+3 to 8 for glows). Shapes may extend beyond the edge.
 
-Bewegung je Form, alles laeuft nahtlos im Kreis: takt = ganze Zahl der Wiederholungen je
-Filmdurchlauf, phase 0 bis 1 versetzt Formen gegeneinander, mitte = Dreh- oder Bezugspunkt.
-- keine
-- drehen: dreht sich takt-mal ganz um mitte (staerke negativ = andersherum), z.B. Raeder
-- pendeln: dreht um mitte hin und her, staerke = Ausschlag in Grad
-- schweben / schaukeln: auf und ab / links und rechts, staerke = Weg in Bildpunkten
-- wandern: zieht waagerecht durch und kommt nahtlos wieder, staerke = Weg je Durchlauf
-  (z.B. 280 fuer ganz durchs Bild, negativ nach links), gut fuer Wolken
-- steigen: steigt um staerke Bildpunkte, waechst dabei und blendet aus (Rauch, Dampf)
-- pulsieren: wird groesser und kleiner um mitte, staerke = Anteil (0.1 = 10 Prozent)
-- blinken: an und aus; leuchten: weich heller und dunkler (Lampen, Lichtschein)
-- flackern: streckt sich unruhig nach oben um mitte (unten an der Flamme), staerke um 0.15
-Formen, die sich gemeinsam bewegen, bekommen dieselbe Bewegung mit derselben mitte.
+bewegung (motion) per shape, everything loops seamlessly: takt = whole number of repeats per film,
+phase 0 to 1 shifts shapes against each other, mitte = pivot or reference point, staerke = strength.
+- keine: none
+- drehen: rotates takt times around mitte (negative staerke = other direction), e.g. wheels
+- pendeln: swings around mitte, staerke = degrees
+- schweben / schaukeln: up and down / left and right, staerke = pixels
+- wandern: moves across and comes back seamlessly, staerke = distance per loop
+  (e.g. 280 for the whole width, negative = left), good for clouds
+- steigen: rises by staerke pixels, grows and fades out (smoke, steam)
+- pulsieren: grows and shrinks around mitte, staerke = fraction (0.1 = 10 percent)
+- blinken: on and off; leuchten: softly brighter and darker (lamps, glows)
+- flackern: flickers upwards from mitte (bottom of the flame), staerke about 0.15
+Shapes that move together get the same bewegung with the same mitte.
 
-effekte (koennen leer sein): regen, schnee, funkeln (Sterne, Glitzer), rauch, blasen, funken;
-bereich = [x0,y0,x1,y1], anzahl = Menge, takt wie oben, vor_form = Index der Form, vor der
-der Effekt gemalt wird (-1 = ganz vorn). Rauch steigt aus der Mitte der unteren Kante.
+effekte (may be empty): regen (rain), schnee (snow), funkeln (stars, glitter), rauch (smoke),
+blasen (bubbles), funken (sparks); bereich = [x0,y0,x1,y1], anzahl = amount, takt as above,
+vor_form = index of the shape the effect is painted before (-1 = in front). Smoke rises from the
+middle of the bottom edge.
 
-Die Box zeigt das Bild unter einem Glas: die oberen Ecken sind mit Radius 43 abgerundet,
-die unteren mit 12. Oben links um ({44},{40}) sitzt die Folgennummer (Kreis Radius 22), links
-und rechts um (28,100) und (212,100) erscheinen beim Spulen Pfeile (Radius 20). Dort nichts
-Wichtiges hinlegen.
+The picture sits under glass: the top corners are rounded with radius 43, the bottom ones with 12.
+The track number is at ({44},{40}), a circle of radius 22; seek arrows appear at (28,100) and
+(212,100), radius 20. Put nothing important there.
 
-Bewegung: 2 bis 4 bewegte Dinge, alles andere steht still. Was sich bewegt, soll klein bis
-mittelgross sein (zusammen hoechstens ein Viertel der Flaeche je Bild), denn die Box schickt
-nur die Aenderungen ans Display. bilder 24 bis 40, dauer_ms 50 bis 90 ergibt ruhige Bewegung.
-Typisch sind 30 bis 90 Formen."""
+Motion: 2 to 4 moving things, everything else stands still. Moving things are small to medium
+(together at most a quarter of the area per frame), because only changes are sent to the display.
+bilder 24 to 40 and dauer_ms 50 to 90 give calm motion. Typical are 30 to 90 shapes."""
 
-# ------------------------------------------------------------------ Zeichnen
+# ---- Drawing
 
 
 def farbe(s):
@@ -195,7 +181,7 @@ def rechteck_punkte(x0, y0, x1, y1, r):
 
 
 def glaetten(pts, zu, n=10):
-    """Catmull-Rom durch die Punkte, zu = geschlossene Kurve."""
+    """Catmull-Rom through the points, zu = closed curve."""
     if len(pts) < 3:
         return pts
     p = list(pts)
@@ -215,7 +201,7 @@ def glaetten(pts, zu, n=10):
 
 
 def umriss_von(f):
-    """Form als Punktliste (Flaeche geschlossen, Linie offen)."""
+    """Shape as a list of points."""
     pts = [(float(q[0]), float(q[1])) for q in f.get('punkte') or [] if len(q) >= 2]
     art = f.get('art')
     if art in ('rechteck', 'ellipse'):
@@ -231,7 +217,7 @@ def umriss_von(f):
 
 
 def lagen(pts, b, u):
-    """Bewegte Lage(n) einer Form in Bild u (0..1): Liste von (punkte, deckfaktor)."""
+    """Moved position(s) of a shape at time u (0..1): list of (points, opacity)."""
     art = (b or {}).get('art', 'keine')
     if art == 'keine' or not b:
         return [(pts, 1.0)]
@@ -289,7 +275,7 @@ def male_form(z, f, u):
             else:
                 z.poly(q, fill, ol=OL if f.get('umriss') else None, w=breite)
             continue
-        if fill is None:                     # ohne Fuellung nur der Umriss, durchscheinend
+        if fill is None:                     # no fill: only the outline
             ol_a = OL + (int(round(255 * a)),)
 
             def umriss(d, s, q=q, ol_a=ol_a):
@@ -382,7 +368,7 @@ def male_bild(sz, t, n):
 
 
 def zeichne_szene(sz, ordner):
-    """Film aus der Szenenbeschreibung, ohne API. Gibt (bilder, groesse, mittel) zurueck."""
+    """Film from the scene description, without the API."""
     n = max(12, min(48, int(sz.get('bilder') or 32)))
     ms = max(40, min(150, int(sz.get('dauer_ms') or 70)))
     bilder = [male_bild(sz, t, n) for t in range(n)]
@@ -391,7 +377,7 @@ def zeichne_szene(sz, ordner):
 
 
 def blick(bilder, pfad):
-    """Drei Bilder nebeneinander, doppelt gross, mit Glasrand und Bedienelementen als Linien."""
+    """Three frames side by side, double size, with glass edge and controls as lines."""
     n = len(bilder)
     teile = []
     for k in (0, n // 3, 2 * n // 3):
@@ -408,12 +394,12 @@ def blick(bilder, pfad):
     return pfad
 
 
-# ------------------------------------------------------------------ Claude
+# ---- Claude
 
 _claude = None
 _sperre = threading.Lock()
 KOSTEN = [0.0]
-STILL = False                       # bei vielen Bildern zugleich nur eine Zeile je Bild
+STILL = False                       # one line per picture when painting many
 
 
 def client():
@@ -436,7 +422,7 @@ def bild_block(pfad_oder_bild, gross=2):
 
 
 def frage_claude(inhalt, system=None, schema=None, aufwand=None):
-    """Ein Aufruf, Antwort als dict (Szene, wenn nichts anderes gesagt)."""
+    """One request, answer as dict (a scene by default)."""
     with client().beta.messages.stream(
             model=MODELL, max_tokens=64000, system=system or AUFGABE,
             messages=[{'role': 'user', 'content': inhalt}],
@@ -446,15 +432,15 @@ def frage_claude(inhalt, system=None, schema=None, aufwand=None):
             extra_body={'fallbacks': 'default'}) as s:
         antwort = s.get_final_message()
     if antwort.stop_reason == 'refusal':
-        raise RuntimeError('abgelehnt')
+        raise RuntimeError('refused')
     if antwort.stop_reason == 'max_tokens':
-        raise RuntimeError('Antwort abgeschnitten')
+        raise RuntimeError('answer cut off')
     u = antwort.usage
     kosten = u.input_tokens * 4e-6 + u.output_tokens * 20e-6
     with _sperre:
         KOSTEN[0] += kosten
     if not STILL:
-        print(f'  Claude: {u.input_tokens} Token rein, {u.output_tokens} raus, etwa {kosten:.2f} $', flush=True)
+        print(f'  Claude: {u.input_tokens} tokens in, {u.output_tokens} out, about ${kosten:.2f}', flush=True)
     return json.loads(next(b.text for b in antwort.content if b.type == 'text'))
 
 
@@ -482,7 +468,7 @@ def stilbilder(ohne):
         pfad = os.path.join(o, 'cover.bmp')
         if name != ohne and os.path.exists(pfad) and not os.path.exists(os.path.join(o, 'szene.json')):
             bl.append(bild_block(pfad))
-    if not bl:                      # noch keine eigenen Szenen: die Beispiele zeigen den Stil
+    if not bl:                      # no scenes yet: the examples show the style
         for f, n, _ in list(szenen.BEISPIELE.values())[:3]:
             z = Z()
             f(z, 0, n)
@@ -493,7 +479,7 @@ def stilbilder(ohne):
 def folge_waehlen(album, folge=None):
     dateien = sorted(glob.glob(os.path.join(KARTE, album, '*.motive.json')))
     if not dateien:
-        raise SystemExit(f'{album}: keine Motive, erst tools/pictures/album.py {album}')
+        raise SystemExit(f'{album}: no motifs yet, run tools/pictures/album.py {album} first')
     if folge:
         dateien = [d for d in dateien if os.path.basename(d).startswith(folge)] or dateien
         return dateien[0]
@@ -505,20 +491,20 @@ def folge_waehlen(album, folge=None):
 
 
 def auftrag_text(titel, inhalt, mv):
-    return (f'Hoerspielfolge "{titel}": {inhalt}\n\n'
-            f'Male dieses Motiv: {mv["titel"]}. Bild: {mv["bild"]} Bewegung: {mv["bewegung"]}\n\n'
-            'Die Bilder oben sind die Albumbilder der anderen Alben, so soll es aussehen.')
+    return (f'Audio story "{titel}": {inhalt}\n\n'
+            f'Paint this motif: {mv["titel"]}. Picture: {mv["bild"]} Motion: {mv["bewegung"]}\n\n'
+            'The pictures above are from the other albums, match their style.')
 
 
 def entwerfen(album, folge=None, motiv=1, runden=1):
     m = json.load(open(folge_waehlen(album, folge), encoding='utf-8'))
     mv = m['motive'][max(0, min(len(m['motive']) - 1, motiv - 1))]
-    print(f'{album}: Folge "{m["titel"]}", Motiv "{mv["titel"]}"', flush=True)
+    print(f'{album}: track "{m["titel"]}", motif "{mv["titel"]}"', flush=True)
     return malen(auftrag_text(m['titel'], m['inhalt'], mv), os.path.join(KARTE, 'entwurf', album), runden, album)
 
 
 def malen(auftrag, ordner, runden=1, ohne=None):
-    """Szene entwerfen, zeichnen, nachbessern; Ergebnis in ordner (szene.json, cover.bmp, film.bin ...)."""
+    """Design, draw and improve a scene; the result goes to ordner."""
     os.makedirs(ordner, exist_ok=True)
     t0 = time.time()
     sz = frage_claude(stilbilder(ohne) + [{'type': 'text', 'text': auftrag}])
@@ -527,47 +513,45 @@ def malen(auftrag, ordner, runden=1, ohne=None):
         bilder, groesse, mittel = zeichne_szene(sz, ordner)
         pfad = blick(bilder, os.path.join(ordner, f'blick_{r}.png'))
         if not STILL:
-            print(f'  Runde {r}: {len(sz.get("formen") or [])} Formen, {len(bilder)} Bilder, film.bin {groesse / 1024:.0f} KB, '
-                  f'{mittel:.0f} Punkte je Bild bewegt; {sz.get("idee", "")}', flush=True)
+            print(f'  Round {r}: {len(sz.get("formen") or [])} shapes, {len(bilder)} frames, film.bin {groesse / 1024:.0f} KB, '
+                  f'{mittel:.0f} pixels change per frame; {sz.get("idee", "")}', flush=True)
         if r == runden:
             break
         sz = frage_claude([
             bild_block(pfad, 1),
             {'type': 'text', 'text':
-             f'Das ist deine Szene, so gezeichnet wie auf der Box (doppelt gross, Bild 0, 1/3 und 2/3 des Films). '
-             f'Magenta: Glasrand oben, Folgennummer oben links, Spulpfeile links und rechts.\n'
-             f'Im Mittel bewegen sich {mittel:.0f} von {W * H} Punkten je Bild, film.bin {groesse / 1024:.0f} KB.\n\n'
-             f'Auftrag war: {auftrag}\n\nDeine Szene:\n{json.dumps(sz, ensure_ascii=False)}\n\n'
-             'Pruefe kritisch: Ist das Motiv sofort erkennbar, sind die Formen sauber, stimmen Groessen und '
-             'Ueberdeckungen, liegt nichts Wichtiges unter den magenta Stellen, ist die Bewegung sichtbar und '
-             'nicht zu gross? Gib die verbesserte, vollstaendige Szene zurueck.'}])
+             f'This is your scene as drawn on the box (double size, at 0, 1/3 and 2/3 of the film). '
+             f'Magenta: glass edge, track number top left, seek arrows left and right.\n'
+             f'On average {mittel:.0f} of {W * H} pixels change per frame, film.bin {groesse / 1024:.0f} KB.\n\n'
+             f'The task was: {auftrag}\n\nYour scene:\n{json.dumps(sz, ensure_ascii=False)}\n\n'
+             'Check critically: is the motif recognizable at once, are the shapes clean, are sizes and overlaps '
+             'right, is nothing important under the magenta areas, is the motion visible but not too large? '
+             'Return the improved, complete scene.'}])
     shutil.copy(os.path.join(ordner, f'szene_{runden}.json'), os.path.join(ordner, 'szene.json'))
     if not STILL:
-        print(f'  fertig in {time.time() - t0:.0f} s: {ordner}', flush=True)
+        print(f'  done in {time.time() - t0:.0f} s: {ordner}', flush=True)
     return ordner
 
 
-# ------------------------------------------------------------------ je Folge
+# ---- Pictures per track
 
-MOMENTE = """Du bekommst Inhalt, Szenen (mit Zeiten mm:ss) und Motivideen einer Hoerspielfolge fuer
-kleine Kinder. Waehrend die Folge laeuft, zeigt die Musikbox nacheinander genau {n} animierte
-Bild(er), die der Handlung folgen. Waehle {n} Moment(e):
-- Bild 1 ab Sekunde 0: der Ort oder die Stimmung, mit der die Folge beginnt. Ist es das einzige
-  Bild, dann das Motiv, das am besten zum ganzen Stueck passt.
-- Jedes weitere Bild ab dem Beginn einer Szene, wenn die Geschichte an einen neuen Ort kommt oder
-  das grosse Ereignis beginnt; das letzte ist der Hoehepunkt (Rettung, Feuer, Loesung). Verteile
-  sie ueber die Folge, etwa alle 4 Minuten ein neues Bild.
-- Jedes Bild muss fuer die ganze Zeit passen, in der es steht, nicht nur fuer eine Sekunde.
-- Die Bilder sollen sich deutlich unterscheiden (anderer Ort oder anderes Hauptmotiv).
-Jedes Bild beschreibst du als Motiv fuer ein Bilderbuchbild 240 x 200: keine Menschen, keine
-Figuren aus der Serie, keine Schrift; Orte, Gegenstaende, Fahrzeuge, Wetter, gewoehnliche Tiere.
-bewegung: 2 bis 4 kleine Dinge, die sich in einer kurzen Endlosschleife bewegen."""
-BILD_TAKT = 240          # etwa alle 4 min ein neues Bild
+MOMENTE = """You get the plot, scenes (times in mm:ss) and motif ideas of an audio story for small
+children. While it plays, the music box shows exactly {n} animated picture(s), one after another,
+that follow the plot. Choose {n} moment(s):
+- Picture 1 from second 0: the place or mood at the beginning. If it is the only picture,
+  the motif that fits the whole story best.
+- Each further picture from the start of a scene, when the story reaches a new place or the big
+  event begins; the last one is the climax. Spread them out, a new one about every 4 minutes.
+- Each picture must fit the whole time it is shown.
+- The pictures must differ clearly (other place or other main motif).
+Describe each one as a motif for a picture-book image of 240 x 200: no people, no characters from
+the series, no text; places, objects, vehicles, weather, ordinary animals.
+bewegung: 2 to 4 small things that move in a short endless loop."""
+BILD_TAKT = 240          # a new picture about every 4 min
 
 
 def bildzahl(dauer):
-    """Bilder je Stueck nach Laenge: kurze An- und Absagen keins (dort steht das Albumbild),
-    sonst eins je angefangene 4 min (lieber eins mehr als zu wenig), hoechstens 3."""
+    """Pictures per track: none under 1 min, then one per 4 min, at most 3."""
     if dauer < 60:
         return 0
     return max(1, min(3, math.ceil(dauer / BILD_TAKT)))
@@ -580,7 +564,7 @@ MOMENTE_SCHEMA = {'type': 'object', 'properties': {'bilder': {'type': 'array', '
 
 
 def folgen(album):
-    """Motivdateien in der Reihenfolge der Titel auf der Box (Folge 1 = erster Titel)."""
+    """Motif files in the track order of the box."""
     return sorted(glob.glob(os.path.join(KARTE, album, '*.motive.json')), key=lambda d: os.path.basename(d).lower())
 
 
@@ -594,10 +578,10 @@ def momente(album, neu=False):
         if n == 0:
             m['bilder'] = []
             json.dump(m, open(d, 'w', encoding='utf-8'), ensure_ascii=False, indent=1)
-            print(f'{album} {m["titel"]}: {ab["dauer"]:.0f} s, kein eigenes Bild', flush=True)
+            print(f'{album} {m["titel"]}: {ab["dauer"]:.0f} s, no picture of its own', flush=True)
             continue
         frage = json.dumps({k: m[k] for k in ('titel', 'inhalt', 'szenen', 'motive')}, ensure_ascii=False)
-        r = frage_claude([{'type': 'text', 'text': f'Dauer der Folge: {ab["dauer"]:.0f} s\n\n{frage}'}],
+        r = frage_claude([{'type': 'text', 'text': f'Length of the track: {ab["dauer"]:.0f} s\n\n{frage}'}],
                          system=MOMENTE.format(n=n), schema=MOMENTE_SCHEMA, aufwand='medium')
         b = sorted(r['bilder'], key=lambda x: x['ab_sekunde'])[:n]
         b[0]['ab_sekunde'] = 0
@@ -608,7 +592,7 @@ def momente(album, neu=False):
 
 
 def bilder_txt(album):
-    zeilen = ['# Bilder je Folge: Folge Bild abSekunde (tools/pictures/maler.py)']
+    zeilen = ['# track picture fromSecond (tools/pictures/maler.py)']
     for e, d in enumerate(folgen(album), 1):
         for k, b in enumerate(json.load(open(d, encoding='utf-8')).get('bilder') or [], 1):
             if os.path.exists(os.path.join(KARTE, album, f'b{e}_{k}.bmp')):
@@ -623,13 +607,13 @@ def ein_folgenbild(album, e, k, m, b, runden):
     try:
         ordner = malen(auftrag_text(m['titel'], m['inhalt'], b), os.path.join(KARTE, 'entwurf', album, name), runden)
     except Exception as x:
-        print(f'{album} {name} {m["titel"]}: FEHLER {type(x).__name__}: {x}', flush=True)
+        print(f'{album} {name} {m["titel"]}: ERROR {type(x).__name__}: {x}', flush=True)
         return False
     for von, nach in (('cover.bmp', '.bmp'), ('film.bin', '.bin'), ('szene.json', '.json')):
         shutil.copy(os.path.join(ordner, von), os.path.join(KARTE, album, name + nach))
     kb = os.path.getsize(os.path.join(ordner, 'film.bin')) / 1024
-    print(f'{album} {name} {m["titel"]} ab {b["ab_sekunde"] // 60}:{b["ab_sekunde"] % 60:02d} "{b["titel"]}": '
-          f'{time.time() - t0:.0f} s, {kb:.0f} KB, bisher {KOSTEN[0]:.2f} $', flush=True)
+    print(f'{album} {name} {m["titel"]} from {b["ab_sekunde"] // 60}:{b["ab_sekunde"] % 60:02d} "{b["titel"]}": '
+          f'{time.time() - t0:.0f} s, {kb:.0f} KB, ${KOSTEN[0]:.2f} so far', flush=True)
     return True
 
 
@@ -637,7 +621,7 @@ def je_folge(alben, runden=1, neu=False, zugleich=5):
     global STILL
     STILL = True
     client()
-    with concurrent.futures.ThreadPoolExecutor(max(1, min(len(alben), zugleich))) as pool:   # Alben zugleich
+    with concurrent.futures.ThreadPoolExecutor(max(1, min(len(alben), zugleich))) as pool:
         list(pool.map(lambda al: momente(al, neu), alben))
     arbeit = []
     for al in alben:
@@ -646,17 +630,17 @@ def je_folge(alben, runden=1, neu=False, zugleich=5):
             for k, b in enumerate(m.get('bilder') or [], 1):
                 if neu or not os.path.exists(os.path.join(KARTE, al, f'b{e}_{k}.bmp')):
                     arbeit.append((al, e, k, m, b))
-    print(f'{len(arbeit)} Bilder zu malen, {zugleich} zugleich', flush=True)
+    print(f'{len(arbeit)} pictures to paint, {zugleich} at a time', flush=True)
     with concurrent.futures.ThreadPoolExecutor(zugleich) as pool:
         ok = list(pool.map(lambda a: ein_folgenbild(*a, runden), arbeit))
     for al in alben:
-        print(f'{al}: bilder.txt mit {bilder_txt(al)} Bildern', flush=True)
+        print(f'{al}: bilder.txt with {bilder_txt(al)} pictures', flush=True)
         kontakt(al)
-    print(f'fertig: {sum(ok)} von {len(ok)} Bildern, zusammen etwa {KOSTEN[0]:.2f} $', flush=True)
+    print(f'done: {sum(ok)} of {len(ok)} pictures, about ${KOSTEN[0]:.2f} in total', flush=True)
 
 
 def kontakt(album):
-    """Uebersicht: je Folge eine Zeile mit den 3 Bildern (Bild 0 des Films)."""
+    """Overview: one row per track with its pictures."""
     reihen = len(folgen(album))
     blatt = Image.new('RGB', (3 * (W + 8) + 8, reihen * (H + 8) + 8), (255, 255, 255))
     for e in range(1, reihen + 1):
@@ -672,7 +656,7 @@ def nehmen(album):
     von, nach = os.path.join(KARTE, 'entwurf', album), os.path.join(KARTE, album)
     for n in ('szene.json', 'cover.bmp', 'film.bin', 'vorschau.gif'):
         shutil.copy(os.path.join(von, n), os.path.join(nach, n))
-    print(f'{album}: Entwurf ist jetzt das Albumbild (mit album.py --bringen oder karte.py auf die Box)')
+    print(f'{album}: the draft is now the album picture (send it with karte.py push)')
 
 
 if __name__ == '__main__':
@@ -681,16 +665,16 @@ if __name__ == '__main__':
 
     def wert(name, sonst=None):
         return a[a.index(name) + 1] if name in a and a.index(name) + 1 < len(a) else sonst
-    if a and a[0] == 'zeichnen':
+    if a and a[0] == 'draw':
         sz = json.load(open(a[1], encoding='utf-8'))
         bilder, groesse, mittel = zeichne_szene(sz, os.path.dirname(os.path.abspath(a[1])))
-        print(f'{len(bilder)} Bilder, film.bin {groesse / 1024:.0f} KB, {mittel:.0f} Punkte je Bild bewegt')
-    elif a and '--je-folge' in a:
-        alben = sorted(os.path.basename(o) for o in glob.glob(os.path.join(KARTE, 'A*'))) if a[0] == 'alle' else [a[0]]
-        je_folge(alben, int(wert('--runden', 1)), '--neu' in a)
-    elif a and '--nehmen' in a:
+        print(f'{len(bilder)} frames, film.bin {groesse / 1024:.0f} KB, {mittel:.0f} pixels change per frame')
+    elif a and '--per-track' in a:
+        alben = sorted(os.path.basename(o) for o in glob.glob(os.path.join(KARTE, 'A*'))) if a[0] == 'all' else [a[0]]
+        je_folge(alben, int(wert('--rounds', 1)), '--redo' in a)
+    elif a and '--accept' in a:
         nehmen(a[0])
     elif a:
-        entwerfen(a[0], wert('--folge'), int(wert('--motiv', 1)), int(wert('--runden', 1)))
+        entwerfen(a[0], wert('--track'), int(wert('--motif', 1)), int(wert('--rounds', 1)))
     else:
         print(__doc__)

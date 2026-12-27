@@ -1,17 +1,8 @@
-// speakerrocket - Fuss: vier Taster und die Lichtkette
-//
-// Taster:  Widerstandsleiter an einem Analogstift. Gruen 90, Weiss 210,
-//          Rot 330, dazu der Metalltaster. Die drei Flossentaster sind auch
-//          zusammen erkennbar, der Metalltaster zaehlt immer allein.
-// Licht:   47 -> 100 Ohm -> WS2811 Nr. 1 (Taster-LEDs) -> WS2811 Nr. 2
-//          (Metalltaster) -> Ring mit 20 LEDs WS2813.
-//          42 -> 100 Ohm -> WS2811 in der Kuppel, folgt gedimmt dem Ring
-//          (kuppelSchritt, doku/anschluss_kuppel_led_v1).
-//
-// Beides laeuft in einem eigenen Task auf Kern 1, damit der Ring nicht stockt,
-// waehrend loop() ein Bild zum Display schickt. loop() sagt ueber lichtModus,
-// was zu zeigen ist, und holt die Tastendruecke aus tastenQ ab. Uebernommen
-// aus tools/stufentest_n16r8, dort am Geraet geprueft (20.12.2026).
+// Foot: four buttons and the lights
+// Buttons: resistor ladder on one analog pin. Green 90, white 210, red 330, metal button.
+// Lights:  47 -> 100 Ohm -> WS2811 no. 1 (fin buttons) -> no. 2 (metal button) -> ring, 20 LEDs
+//          42 -> 100 Ohm -> WS2811 in the dome, follows the ring
+// Runs in its own task on core 1. loop() sets lichtModus and reads presses from tastenQ.
 
 #pragma once
 #include <Arduino.h>
@@ -23,99 +14,95 @@
 #include "knack.h"
 #include "echo.h"
 
-#define T_GRUEN   1            // Flosse 90
-#define T_WEISS   2            // Flosse 210
-#define T_ROT     4            // Flosse 330
+#define T_GRUEN   1            // fin 90
+#define T_WEISS   2            // fin 210
+#define T_ROT     4            // fin 330
 #define T_METALL  8
 
 #define RING_N    20
-#define RING_HELL 60           // von 255; ueber 128 wird es am USB-Anschluss viel Strom
+#define RING_HELL 60           // of 255; above 128 it draws a lot of current from USB
 
 enum LichtModus : uint8_t {
-  LICHT_AUS,                   // alles dunkel, blendet weich aus
-  LICHT_BOGEN,                 // Regenbogen, Taster leuchten
-  LICHT_ZAHL,                  // Countdown: lichtWert 10..0
-  LICHT_RAKETE,                // Feuer
-  LICHT_SPIEL,                 // Tastenspiele
-  LICHT_ECHO,                  // nichts laeuft: der Ring spiegelt die Taster
-  LICHT_STANDBY,               // Wetter/Uhr: alles dunkel, nur der Metalltaster atmet gruen
-  LICHT_RENNEN,                // Autorennen (main.cpp)
-  LICHT_LAMPE,                 // alles warmweiss, Gruen heller, Rot dunkler
-  LICHT_LAVA,                  // Lavalampe (lava.h)
-  LICHT_FEUER                  // Lagerfeuer (feuer.h)
+  LICHT_AUS,                   // all dark, fades out
+  LICHT_BOGEN,                 // rainbow, buttons lit
+  LICHT_ZAHL,                  // countdown: lichtWert 10..0
+  LICHT_RAKETE,                // fire
+  LICHT_SPIEL,                 // button games
+  LICHT_ECHO,                  // idle: the ring mirrors the buttons
+  LICHT_STANDBY,               // clock: all dark, the metal button breathes green
+  LICHT_RENNEN,                // racing (main.cpp)
+  LICHT_LAMPE,                 // all warm white
+  LICHT_LAVA,                  // lava lamp (lava.h)
+  LICHT_FEUER                  // campfire (feuer.h)
 };
-// Lampe: Hoechstwert des Rings von 255. Warmweiss sind das rund 0,5 A nur fuer
-// den Ring (gerechnet mit 20 mA je Farbe, NICHT GEMESSEN); mehr nur am Netzteil.
+// Lamp: maximum of the ring, of 255. About 0.5 A in warm white (calculated).
 #define LAMPE_RING   180
 #define LAMPE_STUFEN 10
-static const uint8_t LAMPE_RGB[3] = { 255, 200, 120 };   // vor der Gammakurve
+static const uint8_t LAMPE_RGB[3] = { 255, 200, 120 };   // before the gamma curve
 static volatile bool    lampeAn    = false;
-static volatile uint8_t lampeStufe = LAMPE_STUFEN;       // 1..LAMPE_STUFEN
-// Von der Webseite einstellbar (main.cpp, do=lampe): Farbe, Effekt, Ring und Kuppel
-// einzeln. Der Strom bleibt bei jeder Farbe hoechstens der von Warmweiss (LAMPE_RGB).
+static volatile uint8_t lampeStufe = LAMPE_STUFEN;
+// Set from the web page (do=lampe). No color draws more current than warm white.
 enum LampeEffekt : uint8_t { LAMPE_FEST, LAMPE_ATMEN, LAMPE_WECHSEL, LAMPE_KERZE, LAMPE_EFFEKTE };
-static volatile uint8_t lampeRgb[3] = { 255, 200, 120 }; // vor der Gammakurve
+static volatile uint8_t lampeRgb[3] = { 255, 200, 120 };
 static volatile uint8_t lampeEffekt = LAMPE_FEST;
 static volatile bool    lampeRing   = true;
 static volatile bool    lampeKuppel = true;
-static float            lampeJetzt[3];                   // was gerade leuchtet, fuer die Kuppel
-static volatile uint8_t lavaStufe  = 6;                  // 1..LAMPE_STUFEN
-static uint8_t          lavaRgb[2][3];                   // Wachs am Rand und im Kern
+static float            lampeJetzt[3];
+static volatile uint8_t lavaStufe  = 6;
+static uint8_t          lavaRgb[2][3];                   // wax at the edge and in the core
 #define LAVA_RING    120
-static volatile uint8_t feuerStufe = 6;                  // 1..LAMPE_STUFEN, Groesse des Feuers
-static volatile float   feuerHell  = 0.8f;               // flackert mit den Flammen im Bild
-static Knack            knack;                           // Knackser im Ton des Lagerfeuers
-static uint8_t          feuerRgb[3][3];                  // Glut, Flamme, heisse Flamme
-static uint8_t          ringHell   = RING_HELL;          // gilt fuer das naechste Bild
+static volatile uint8_t feuerStufe = 6;
+static volatile float   feuerHell  = 0.8f;
+static Knack            knack;                           // crackles in the campfire sound
+static uint8_t          feuerRgb[3][3];                  // embers, flame, hot flame
+static uint8_t          ringHell   = RING_HELL;
 
-// loop() -> Task
+// loop() -> task
 static volatile uint8_t  lichtModus     = LICHT_BOGEN;
 static volatile uint8_t  lichtWert      = 0;
-static volatile uint8_t  lichtVol       = 0;    // 0..12, steht 1,4 s am Ring
+static volatile uint8_t  lichtVol       = 0;    // 0..12, shown for 1.4 s
 static volatile uint32_t lichtVolBis    = 0;
-static volatile uint32_t lichtBlitzSeit = 0;    // Karte erkannt: zweimal weiss
-static volatile int8_t   lichtSpul      = 0;    // gespult: -1 zurueck, 1 vor
-static volatile uint32_t lichtBlitzRgb  = 0xFFFFFF; // Farbe dazu: gruen OK, rot Fehler
-static volatile uint8_t  lichtFort      = 0;    // Fortschritt der Folge 1..255, 0 = keiner
-static volatile bool     lichtPause     = false; // pausiert: Ring atmet orange
-static volatile bool     lichtSchlaf    = false; // Einschlafmodus: gedimmt, warm
-static volatile uint8_t  lichtAusFort   = 0;    // Metalltaster gehalten: roter Kreis waechst
-static volatile uint32_t lichtSpulSeit  = 0;    // ... dann laeuft ein Komet rum
-static volatile uint32_t lichtStartSeit = 0;    // Raketenstart: Zuendung (Blitz, dann Feuer)
+static volatile uint32_t lichtBlitzSeit = 0;    // card detected
+static volatile int8_t   lichtSpul      = 0;    // seek: -1 back, 1 forward
+static volatile uint32_t lichtBlitzRgb  = 0xFFFFFF; // its color: green OK, red error
+static volatile uint8_t  lichtFort      = 0;    // track progress 1..255, 0 = none
+static volatile bool     lichtPause     = false; // paused: ring breathes orange
+static volatile bool     lichtSchlaf    = false; // sleep mode: dimmed, warm
+static volatile uint8_t  lichtAusFort   = 0;    // metal button held: red circle grows
+static volatile uint32_t lichtSpulSeit  = 0;
+static volatile uint32_t lichtStartSeit = 0;    // rocket launch: ignition
 #define LICHT_SPUL_MS 500
-// Ambilight: beim Abspielen zeigt der Ring die Farben des Bildes, was sich im
-// Film bewegt, auch am Ring (main.cpp, ambiBild/ambiFilm). Index 0 = vorne.
+// Ambilight: colors of the picture. Index 0 = front.
 static volatile bool     ambiAn = false;
 static uint8_t           ambiZiel[RING_N][3];
-static uint8_t           ambiKnopf[3];          // Metalltaster: kraeftigste bewegte Farbe
+static uint8_t           ambiKnopf[3];          // metal button: strongest moving color
 static volatile bool     merkStart = false, merkStopp = false;
-// Autorennen: Phase (0 bereit, 1 zaehlen, 2 fahren, 3 Unfall), Tempo 0..255,
-// beim Zaehlen 3, 2, 1, 0 = los; rennSeit = Beginn der Phase; rennPolizei =
-// die Polizei ist hinter einem her
+// Racing: phase (0 ready, 1 countdown, 2 driving, 3 crash), speed 0..255,
+// rennSeit = start of the phase, rennPolizei = police is chasing
 static volatile uint8_t  rennPhase = 0, rennTempo = 0, rennZahl = 0, rennPolizei = 0;
 static volatile uint32_t rennSeit  = 0;
-static volatile uint32_t rennBummSeit = 0;      // Unfall beim Fahren, es geht weiter (0 = keiner)
-static volatile bool     rennSchild = false;    // Schild liegt bereit: Weiss blinkt
-static volatile uint8_t  rennRgb[3] = { 0, 0, 0 };   // Steinespiel: Farbe des fallenden Steins
+static volatile uint32_t rennBummSeit = 0;
+static volatile bool     rennSchild = false;    // shield ready: white blinks
+static volatile uint8_t  rennRgb[3] = { 0, 0, 0 };   // falling blocks: color of the block
 
-// Task -> loop()
+// task -> loop()
 struct TastenWechsel { uint8_t bits, vorher; };
 static QueueHandle_t     tastenQ = nullptr;
-static volatile uint8_t  tastenJetzt  = 0;      // gerade gedrueckt, entprellt
+static volatile uint8_t  tastenJetzt  = 0;      // pressed now, debounced
 static volatile uint16_t tastenMv     = 0;
-static volatile bool     justierung   = false;  // Ring wird gerade ausgerichtet
-static volatile uint8_t  spielPhase   = 0;      // Merkspiel::Phase
+static volatile bool     justierung   = false;  // ring alignment active
+static volatile uint8_t  spielPhase   = 0;
 static volatile uint8_t  spielRunde   = 0;
 static volatile uint8_t  spielBest    = 0;
-static volatile uint8_t  spielZeig    = 0;      // Farben, die der Ring gerade zeigt
+static volatile uint8_t  spielZeig    = 0;
 
-// Tastendruck von aussen (Web), wirkt wie ein echter
+// Button press from the web, works like a real one
 static volatile uint8_t  tastenSim    = 0;
 static volatile uint32_t tastenSimBis = 0;
 
-// -------------------------------------------------------------- Taster
-// Schwellen zwischen den acht Spannungsstufen, in mV. Gemessen am Geraet:
-// Rot 164, nichts 527, Weiss 1862, Gruen 2174, Metalltaster 3153.
+// ---- Buttons
+// Thresholds between the eight voltage steps, in mV. Measured:
+// red 164, none 527, white 1862, green 2174, metal button 3153.
 static const uint16_t STUFE_MV[8]   = { 359, 733, 1073, 1398, 1723, 2024, 2333, 2688 };
 static const uint8_t  STUFE_BITS[9] = { 4, 0, 6, 5, 7, 2, 1, 3, 8 };
 
@@ -124,28 +111,28 @@ static uint8_t tasterRoh() {
   for (int k = 0; k < 16; k++) s += analogReadMilliVolts(PIN_TASTER);
   uint16_t mv = s / 16;
   tastenMv = mv;
-  if (mv < 100) return 0;                  // Leitung offen oder an GND
+  if (mv < 100) return 0;                  // wire open or at GND
   int i = 0;
   while (i < 8 && mv >= STUFE_MV[i]) i++;
   return STUFE_BITS[i];
 }
 
-// --------------------------------------------------------------- Kette
+// ---- LED chain
 static Preferences lichtNvs;
 static rmt_obj_t  *rmtKette = nullptr, *rmtBoard = nullptr;
 static rmt_data_t  ketteBits[(2 + RING_N) * 24];
 static uint8_t     gamma8[256];
-static uint8_t     wsFarbe[2][3];          // Nr. 1: Gruen, Weiss, Rot; Nr. 2: Rot, Blau, Gruen
-static uint8_t     ringPix[RING_N][3];     // Rot, Gruen, Blau
-// Hoechstwert je Ausgang: die drei Taster-LEDs sind verschieden hell.
+static uint8_t     wsFarbe[2][3];          // no. 1: green, white, red; no. 2: red, blue, green
+static uint8_t     ringPix[RING_N][3];     // red, green, blue
+// Maximum per output: the three button LEDs differ in brightness.
 static uint8_t     wsMax[2][3] = { { 255, 70, 120 }, { 255, 255, 255 } };
-static uint8_t     ringVorne = 5;          // diese Ring-LED liegt vorne (0..19)
+static uint8_t     ringVorne = 5;          // this ring LED is at the front (0..19)
 
 static const uint8_t TASTER_FARBE[3][3] = { { 0, 255, 0 }, { 255, 255, 255 }, { 255, 0, 0 } };
-#define GEDRUECKT 110                      // so hell bleibt die LED beim Druecken
-#define LAUSCHEN  90                       // Ring, waehrend er zuhoert
+#define GEDRUECKT 110
+#define LAUSCHEN  90
 
-static int ketteByte(int k, uint8_t w) {   // Takt 25 ns
+static int ketteByte(int k, uint8_t w) {   // 25 ns clock
   for (int b = 7; b >= 0; b--, k++) {
     bool eins = (w >> b) & 1;
     ketteBits[k].level0 = 1;
@@ -156,34 +143,28 @@ static int ketteByte(int k, uint8_t w) {   // Takt 25 ns
   return k;
 }
 
-// RGB-LED auf dem Board (WS2812: Gruen, Rot, Blau) und Kuppel (WS2811: Rot,
-// Gruen, Blau). Der RMT hat keinen Speicher mehr frei, deshalb teilen sich
-// beide einen Kanal: der Ausgang wird je Bild nacheinander an 48 und 42 gelegt,
-// der jeweils andere Stift liegt fest auf 0. Takt 25 ns.
+// LED on the board (GRB) and dome (RGB). They share one RMT channel, switched
+// between pins 48 and 42 for each frame. 25 ns clock.
 static uint32_t boardSignal = SIG_GPIO_OUT_IDX;
 
-// Fehlersuche 22.12.2026: 1 = Kuppel immer weiss, alle 3 Kanaele, atmet in 3 s
-// hell und dunkel, egal was die Box zeigt; dazu Messung von Stift 42 beim Start.
-// 0 = normal, folgt dem Ring.
+// Test mode: 1 = dome always white, 0 = normal
 #define KUPPEL_TEST 0
-// 0 = Kuppel dunkel, 1 = folgt dem Ring. An seit 23.12.2026,
-// braucht RGB-LEDs mit gemeinsamem Pluspol.
+// 0 = dome dark, 1 = follows the ring. Needs common anode RGB LEDs.
 #define KUPPEL_AN   1
-// Die LEDs oben sitzen offen und blenden, deshalb sparsam. Hoechstwerte von 255
-// (Strom, nicht Augeneindruck):
-#define KUPPEL_LEISE   10      // Regenbogen, Hoerspiel, Steinespiel: nur ein Schimmer
-#define KUPPEL_MUSIK   20      // Musikplayer (Club, Kinderlieder)
-#define KUPPEL_SPIEL   25      // Tastenspiele, Countdown, Startampel, Blaulicht
-#define KUPPEL_EFFEKT  60      // kurz: Raketenstart, Unfall, Explosion, volle Reihe
-static volatile bool lichtMusik = false;   // Musikplayer laeuft (main.cpp)
-static float kuppelRgb[3];                 // 0..255, schon gedimmt
+// The dome LEDs glare, so keep them low. Maximum of 255:
+#define KUPPEL_LEISE   10      // rainbow, stories, falling blocks
+#define KUPPEL_MUSIK   20      // music player
+#define KUPPEL_SPIEL   25      // button games, countdown, police
+#define KUPPEL_EFFEKT  60      // short: launch, crash, explosion
+static volatile bool lichtMusik = false;
+static float kuppelRgb[3];
 
 static void einePixel(uint8_t pin, const uint8_t *farbe, bool ws2811) {
   rmt_data_t d[24];
   for (int i = 0; i < 24; i++) {
     bool eins = farbe[i / 8] & (0x80 >> (i % 8));
     d[i].level0 = 1;
-    d[i].duration0 = ws2811 ? (eins ? 26 : 12) : (eins ? 32 : 16);   // WS2811 wie die Kette
+    d[i].duration0 = ws2811 ? (eins ? 26 : 12) : (eins ? 32 : 16);
     d[i].level1 = 0;
     d[i].duration1 = ws2811 ? (eins ? 20 : 36) : (eins ? 16 : 32);
   }
@@ -208,7 +189,7 @@ static void boardUndKuppel(uint8_t r, uint8_t g, uint8_t b) {
   einePixel(PIN_KUPPEL, kuppel, true);
 }
 
-static void ketteZeigen(uint8_t pegel) {   // pegel: alles gemeinsam dimmen
+static void ketteZeigen(uint8_t pegel) {   // pegel: dim everything
   int k = 0;
   uint8_t ws[2][3];
   for (int n = 0; n < 2; n++)
@@ -226,14 +207,14 @@ static void ketteZeigen(uint8_t pegel) {   // pegel: alles gemeinsam dimmen
   }
   rmtWriteBlocking(rmtKette, ketteBits, k);
   boardUndKuppel(ws[1][0], ws[1][2], ws[1][1]);
-  delayMicroseconds(300);                  // Pause, danach uebernehmen alle Chips
+  delayMicroseconds(300);                  // pause, then all chips take over
 }
 
 static void ringAlle(uint8_t r, uint8_t g, uint8_t b) {
   for (int i = 0; i < RING_N; i++) { ringPix[i][0] = r; ringPix[i][1] = g; ringPix[i][2] = b; }
 }
 
-// Farbton 0..1535 als Rot, Gruen, Blau
+// Hue 0..1535 as red, green, blue
 static void tonRgb(uint16_t h, uint8_t *f) {
   uint8_t x = h & 255, y = 255 - x;
   switch (h >> 8) {
@@ -253,7 +234,7 @@ static void ringBogen(uint16_t ton, uint8_t hell) {
   }
 }
 
-// Ring in den Farben der Taster, mehrere teilen sich den Kreis
+// Ring in the colors of the buttons
 static void ringTaster(uint8_t bits) {
   int f[3], n = 0;
   for (int c = 0; c < 3; c++) if ((bits >> c) & 1) f[n++] = c;
@@ -262,7 +243,7 @@ static void ringTaster(uint8_t bits) {
     for (int c = 0; c < 3; c++) ringPix[i][c] = TASTER_FARBE[f[i * n / RING_N]][c];
 }
 
-// die ersten n LEDs ab vorne in einer Farbe, der Rest dunkel
+// First n LEDs from the front in one color
 static void ringBalken(int n, uint8_t r, uint8_t g, uint8_t b) {
   ringAlle(0, 0, 0);
   for (int i = 0; i < n && i < RING_N; i++) {
@@ -271,7 +252,7 @@ static void ringBalken(int n, uint8_t r, uint8_t g, uint8_t b) {
   }
 }
 
-// Lautstaerke: n von RING_N im Verlauf von Gruen nach Rot, der Rest schwach
+// Volume: from green to red
 static void ringSkala(int n) {
   for (int i = 0; i < RING_N; i++) {
     uint8_t *p = ringPix[(ringVorne + i) % RING_N];
@@ -280,8 +261,7 @@ static void ringSkala(int n) {
   }
 }
 
-// Fortschritt der Folge: so weit gehoert leuchtet der Ring, der Rest schwach.
-// Im Einschlafmodus warm statt bunt.
+// Track progress, warm in sleep mode
 static void ringFortschritt(uint16_t ton, uint8_t fort, bool schlaf) {
   int n = 1 + fort * (RING_N - 1) / 255;
   for (int i = 0; i < RING_N; i++) {
@@ -292,7 +272,7 @@ static void ringFortschritt(uint16_t ton, uint8_t fort, bool schlaf) {
   }
 }
 
-// Ambilight: dem Bild weich folgen, der Fortschritt als heller Punkt darueber
+// Ambilight with the progress as a bright dot
 static void ringAmbi(uint8_t fort) {
   static float glatt[RING_N][3];
   for (int j = 0; j < RING_N; j++) {
@@ -306,14 +286,14 @@ static void ringAmbi(uint8_t fort) {
   for (int c = 0; c < 3; c++) p[c] = (p[c] + 255) / 2;
 }
 
-// Pause: der ganze Ring atmet langsam orange
+// Pause: breathes orange
 static void ringAtmen(uint32_t ms) {
   float w = 0.5f - 0.5f * cosf(2.0f * PI * (float)(ms % 2600) / 2600.0f);
   uint8_t h = 30 + (uint8_t)(225 * w);
   ringAlle(h, h * 110 / 255, 0);
 }
 
-// Komet einmal rund um den Ring, im Uhrzeigersinn vor, dagegen zurueck
+// Comet around the ring, clockwise = forward
 static void ringKomet(uint32_t d, int richtung) {
   ringAlle(0, 0, 0);
   int kopf = (int)(d * RING_N / LICHT_SPUL_MS);
@@ -326,11 +306,8 @@ static void ringKomet(uint32_t d, int richtung) {
   }
 }
 
-// ------------------------------------------------------------- Spiele
-// Zwei Spiele im Modus LICHT_SPIEL: von selbst laeuft das Echo (der Ring
-// spielt die eigenen Drucke mit gleicher Dauer zurueck), merkStart beginnt
-// das Merkspiel (der Ring gibt die Folge vor). LICHT_ECHO ist nur das Echo,
-// so laeuft es, wenn keine Musik spielt.
+// ---- Games
+// Echo plays your own presses back, merkStart begins the memory game.
 static Echo      echo;
 static Merkspiel merk;
 
@@ -350,7 +327,6 @@ static void spielSchritt(uint32_t ms, uint8_t bits, uint16_t ton) {
     spielZeig  = merk.licht;
     if (merk.phase == Merkspiel::RICHTIG) ringBogen(ms * 3 % 1536, 255);
     else                                  ringTaster(merk.licht);
-    // die Taster zeigen mit: nur der leuchtet, der gerade dran ist
     if (merk.phase != Merkspiel::EINGABE)
       for (int c = 0; c < 3; c++) wsFarbe[0][c] = (merk.licht >> c) & 1 ? 255 : 0;
     return;
@@ -374,13 +350,8 @@ static void spielSchritt(uint32_t ms, uint8_t bits, uint16_t ton) {
   }
 }
 
-// Autorennen: vor dem Start Regenbogen, beim Zaehlen rot, orange, gelb und
-// dann gruen wie eine Startampel, beim Fahren kreisen zwei Lichter so schnell
-// wie das Auto und werden dabei von gruen nach rot, nach dem Unfall blinkt
-// der Ring rot. Beim Fahren leuchten nur Gruen (links) und Rot (rechts).
-// Ist die Polizei hinter einem her, blinkt der Ring blau.
-// Phasen 10 bis 12 gehoeren dem Abrissspiel: Kraft, Explosion, Regenbogen,
-// 13 und 14 dem Steinespiel: Farbe des Steins, volle Reihen (Zahl in rennZahl).
+// Phases 0 to 3 racing, 10 to 12 castle game (power, explosion, rainbow),
+// 13 and 14 falling blocks (color, full rows in rennZahl).
 static void rennenLicht(uint32_t ms, uint16_t ton) {
   static float    lauf = 0;
   static uint32_t vor = 0;
@@ -399,15 +370,15 @@ static void rennenLicht(uint32_t ms, uint16_t ton) {
     }
     case 2: {
       uint8_t t = rennTempo;
-      const uint8_t weiss = rennSchild ? ((ms / 160) % 2 ? 255 : 0) : 70;   // Schild zuenden, sonst Hupe
-      if (d < 500) { ringAlle(0, 255, 0); break; }          // los!
+      const uint8_t weiss = rennSchild ? ((ms / 160) % 2 ? 255 : 0) : 70;
+      if (d < 500) { ringAlle(0, 255, 0); break; }
       uint32_t seit = rennBummSeit;
-      if (seit && ms - seit < 450) {                         // Unfall: dreimal kurz rot
+      if (seit && ms - seit < 450) {                         // crash
         if ((ms - seit) % 150 < 90) ringAlle(255, 0, 0); else ringAlle(0, 0, 0);
         wsFarbe[0][1] = weiss;
         break;
       }
-      if (rennPolizei) {                                     // Blaulicht: zwei Haelften im Wechsel
+      if (rennPolizei) {                                     // police light
         bool a = (ms / 140) % 2;
         for (int i = 0; i < RING_N; i++) {
           ringPix[i][0] = ringPix[i][1] = 0;
@@ -416,11 +387,11 @@ static void rennenLicht(uint32_t ms, uint16_t ton) {
         wsFarbe[0][1] = weiss;
         break;
       }
-      lauf += dt * (0.7f + t * 2.8f / 255.0f) * RING_N;      // Umdrehungen je Sekunde
+      lauf += dt * (0.7f + t * 2.8f / 255.0f) * RING_N;      // turns per second
       if (lauf >= RING_N) lauf -= RING_N * (int)(lauf / RING_N);
       ringAlle(0, 0, 0);
       for (int k = 0; k < 2; k++)
-        for (int s = 0; s < 4; s++) {                          // Kopf und Schweif
+        for (int s = 0; s < 4; s++) {
           int i = ((int)lauf + k * RING_N / 2 - s + RING_N) % RING_N;
           int h = 255 >> s;
           ringPix[i][0] = t * h / 255;
@@ -434,7 +405,7 @@ static void rennenLicht(uint32_t ms, uint16_t ton) {
       if (d < 1200) { if (d % 300 < 150) ringAlle(255, 0, 0); else ringAlle(0, 0, 0); }
       else ringAlle(70, 0, 0);
       break;
-    case 10: {                                               // Abrissspiel (burg.h): Kraft des Katapults
+    case 10: {                                               // castle game: power
       int t = rennTempo, n = (t * RING_N + 127) / 255;
       if (!t) { uint8_t h = 40 + 30 * sinf(ms / 700.0f); ringAlle(h, h * 2 / 3, 0); break; }
       for (int i = 0; i < RING_N; i++) {
@@ -444,17 +415,17 @@ static void rennenLicht(uint32_t ms, uint16_t ton) {
       }
       break;
     }
-    case 11: {                                               // Explosion
+    case 11: {                                               // explosion
       uint8_t h = d < 500 ? 255 - d * 255 / 500 : 0;
       ringAlle(h, h / 3, 0);
       break;
     }
-    case 13: {                                               // Steinespiel (steine.h): Farbe des Steins, atmet leicht
+    case 13: {                                               // falling blocks: color of the block
       float h = 0.34f + 0.08f * sinf(ms / 600.0f);
       ringAlle(rennRgb[0] * h, rennRgb[1] * h, rennRgb[2] * h);
       break;
     }
-    case 14:                                                 // volle Reihen: weiss, bei vier Regenbogen
+    case 14:                                                 // full rows
       if (rennZahl >= 4) { if (d % 140 < 90) ringBogen(ton, 255); else ringAlle(255, 255, 255); }
       else { uint8_t h = d < 400 ? 255 - d * 200 / 400 : 55; ringAlle(h, h, h); }
       break;
@@ -463,44 +434,42 @@ static void rennenLicht(uint32_t ms, uint16_t ton) {
   }
 }
 
-// ------------------------------------------------------------- Kuppel
-// Laeuft mit dem Ring mit: dessen mittlere Farbe, so hell wie seine hellste LED.
-// Mischt sich der Ring zu Grau (Regenbogen), zaehlt die LED vorne. Beim Bild und
-// beim Musikplayer die Farbe des Metalltasters. Weich, damit oben nichts blitzt.
+// ---- Dome
+// Follows the average color of the ring, softly
 static void kuppelSchritt(uint32_t ms, uint8_t modus, bool ambi, uint8_t pegel) {
   int  hell = KUPPEL_LEISE;
-  bool flott = false;                      // Ereignis: schnell an, langsam aus
+  bool flott = false;
   uint32_t d = ms - rennSeit;
   if (justierung) hell = 0;
   else if (modus == LICHT_LAMPE && !lichtAusFort) { hell = lampeKuppel ? 255 : 0; flott = true; }
-  else if (modus == LICHT_LAVA && !lichtAusFort) hell = KUPPEL_EFFEKT;   // beleuchtet die Figur
+  else if (modus == LICHT_LAVA && !lichtAusFort) hell = KUPPEL_EFFEKT;
   else if (modus == LICHT_FEUER && !lichtAusFort) { hell = KUPPEL_EFFEKT; flott = true; }
   else if (lichtAusFort || modus == LICHT_ZAHL || modus == LICHT_SPIEL || modus == LICHT_ECHO) {
     hell = KUPPEL_SPIEL; flott = true;
     if (!lichtAusFort && modus != LICHT_ZAHL && spielPhase == Merkspiel::AUS && !spielZeig) {
-      hell = KUPPEL_LEISE; flott = false;  // Regenbogen, keiner drueckt
+      hell = KUPPEL_LEISE; flott = false;
     }
   } else if (modus == LICHT_RAKETE) { hell = KUPPEL_EFFEKT; flott = true; }
   else if (modus == LICHT_RENNEN) {
     flott = true;
     switch (rennPhase) {
       case 1:  hell = KUPPEL_SPIEL; break;
-      case 2:                              // beim Fahren dunkel, nur wenn etwas passiert
+      case 2:
         if (rennBummSeit && ms - rennBummSeit < 450) hell = KUPPEL_EFFEKT;
         else hell = d < 500 || rennPolizei ? KUPPEL_SPIEL : 0;
         break;
       case 3:  hell = d < 1200 ? KUPPEL_EFFEKT : 0; break;
-      case 10: hell = 0; break;            // Zielen: dunkel
+      case 10: hell = 0; break;
       case 11: hell = KUPPEL_EFFEKT; break;
       case 14: hell = KUPPEL_EFFEKT; break;
-      default: flott = false;              // Stein, Regenbogen
+      default: flott = false;
     }
   } else if (ambi && lichtMusik) hell = KUPPEL_MUSIK;
 
   float f[3] = { 0, 0, 0 };
   if (ambi && !lichtAusFort) for (int c = 0; c < 3; c++) f[c] = ambiKnopf[c];
   else if (modus == LICHT_RENNEN && rennPhase == 13) for (int c = 0; c < 3; c++) f[c] = rennRgb[c];
-  else if (modus == LICHT_LAMPE && !lichtAusFort) for (int c = 0; c < 3; c++) f[c] = lampeJetzt[c];   // auch bei dunklem Ring
+  else if (modus == LICHT_LAMPE && !lichtAusFort) for (int c = 0; c < 3; c++) f[c] = lampeJetzt[c];
   else {
     float spitze = 0;
     for (int i = 0; i < RING_N; i++)
@@ -515,10 +484,8 @@ static void kuppelSchritt(uint32_t ms, uint8_t modus, bool ambi, uint8_t pegel) 
   }
 }
 
-// --------------------------------------------------------- Ausrichten
-// Rot und Gruen 3 s zusammen halten: nur noch eine Ring-LED leuchtet weiss.
-// Rot und Gruen schieben sie weiter, der Metalltaster speichert sie als
-// "vorne". Ohne Druck ist nach einer Minute Schluss, dann bleibt alles.
+// ---- Alignment
+// One white LED: red and green move it, the metal button saves it as front.
 static uint8_t  justAlt = 5;
 static uint32_t justSeit = 0;
 
@@ -538,12 +505,12 @@ static void justSchritt(uint32_t ms, uint8_t bits, uint8_t vorher, bool *losWart
   if (fertig) { justierung = false; *losWarten = true; }
 }
 
-// ---------------------------------------------------------------- Task
+// ---- Task
 static void lichtTask(void *) {
   uint8_t  kand = 0, stabil = 0, vorher = 0, pegel = 0;
   uint32_t kandSeit = 0, bildZeit = 0, halteSeit = 0;
-  uint8_t  modusAlt = 255;                 // Modus des vorigen Bildes
-  bool     losWarten = true;               // Taster zaehlen erst, wenn alle einmal los waren
+  uint8_t  modusAlt = 255;
+  bool     losWarten = true;               // buttons count once all were released
 
   for (;;) {
     vTaskDelay(pdMS_TO_TICKS(10));
@@ -563,8 +530,7 @@ static void lichtTask(void *) {
         TastenWechsel w = { bits, vorher };
         xQueueSend(tastenQ, &w, 0);
       }
-      // Ring ausrichten: Gruen, Weiss und Rot zusammen 5 s halten
-      // (Gruen + Rot allein ist der Einschlafmodus, siehe main.cpp)
+      // align the ring: hold green, white and red for 5 s
       if (modus == LICHT_AUS || modus == LICHT_SPIEL || modus == LICHT_RENNEN ||
           bits != (T_ROT | T_GRUEN | T_WEISS)) halteSeit = ms;
       else if (ms - halteSeit >= 5000) {
@@ -580,9 +546,9 @@ static void lichtTask(void *) {
     if (!wechsel && ms - bildZeit < 20) continue;
     bildZeit = ms;
 
-    uint16_t ton = ms / 20 * 6 % 1536;     // eine Umdrehung in 5,1 s
+    uint16_t ton = ms / 20 * 6 % 1536;
     for (int c = 0; c < 3; c++) wsFarbe[0][c] = (bits >> c) & 1 ? GEDRUECKT : 255;
-    uint8_t m[3];                          // Metalltaster: die Farbe, die vorne ist
+    uint8_t m[3];
     tonRgb((ton + ringVorne * 1536 / RING_N) % 1536, m);
     bool ambi = ambiAn && lichtFort && !lichtSchlaf && modus == LICHT_BOGEN;
     if (ambi) memcpy(m, ambiKnopf, 3);
@@ -599,7 +565,7 @@ static void lichtTask(void *) {
       spielPhase = spielZeig = 0;
     }
     if (justierung) {
-      wsFarbe[0][1] = 0;                   // Weiss tut hier nichts
+      wsFarbe[0][1] = 0;
       memset(wsFarbe[1], 255, 3);
       ringAlle(0, 0, 0);
       memset(ringPix[ringVorne], 255, 3);
@@ -610,15 +576,15 @@ static void lichtTask(void *) {
     } else if (modus == LICHT_LAMPE) {
       static float    h = 0, kerze = 1, kerzeZiel = 1;
       static uint32_t kerzeSeit = 0;
-      if (modusAlt != LICHT_LAMPE) h = 0;              // weich angehen
+      if (modusAlt != LICHT_LAMPE) h = 0;
       h += (0.25f + 0.75f * (lampeStufe - 1) / (LAMPE_STUFEN - 1) - h) * 0.12f;
       uint8_t f[3] = { lampeRgb[0], lampeRgb[1], lampeRgb[2] };
       float   e = h;
       switch (lampeEffekt) {
-        case LAMPE_ATMEN:                              // 6 s je Atemzug, nie ganz dunkel
+        case LAMPE_ATMEN:
           e *= 0.6f - 0.4f * cosf(2.0f * PI * (float)(ms % 6000) / 6000.0f);
           break;
-        case LAMPE_WECHSEL:                            // einmal durch alle Farben in rund einer Minute
+        case LAMPE_WECHSEL:
           tonRgb(ms / 40 % 1536, f);
           break;
         case LAMPE_KERZE:
@@ -628,18 +594,17 @@ static void lichtTask(void *) {
           break;
         default: break;
       }
-      // Strom: nicht mehr als Warmweiss. Die Gammakurve ist x^2,2, also skaliert
-      // der Faktor k vor der Kurve den Strom um k^2,2.
+      // Current: not more than warm white. Gamma is x^2.2, so k scales it by k^2.2.
       const int strom = gamma8[f[0]] + gamma8[f[1]] + gamma8[f[2]];
       const int grenze = gamma8[LAMPE_RGB[0]] + gamma8[LAMPE_RGB[1]] + gamma8[LAMPE_RGB[2]];
       if (strom > grenze) e *= powf((float)grenze / strom, 1.0f / 2.2f);
       for (int c = 0; c < 3; c++) lampeJetzt[c] = f[c] * e;
       if (lampeRing) ringAlle(lampeJetzt[0], lampeJetzt[1], lampeJetzt[2]);
       else           ringAlle(0, 0, 0);
-      wsFarbe[1][0] = lampeJetzt[0];                   // Metalltaster: Rot, Blau, Gruen
+      wsFarbe[1][0] = lampeJetzt[0];                   // metal button: red, blue, green
       wsFarbe[1][1] = lampeJetzt[2];
       wsFarbe[1][2] = lampeJetzt[1];
-    } else if (modus == LICHT_LAVA) {                  // zwei traege Wellen aus Rand- und Kernfarbe
+    } else if (modus == LICHT_LAVA) {
       const float h = 0.35f + 0.65f * (lavaStufe - 1) / (LAMPE_STUFEN - 1), t = ms / 1000.0f;
       for (int i = 0; i < RING_N; i++) {
         const float a = 2.0f * PI * i / RING_N;
@@ -648,16 +613,16 @@ static void lichtTask(void *) {
         for (int c = 0; c < 3; c++)
           ringPix[i][c] = (lavaRgb[0][c] + ((int)lavaRgb[1][c] - lavaRgb[0][c]) * k * k) * l;
       }
-      memset(wsFarbe[0], 0, 3);                        // Flossentaster aus
+      memset(wsFarbe[0], 0, 3);
       const uint8_t *v = ringPix[ringVorne];
       wsFarbe[1][0] = v[0]; wsFarbe[1][1] = v[2]; wsFarbe[1][2] = v[1];
-    } else if (modus == LICHT_FEUER) {                 // wie Fire2012: abkuehlen, zum Nachbarn wandern, Funken zuenden
+    } else if (modus == LICHT_FEUER) {                 // like Fire2012: cool, spread, spark
       static float hitze[RING_N];
       const float  g = (feuerStufe - 1) / (float)(LAMPE_STUFEN - 1);
       static Knack::Leser leser;
-      static float    schub = 0;                       // ganzer Ring etwas heller, hoechstens 2 mal je Sekunde
+      static float    schub = 0;
       static uint32_t schubSeit = 0;
-      const float     kn = knack.hole(leser, ms);      // Knackser ist jetzt zu hoeren: an einer Stelle auflodern
+      const float     kn = knack.hole(leser, ms);      // flare up at one spot on a crackle
       if (kn > 0) {
         const int wo = random(RING_N), weit = kn > 0.6f ? 2 : 1;
         for (int i = -weit; i <= weit; i++) {
@@ -681,22 +646,22 @@ static void lichtTask(void *) {
           ringPix[i][c] = w * (0.35f + 0.65f * h);
         }
       }
-      memset(wsFarbe[0], 0, 3);                        // Flossentaster aus wie bei der Lava
+      memset(wsFarbe[0], 0, 3);
       const uint8_t *v = ringPix[ringVorne];
       wsFarbe[1][0] = v[0]; wsFarbe[1][1] = v[2]; wsFarbe[1][2] = v[1];
     } else if (modus == LICHT_STANDBY) {
       ringAlle(0, 0, 0);
-      memset(wsFarbe[0], 0, 3);                        // Flossentaster aus
+      memset(wsFarbe[0], 0, 3);
       float w = 0.5f - 0.5f * cosf(2.0f * PI * (float)(ms % 4000) / 4000.0f);
-      wsFarbe[1][0] = 0; wsFarbe[1][1] = 0;            // Metalltaster: Rot, Blau, Gruen
+      wsFarbe[1][0] = 0; wsFarbe[1][1] = 0;            // metal button: red, blue, green
       wsFarbe[1][2] = 35 + (uint8_t)(220 * w);
     } else if (modus == LICHT_ZAHL) {
       int n = lichtWert;
       ringBalken(n * 2, n <= 4 ? 255 : 0, n <= 4 ? 0 : 255, 0);
     } else if (modus == LICHT_RAKETE) {
       uint32_t d = ms - lichtStartSeit;
-      if (d < 180) ringAlle(255, 255, 255);            // Zuendblitz
-      else {                                           // Feuer, eine heisse Stelle kreist
+      if (d < 180) ringAlle(255, 255, 255);
+      else {
         int kopf = (ms / 30) % RING_N;
         for (int i = 0; i < RING_N; i++) {
           int a = abs(i - kopf);
@@ -709,7 +674,7 @@ static void lichtTask(void *) {
           ringPix[i][2] = a == 0 ? h / 2 : 0;
         }
       }
-      uint32_t z = esp_random();                       // Metalltaster flackert mit
+      uint32_t z = esp_random();
       wsFarbe[1][0] = 255; wsFarbe[1][1] = 0; wsFarbe[1][2] = 50 + z % 140;
     } else if (ambi) {
       ringAmbi(lichtFort);
@@ -728,7 +693,6 @@ static void lichtTask(void *) {
         ringAlle(f >> 16, (f >> 8) & 255, f & 255);
       }
     }
-    // Metalltaster gehalten: roter Kreis waechst bis zum Ausschalten
     if (!justierung && lichtAusFort) {
       ringAlle(0, 0, 0);
       int n = 1 + lichtAusFort * (RING_N - 1) / 255;
@@ -747,7 +711,7 @@ static void lichtTask(void *) {
 
 #if KUPPEL_TEST
 #include <soc/io_mux_reg.h>
-// Zaehlt die gesendeten Impulse direkt am Stift (nur GPIO 32 bis 48)
+// Counts the pulses at the pin (GPIO 32 to 48 only)
 static void messImpulse(uint8_t pin) {
   rmt_data_t d[24];
   for (int i = 0; i < 24; i++) { d[i].level0 = 1; d[i].duration0 = 26; d[i].level1 = 0; d[i].duration1 = 20; }
@@ -771,8 +735,7 @@ static void messImpulse(uint8_t pin) {
                  (unsigned)n, (unsigned)hoch, (unsigned)proben);
 }
 
-// Pegel mit Pull-down und Pull-up (Kurzschluss?) und Ladezeit ueber den
-// Pull-up: mit Ader und Platine dran dauert sie laenger als am leeren Stift.
+// Level with pull-down and pull-up, and charge time
 static void messLeitung(uint8_t pin) {
   pinMode(pin, INPUT_PULLDOWN); delay(3); int ab = digitalRead(pin);
   pinMode(pin, INPUT_PULLUP);   delay(3); int auf = digitalRead(pin);
@@ -793,7 +756,7 @@ static void messLeitung(uint8_t pin) {
     portENABLE_INTERRUPTS();
     summe += t;
   }
-  // Schwach treiben (rund 5 mA): mit 100 Ohm direkt an GND bleibt der Stift auf 0
+  // Drive weakly: with 100 Ohm to GND the pin stays at 0
   gpio_set_drive_capability((gpio_num_t)pin, GPIO_DRIVE_CAP_0);
   digitalWrite(pin, HIGH);
   gpio_set_direction((gpio_num_t)pin, GPIO_MODE_INPUT_OUTPUT);
@@ -815,18 +778,18 @@ static bool lichtBegin() {
   spielBest = lichtNvs.getUChar("merkbest", 0);
   tastenQ = xQueueCreate(16, sizeof(TastenWechsel));
 #if KUPPEL_TEST
-  messLeitung(9);                          // Vergleich: Stift ohne Buchse, nichts dran
-  messLeitung(PIN_LICHT);                  // Vergleich: gleiche Platine, laeuft
+  messLeitung(9);
+  messLeitung(PIN_LICHT);
   messLeitung(PIN_KUPPEL);
 #endif
-  // 3 der 4 Speicherbloecke fuer die Kette, der vierte fuer die LED am Board und die Kuppel
+  // 3 of 4 memory blocks for the chain, the fourth for board LED and dome
   rmtKette = rmtInit(PIN_LICHT, RMT_TX_MODE, RMT_MEM_192);
   rmtBoard = rmtInit(PIN_LED_BOARD, RMT_TX_MODE, RMT_MEM_64);
   if (!rmtKette) { logbuch.println("Light: RMT does not start"); return false; }
   rmtSetTick(rmtKette, 25);
   if (rmtBoard) {
     rmtSetTick(rmtBoard, 25);
-    boardSignal = GPIO.func_out_sel_cfg[PIN_LED_BOARD].func_sel;   // welchen Kanal rmtInit genommen hat
+    boardSignal = GPIO.func_out_sel_cfg[PIN_LED_BOARD].func_sel;   // channel taken by rmtInit
     gpio_matrix_out(PIN_LED_BOARD, SIG_GPIO_OUT_IDX, false, false);
     digitalWrite(PIN_LED_BOARD, LOW);
     pinMode(PIN_KUPPEL, OUTPUT);
@@ -841,7 +804,7 @@ static bool lichtBegin() {
   return true;
 }
 
-// Taster von aussen druecken (Web), wirkt ms lang
+// Press buttons from outside (web) for ms
 static void tasteSimulieren(uint8_t bits, uint32_t ms) {
   tastenSim = bits;
   tastenSimBis = millis() + ms;

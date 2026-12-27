@@ -1,14 +1,7 @@
-// speakerrocket - Lagerfeuer
-//
-// Karte oder Figur "feuer" auflegen: Feuer im Bild, Ring und Kuppel flackern mit, dazu
-// leises Knistern in der eingestellten Lautstaerke. Laeuft Musik, bleibt das Knistern weg,
-// in der Ruhezeit auch. Abnehmen = Standby.
-//   Gruen = groesser, Rot = kleiner, Weiss = andere Farbe, Bild antippen = Knistern an oder
-//   aus, Metalltaster kurz = zurueck zur Musik
-//
-// Bei jedem Knackser im Ton (knack.h) spritzen Funken und eine Stelle am Ring lodert auf.
-//
-// Gemalt wird in feuerbild.h, das Knistern macht tools/sounds/feuer.py.
+// Campfire: flames on the display, ring and dome flicker, quiet crackling
+//   green / red = bigger / smaller, white = color, touch = crackling on or off,
+//   metal button = back to the music
+// Every crackle in the sound (knack.h) throws sparks. Drawing: feuerbild.h
 
 #pragma once
 #include "feuer_farben.h"
@@ -20,7 +13,7 @@
 static uint8_t    feuerFarbe = 0;
 static bool       feuerTonFehlt = false;
 static uint32_t   feuerBild  = 0;
-static FeuerBild *feuer      = nullptr;                // erst beim ersten Auflegen angelegt
+static FeuerBild *feuer      = nullptr;                // created on first use
 
 static void feuerFarbeSetzen(int f) {
   feuerFarbe = f % FEUER_FARBEN_N;
@@ -34,7 +27,7 @@ static float feuerGross() { return (feuerStufe - 1) / (float)(LAMPE_STUFEN - 1);
 static void feuerZeichne() {
   if (!feuer) return;
   feuer->stelle();
-  beideKerne([](bool oben) {                           // unten ist mehr zu tun: Grenze unter der Mitte
+  beideKerne([](bool oben) {
     static const int GRENZE = FeuerBild::GH * 3 / 5;
     feuer->teil(oben ? 0 : GRENZE, oben ? GRENZE : FeuerBild::GH - 1, [](int y, const uint16_t *p) { tft.zeileRoh(y, p); });
   });
@@ -51,7 +44,7 @@ static void zeigeFeuer() {
   aktivSeit = millis();
   if (!feuer) {
     uint8_t *szene = (uint8_t *)ps_malloc(LCD_B * LCD_H * 3);
-    void *platz = szene ? heap_caps_malloc(sizeof(FeuerBild), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) : nullptr;   // im PSRAM viel langsamer
+    void *platz = szene ? heap_caps_malloc(sizeof(FeuerBild), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) : nullptr;   // much slower in PSRAM
     feuer = platz ? new (platz) FeuerBild() : nullptr;
     if (feuer) feuer->start(esp_random(), szene);
     else { free(szene); logbuch.println("Campfire: out of memory"); tft.fillScreen(0); }
@@ -64,7 +57,7 @@ static void zeigeFeuer() {
   if (wecken) blkBlende(BLK_HELL);
 }
 
-// Zurueck zum Player. Erst ANZ_IDLE, sonst laesst zeigePlayer() bei der Webseite das Feuer stehen
+// Back to the player
 static void feuerEnde() {
   if (anzeige != ANZ_FEUER) return;
   logbuch.println("Campfire off");
@@ -80,7 +73,7 @@ static void feuerTonSetzen(bool an) {
   nvs.putUChar("feuerTon", an);
 }
 
-// Von der Webseite: an, aus, Groesse 1..LAMPE_STUFEN, Farbe und Knistern (-1 = lassen)
+// From the web page: on, off, size 1..LAMPE_STUFEN, color, crackling (-1 = keep)
 static void feuerWeb(int an, int stufe, int farbe, int ton) {
   if (stufe >= 0) feuerStufe = constrain(stufe, 1, LAMPE_STUFEN);
   if (farbe >= 0) feuerFarbeSetzen(farbe);
@@ -96,7 +89,7 @@ static void feuerTonUpdate() {
   if (!soll || feuerTonFehlt || audioTrack == TON_START || millis() - seit < 300) return;
   seit = millis();
   knack.neu();
-  tonSpielen(FEUER_KNISTERN);                          // von vorn, auch wenn es zu Ende war
+  tonSpielen(FEUER_KNISTERN);
   feuerTonFehlt = !tonLaeuft(FEUER_KNISTERN);
 }
 
@@ -109,7 +102,7 @@ static void feuerUpdate() {
   feuerBild = jetzt;
   const uint32_t t0 = micros();
   feuerZeichne();
-  static uint32_t summe = 0, n = 0;                    // Messwert einmal ins Logbuch
+  static uint32_t summe = 0, n = 0;
   static bool gemeldet = false;
   summe += micros() - t0;
   if (++n >= 200 && !gemeldet) { logbuch.printf("Campfire: %u us per frame\n", (unsigned)(summe / n)); gemeldet = true; }

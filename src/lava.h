@@ -1,11 +1,7 @@
-// speakerrocket - Lavalampe
-//
-// Karte oder Figur "lava" auflegen: Wachsblasen steigen und sinken im Bild, Ring,
-// Kuppel und Metalltaster leuchten in denselben Farben. Abnehmen = Standby.
-//   Gruen = heller, Rot = dunkler, Weiss oder Bild antippen = andere Farbe,
-//   Metalltaster kurz = zurueck zur Musik
-//
-// Gerechnet und gemalt wird in lavabild.h.
+// Lava lamp: wax blobs on the display, ring and dome in the same colors
+//   green / red = brighter / darker, white or touch = color,
+//   metal button = back to the music
+// Drawing: lavabild.h
 
 #pragma once
 #include "lavabild.h"
@@ -13,17 +9,17 @@
 
 #define LAVA_TAKT_MS 40
 
-// Fluessigkeit oben und unten, Wachs dunkel, satt und heiss
+// liquid top and bottom, wax dark, rich and hot
 static const LavaFarbe LAVA_FARBEN[] = {
-  { { 20, 2, 34 }, { 120, 14, 62 },  { 92, 6, 10 },  { 236, 52, 8 },   { 255, 196, 52 } },     // rot und gelb auf violett
-  { { 2, 8, 40 },  { 8, 62, 120 },   { 4, 60, 34 },  { 26, 190, 66 },  { 214, 255, 104 } },    // gruen auf blau
-  { { 8, 4, 40 },  { 66, 18, 130 },  { 88, 4, 62 },  { 232, 28, 138 }, { 255, 172, 216 } },    // rosa auf blauviolett
-  { { 1, 14, 28 }, { 4, 84, 104 },   { 6, 22, 110 }, { 26, 98, 252 },  { 148, 240, 255 } },    // blau auf tuerkis
+  { { 20, 2, 34 }, { 120, 14, 62 },  { 92, 6, 10 },  { 236, 52, 8 },   { 255, 196, 52 } },     // red and yellow on violet
+  { { 2, 8, 40 },  { 8, 62, 120 },   { 4, 60, 34 },  { 26, 190, 66 },  { 214, 255, 104 } },    // green on blue
+  { { 8, 4, 40 },  { 66, 18, 130 },  { 88, 4, 62 },  { 232, 28, 138 }, { 255, 172, 216 } },    // pink on blue violet
+  { { 1, 14, 28 }, { 4, 84, 104 },   { 6, 22, 110 }, { 26, 98, 252 },  { 148, 240, 255 } },    // blue on turquoise
 };
 static const int LAVA_FARBEN_N = sizeof(LAVA_FARBEN) / sizeof(LAVA_FARBEN[0]);
 static uint8_t   lavaFarbe = 0;
 static uint32_t  lavaBild  = 0;
-static LavaBild *lava      = nullptr;                  // erst beim ersten Auflegen angelegt
+static LavaBild *lava      = nullptr;                  // created on first use
 
 static void lavaFarbeSetzen(int f) {
   lavaFarbe = f % LAVA_FARBEN_N;
@@ -51,9 +47,9 @@ static void zeigeLava() {
   anzeige = ANZ_LAVA;
   aktivSeit = millis();
   if (!lava) {
-    void *platz = heap_caps_malloc(sizeof(LavaBild), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);   // im PSRAM viel langsamer
+    void *platz = heap_caps_malloc(sizeof(LavaBild), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);   // much slower in PSRAM
     lava = platz ? new (platz) LavaBild() : new (std::nothrow) LavaBild();
-    if (lava) { lava->start(esp_random()); for (int i = 0; i < 400; i++) lava->schritt(0.05f); }   // schon warm
+    if (lava) { lava->start(esp_random()); for (int i = 0; i < 400; i++) lava->schritt(0.05f); }
   }
   lavaFarbeSetzen(lavaFarbe);
   lavaBild = millis();
@@ -62,7 +58,7 @@ static void zeigeLava() {
   if (wecken) blkBlende(BLK_HELL);
 }
 
-// Zurueck zum Player. Erst ANZ_IDLE, sonst laesst zeigePlayer() bei der Webseite die Lava stehen
+// Back to the player
 static void lavaEnde() {
   if (anzeige != ANZ_LAVA) return;
   logbuch.println("Lava lamp off");
@@ -72,7 +68,7 @@ static void lavaEnde() {
 
 static void lavaHeller(int d) { lavaStufe = constrain((int)lavaStufe + d, 1, LAMPE_STUFEN); }
 
-// Von der Webseite: an, aus, Stufe 1..LAMPE_STUFEN und Farbe (-1 = lassen)
+// From the web page: on, off, level 1..LAMPE_STUFEN, color (-1 = keep)
 static void lavaWeb(int an, int stufe, int farbe) {
   if (stufe >= 0) lavaStufe = constrain(stufe, 1, LAMPE_STUFEN);
   if (farbe >= 0) lavaFarbeSetzen(farbe);
@@ -87,7 +83,7 @@ static void lavaUpdate() {
   lavaBild = jetzt;
   const uint32_t t0 = micros();
   lavaZeichne();
-  static uint32_t summe = 0, n = 0;                    // Messwert einmal ins Logbuch
+  static uint32_t summe = 0, n = 0;
   static bool gemeldet = false;
   summe += micros() - t0;
   if (++n >= 200 && !gemeldet) { logbuch.printf("Lava lamp: %u us per frame\n", (unsigned)(summe / n)); gemeldet = true; }

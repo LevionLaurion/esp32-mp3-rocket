@@ -1,14 +1,9 @@
-// speakerrocket - Film im Albumbild
-//
-// /A000x/film.bin kommt vom PC (tools/bilder/szenen.py). Das Albumbild
-// (cover.bmp) ist der Grund, jedes Bild des Films besteht nur aus Flicken
-// darauf: den Stellen, die sich bewegen. Der ganze Film liegt nach dem Laden
-// im PSRAM, beim Abspielen wird die Karte nicht gelesen (die braucht die MP3).
-//
-// Aufbau, alle Zahlen little endian:
-//   "SRF1", u16 breite, u16 hoehe, u16 bilder, u16 frei
-//   je Bild: u16 dauer_ms, u16 flicken,
-//            je Flicken: u16 x, y, b, h, dann b*h Punkte RGB565
+// Film in the album picture (film.bin, made by tools/pictures/szenen.py)
+// cover.bmp is the base, each frame only holds the changed patches. Kept in PSRAM.
+// Format, little endian:
+//   "SRF1", u16 width, u16 height, u16 frames, u16 free
+//   per frame: u16 duration_ms, u16 patches,
+//              per patch: u16 x, y, w, h, then w*h pixels RGB565
 #pragma once
 #include <Arduino.h>
 #include <SD.h>
@@ -18,7 +13,7 @@
 
 class Film {
 public:
-  // Ganze Datei lesen und pruefen. Liefert false, wenn sie nicht passt.
+  // Read and check the file, false if invalid
   bool laden(File &f, int w, int h) {
     leeren();
     size_t g = f.size();
@@ -71,7 +66,7 @@ public:
   int    anzahl() const { return n; }
   size_t groesse() const { return bytes; }
 
-  // Welches Bild zur Zeit t dran ist (der Film laeuft im Kreis)
+  // Frame at time t (loops)
   int bildBei(uint32_t t) const {
     if (!n) return -1;
     uint32_t r = t % gesamt;
@@ -82,14 +77,14 @@ public:
     return n - 1;
   }
 
-  // Rechteck aller Flicken von Bild k, false = Bild k aendert nichts
+  // Bounding box of all patches of frame k, false = no change
   bool feld(int k, int &x0, int &y0, int &x1, int &y1) const {
     if (k < 0 || k >= n || fx1[k] < 0) return false;
     x0 = fx0[k]; y0 = fy0[k]; x1 = fx1[k]; y1 = fy1[k];
     return true;
   }
 
-  // fn(x, y, b, h) fuer jeden Flicken von Bild k
+  // fn(x, y, b, h) for each patch of frame k
   template <typename Fn> void jedesFeld(int k, Fn fn) const {
     if (k < 0 || k >= n) return;
     size_t p = ab[k];
@@ -102,7 +97,7 @@ public:
     }
   }
 
-  // Flicken von Bild k ins Bild (W x H) kopieren
+  // Copy the patches of frame k into the picture (W x H)
   void zeichne(int k, uint16_t *bild) const {
     if (k < 0 || k >= n) return;
     size_t p = ab[k];

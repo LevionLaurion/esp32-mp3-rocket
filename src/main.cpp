@@ -1,73 +1,15 @@
-// speakerrocket - Kinder-Musikbox in Raketenform
+// ESP32 MP3 Rocket - music box for kids
 //
-// Board:   ESP32-S3 N16R8, Belegung in pins.h
-// Display: 1,69" ST7789V2 240x280 mit Touch CST816T
-// Ton:     Audio BFF, MAX98357A und SD-Karte
-// Fuss:    drei Flossentaster, Metalltaster, Ring mit 20 LEDs (licht.h)
-// NFC:     PN532 seriell, Schalter 0 0, VCC 5V
-//
-// Bedienung, waehrend Musik laeuft:
-//   Gruen            lauter, halten = weiter
-//   Rot              leiser, halten = weiter
-//                    (Sperrknopf der Webseite: dann nur noch von dort, bis zum Neustart)
-//   Weiss            Pause
-//   Gruen + Rot 3 s  Einschlafmodus: dunkler, Mond, nach dieser Folge aus
-// Ruhemodus (Schalter der Webseite, Reiter Sperren): Bild und Lichter aus,
-// auch waehrend eine Folge laeuft. Die erste Taste weckt nur, danach tun die
-// Tasten 30 s lang, was sie sonst tun; dann wird die Box wieder dunkel.
-// Laeuft nichts, gehoeren die drei Flossentaster dem Ring: er spielt jede
-// Tastenfolge nach (Memory). Weiss 1 s halten startet dann die Musik.
-//   Metalltaster     1,5 s halten = ganz aus (roter Kreis am Ring),
-//                    noch einmal = wieder an mit Raketenstart (Bild, Ring,
-//                    Ton /system/rakete.wav), bei dunklem Bild kurz = wecken
-//   Gruen + Weiss + Rot zusammen  Lampe an oder aus: alles warmweiss, Bild zeigt
-//                    Uhr und Wetter, Gruen = heller, Rot = dunkler, Metalltaster
-//                    kurz = auch aus. Nicht mitten im Spiel. 5 s gehalten: Ring
-//                    ausrichten (licht.h)
-//   Touch            Bild links antippen = 15 s zurueck, rechts = 15 s vor,
-//                    Bild wischen = anderes Album,
-//                    Nummernkreis oben links = Albumauswahl (Kreise mit
-//                    den Albumnummern, einen antippen),
-//                    Kacheln = zurueck, abspielen, weiter
-//   NFC-Karte        auflegen = abspielen (weckt auch das dunkle Bild),
-//                    abnehmen = Pause, wieder auflegen = weiter
-//   Figur            Musikkarte mit eigenen Alben (Kuenstler): spielt deren
-//                    zuletzt gehoertes weiter, Wischen nur durch ihre Alben
-//   Steuerkarten     Spielkarte = Spiel, Wetterkarte = Wetter,
-//                    Rennkarte = Autorennen, Burgkarte = Abrissspiel (burg.h),
-//                    Steinekarte = Steinespiel (steine.h), Weiss auf der Tafel
-//                    wechselt reihum, Spielkarte jeder Art abnehmen beendet
-//                    die Runde und geht in den Standby, Metalltaster kurz = zur Musik
-//                    (Weboberflaeche, Abschnitt Karten, legt sie fest)
-//                    Lavakarte = Lavalampe (lava.h), abnehmen = Standby
-//                    Feuerkarte = Lagerfeuer mit Knistern (feuer.h), abnehmen = Standby
-// Ring: Fortschritt der Folge, Pause atmet orange, Lautstaerke gruen bis rot,
-// Karte erkannt blitzt gruen, Fehler rot (licht.h).
-// Logbuch mit Neustartgrund und Absturzbericht: GET /api/log (logbuch.h).
-// Bewegung im Albumbild je Album per anim.txt (bildleben.h, /api/anim).
-// Im Spiel gehoeren Gruen, Weiss und Rot dem Spiel.
-// Autorennen: Gruen = links, Rot = rechts (oder Bild links/rechts antippen),
-//                    Metalltaster kurz = zurueck zur Musik. Man hat drei
-//                    Autos, kann andere von der Seite ins Gras schieben,
-//                    dann kommt kurz die Polizei. Zwei bis vier Spuren und
-//                    die Umgebung wechseln unterwegs. Weiss zuendet den
-//                    eingesammelten Schild, sonst hupt es. Gruen und Rot
-//                    zusammen = Sprung.
-// Lief beim Ausschalten ein Spiel, steht nach dem Start wieder dessen Tafel da.
-//
-// Ton: ESP32-audioI2S dekodiert die MP3s in einem eigenen Task und gibt sie
-// per I2S an den MAX98357A. Der Player-Zustand in loop() bleibt die einzige
-// Wahrheit, audioSync() gleicht den Dekoder daran an.
-// Titelbilder kommen als cover.bmp aus dem Albumordner der SD-Karte.
-//
-// Netz (Stufe 3 und 4 aus KONZEPT.md): WLAN-Zugang aus include/secrets.h,
-// Uhrzeit per NTP, Weboberflaeche unter http://speakerrocket.local mit
-// JSON-API, Regeln (Hoerdauer, Lautstaerke-Deckel, Ruhezeit) und Statistik
-// im NVS, Wetter von Open-Meteo. Spielt laenger nichts, wird das Display
-// zur Uhr mit Wettersymbol (Langweil-Anzeige).
-//
-// Der Stand fuer das alte Board (XIAO ESP32S3 Plus, Display 128x160) liegt
-// in Git unter 2d93e44.
+// Buttons while music plays:
+//   green / red        louder / quieter, hold = keep going
+//   white              pause
+//   green + red 3 s    sleep mode: dimmed, stops after this track
+//   all three          lamp on or off; hold 5 s = align the ring
+//   metal button       hold 1.5 s = off, press again = rocket launch
+// Touch: left / right = seek 15 s, swipe = other album, number circle = selection
+// NFC:   put a figure on = play, take it off = pause
+// Idle:  clock and weather; the three fin buttons play memory with the ring
+// Web:   http://speakerrocket.local, JSON API, log at /api/log
 
 #include <Arduino.h>
 #include <SPI.h>
@@ -80,10 +22,10 @@
 #include <WiFi.h>
 #include <ESPmDNS.h>
 #include <WebServer.h>
-#include <lwip/sockets.h>              // select, send: sendeSicher
+#include <lwip/sockets.h>
 #include <HTTPClient.h>
 #include <ArduinoJson.h>
-#include <Audio.h>                       // ESP32-audioI2S
+#include <Audio.h>
 #include <driver/i2s.h>
 #include <Preferences.h>
 #include <time.h>
@@ -100,50 +42,46 @@
 #include "web_page.h"
 
 #define HOSTNAME  "speakerrocket"
-#define TZ_INFO   "CET-1CEST,M3.5.0,M10.5.0/3"   // Mitteleuropa mit Sommerzeit
+#define TZ_INFO   "CET-1CEST,M3.5.0,M10.5.0/3"   // Central Europe with DST
 
-// Wetterabruf: alle 30 Minuten, nach einem Fehler nach 5 Minuten erneut.
-// Daten aelter als 3 Stunden gelten als verfallen (Anzeige "--").
+// Weather: every 30 min, retry after 5 min, expires after 3 h
 #define WETTER_INTERVALL_MS  (30UL * 60 * 1000)
 #define WETTER_RETRY_MS      (5UL * 60 * 1000)
 #define WETTER_VERFALL_MS    (3UL * 60 * 60 * 1000)
 
-#define BLK_KANAL   0         // LEDC-Kanal fuer die Beleuchtung
-#define BLK_HELL    255       // volle Helligkeit
-#define LCD_DREHUNG 2         // so sitzt das Display in der Rakete
-#define LCD_HZ      40000000      // bis 22.12.2026 20 MHz; Bildfehler = zurueck auf 20000000
+#define BLK_KANAL   0
+#define BLK_HELL    255
+#define LCD_DREHUNG 2         // display orientation in the rocket
+#define LCD_HZ      40000000      // if the picture glitches: 20000000
 
-// Layout in Displaypunkten. Die Ecken des Glases sind rund (Radius rund 43).
-// Das Albumbild geht ueber die ganze Breite, oben schneidet das Glas die
-// Ecken ab (die Bilder lassen dort Himmel). Darunter der Fortschritt randlos
-// ueber die ganze Breite mit der Zeit mittig darauf, dann die Kacheln.
+// Layout in pixels. The glass has round corners (radius about 43).
 #define MITTE_X     (LCD_B / 2)
 #define COVER_W     240
 #define COVER_H     200
 #define COVER_X     0
 #define COVER_Y     0
-#define COVER_R     12        // Rundung der unteren Bildecken
-#define BADGE_X     35        // Nummernkreis oben links, gleicher Abstand nach oben und links,
-#define BADGE_Y     35        // rund 5 Punkte Luft zur Glasrundung
-#define BADGE_R     27        // oben die Nummer des Albums, darunter die der Folge
-#define BAR_X       0         // Fortschritt randlos wie Bild und Kacheln
+#define COVER_R     12
+#define BADGE_X     35
+#define BADGE_Y     35
+#define BADGE_R     27
+#define BAR_X       0
 #define BAR_Y       204
 #define BAR_W       LCD_B
-#define BAR_H       20        // Restzeit oder Lautstaerke steht mittig darauf
+#define BAR_H       20
 #define BAR_R       8
-#define KACHEL_Y    228       // Reihe der Touch-Kacheln, randlos bis an das Glas
+#define KACHEL_Y    228
 #define KACHEL_H    52
-#define KACHEL_MY   (KACHEL_Y + 25)   // Hoehe der Symbole, etwas ueber der Mitte (unten rundet das Glas)
-#define GLAS_R      43        // Rundung des sichtbaren Glases
+#define KACHEL_MY   (KACHEL_Y + 25)
+#define GLAS_R      43
 
 struct Kachel { int16_t x, w; };
 enum { K_ZURUECK, K_PLAY, K_WEITER, KACHEL_N };
 static const Kachel KACHEL[KACHEL_N] = { { 0, 70 }, { 76, 88 }, { 170, 70 } };
 
-// Farben als RGB565
+// Colors as RGB565
 #define C_BADGE     0xFE2E
 #define C_BADGE_TXT 0x4120
-#define C_TITEL     0x4D9F    // Folgenkreise der Auswahl (Blau der Webseite)
+#define C_TITEL     0x4D9F
 #define C_TITEL_TXT 0x00A7
 #define C_BAR_BG    0x2965
 #define C_BAR_FG    0x962B
@@ -156,107 +94,89 @@ static const Kachel KACHEL[KACHEL_N] = { { 0, 70 }, { 76, 88 }, { 170, 70 } };
 static const uint16_t COVER_COL[] = { 0x345B, 0xD28F, 0x64C4, 0x7B5F, 0xFB2C };
 #define COVER_COL_N (sizeof(COVER_COL) / sizeof(COVER_COL[0]))
 
-// Eigener SPI-Bus fuers Display. MISO bleibt unbelegt: der Standardbus wuerde
-// dafuer GPIO 13 nehmen, und das ist der Reset des Displays.
+// Own SPI bus without MISO: the default bus would take GPIO 13, the display reset.
 static SPIClass spiLcd(HSPI);
 static Schirm   tft(&spiLcd, PIN_LCD_CS, PIN_LCD_DC, PIN_LCD_RST);
 Adafruit_PN532  nfc(-1, &Serial1);
 
-static void laufwerkModus();      // steht am Dateiende
+static void laufwerkModus();
 
-// --------------------------------------------------- Laufwerk-Diagnose
-// Zaehler, die eine Laufwerksitzung ueberleben. RTC_NOINIT uebersteht
-// esp_restart(), aber kein Trennen der Versorgung - deshalb endet der
-// Laufwerkmodus mit einem Neustart. Beim naechsten Normalstart zeigt
-// setup() den Bericht an.
+// ---- USB drive diagnostics
+// Survives esp_restart(), but not a power cut.
 #include <esp_attr.h>
 #define DIAG_MAGIC 0x4C4B5231
 RTC_NOINIT_ATTR static uint32_t diagMagic;
 RTC_NOINIT_ATTR static uint32_t diagSekt, diagFehler, diagMax, diagOff;
 RTC_NOINIT_ATTR static uint32_t diagSchreib, diagErste, diagLetzte;
-RTC_NOINIT_ATTR static uint32_t diagStackMin;  // kleinste freie Stackreserve (Byte)
-RTC_NOINIT_ATTR static uint32_t diagBoot3;     // erste 3 Bytes von LBA 2048, erwartet 9058EB
+RTC_NOINIT_ATTR static uint32_t diagStackMin;
+RTC_NOINIT_ATTR static uint32_t diagBoot3;
 #define LAUFWERK_MAGIC 0x4C575331
-RTC_NOINIT_ATTR static uint32_t laufwerkWunsch;   // Neustart soll im Laufwerkmodus landen
+RTC_NOINIT_ATTR static uint32_t laufwerkWunsch;
 
-// ------------------------------------------------------------ Zustand
-// Obergrenzen. Mehr liest die Box nicht ein (das Logbuch meldet es mit ACHTUNG),
-// und mehr passt nicht in die Auswahl hinter dem Nummernkreis: dort stehen die
-// Alben und die Folgen des laufenden Albums als Kreise, hoechstens 7 Reihen zu
-// 6 Kreisen (wahlRaster). 16 Alben sind 3 Reihen, 24 Folgen 4 Reihen: genau
-// voll. Wer eine der beiden Zahlen erhoeht, muss die Auswahl umbauen (blaettern
-// oder nach Reihe teilen) - der static_assert bei wahlRaster haelt den Bau
-// sonst an. Dazu STAT_VER und STELLEN_VER hochzaehlen.
+// ---- State
+// Limits. The selection screen is full at 16 albums and 24 tracks (see wahlRaster).
+// If you change them, also raise STAT_VER and STELLEN_VER.
 #define TRACK_MAX 24
 #define ALBUM_MAX 16
-static char     trackName[TRACK_MAX][80];  // lange Dateinamen (NN Titel - Album.mp3)
-static uint16_t trackLen[TRACK_MAX];      // Sekunden, vorerst geschaetzt
+static char     trackName[TRACK_MAX][80];
+static uint16_t trackLen[TRACK_MAX];
 static uint8_t  trackCount = 0;
-static char     albumDir[ALBUM_MAX][8];   // Ordnernamen A0001..A9999
+static char     albumDir[ALBUM_MAX][8];
 static uint8_t  albumCount = 0;
 static uint8_t  albumCur = 0;
 
 static uint8_t  cur      = 0;
 static uint16_t rest     = 0;
-// Drei Zustaende, nicht zwei: "bereit" ist etwas anderes als "pausiert".
-// Beim Einschalten und nach einem Titelwechsel steht die Box bereit - dann
-// gehoert kein Pausenzeichen aufs Bild. Das kommt nur, wenn jemand mitten
-// im Hoeren wirklich unterbrochen hat.
+// "bereit" (ready) is not "pause": no pause sign after power-on or a track change.
 enum Zustand { BEREIT, LAEUFT, PAUSE };
 static Zustand zustand = BEREIT;
-static uint8_t  vol      = 2;             // 0..12, nach dem Start Stufe 2
-static uint32_t volShown = 0;             // Zeitpunkt der letzten Aenderung
+static uint8_t  vol      = 2;
+static uint32_t volShown = 0;
 static bool     sdOk = false;
 
-// NFC-Stand fuer /api/status. Die Zaehler schreibt der Leser-Task.
-static volatile bool     nfcOk      = false;   // Leser antwortet
-static volatile uint32_t nfcVersion = 0;       // Firmwarewort des PN532
-static char     nfcUidTxt[24] = "";       // zuletzt gelesene UID
-static volatile uint32_t nfcUidZeit = 0;       // millis() der letzten Erkennung, 0 = nie
-static volatile uint32_t nfcLesungen = 0;      // erkannte Karten seit dem Start
-static uint32_t nfcFlanken   = 0;         // davon als neues Auflegen gewertet
+// NFC state for /api/status, written by the reader task
+static volatile bool     nfcOk      = false;
+static volatile uint32_t nfcVersion = 0;
+static char     nfcUidTxt[24] = "";
+static volatile uint32_t nfcUidZeit = 0;
+static volatile uint32_t nfcLesungen = 0;
+static uint32_t nfcFlanken   = 0;
 static bool     nfcLiegtAuf  = false;
-static bool     nfcWeb       = false;    // die aufliegende Karte kam von der Webseite, nicht vom Leser
-static volatile bool     nfcSamOk   = false;   // SAMConfig bestaetigt?
-static volatile uint32_t nfcAbfragen = 0;      // Leseversuche seit dem Start
-static volatile uint32_t nfcMsMax   = 0;       // laengster Leseversuch in ms
-static volatile uint32_t nfcMsLetzt = 0;       // Dauer des letzten Leseversuchs
-static volatile uint32_t nfcNeustarts = 0;     // wie oft der Leser neu aufgesetzt wurde
+static bool     nfcWeb       = false;
+static volatile bool     nfcSamOk   = false;
+static volatile uint32_t nfcAbfragen = 0;
+static volatile uint32_t nfcMsMax   = 0;
+static volatile uint32_t nfcMsLetzt = 0;
+static volatile uint32_t nfcNeustarts = 0;
 
-// Debugbetrieb: das Display zeigt statt des Players ein Protokoll der
-// Kartenlesungen mit Zeitstempel. Umschalten per Web (/api/cmd do=debug),
-// abrufbar als JSON unter /api/nfclog.
+// Debug view: card reads on the display, also at /api/nfclog
 #define NFCLOG_MAX 13
 struct NfcLogEintrag { char zeit[10]; char txt[20]; };
 static NfcLogEintrag nfcLog[NFCLOG_MAX];
 static uint8_t  nfcLogAnz = 0, nfcLogNext = 0;
 static uint32_t nfcLogVersion = 0;
-static bool     debugAn = false;          // per /api/cmd do=debug einschaltbar
+static bool     debugAn = false;
 
-// ------------------------------------------------- Einstellungen (NVS)
-// Alles, was die Weboberflaeche aendern kann. Liegt als ein Block im NVS;
-// KONFIG_VER schuetzt vor alten Strukturen nach einem Firmware-Wechsel.
+// ---- Settings (NVS)
+// KONFIG_VER protects against old structures after an update.
 #define KONFIG_VER 1
 struct Konfig {
   uint8_t  ver;
-  float    lat, lon;          // Wetter-Ort
-  char     ort[24];           // Anzeigename im Web
-  uint16_t idleSek;           // Langweil-Anzeige nach n s ohne Wiedergabe, 0 = nie
-  uint16_t maxMin;            // Hoerdauer je Tag in Minuten, 0 = unbegrenzt
-  uint8_t  volMax;            // Lautstaerke-Deckel 1..12
-  uint16_t ruheVon, ruheBis;  // Minuten seit Mitternacht, gleich = keine Ruhezeit
+  float    lat, lon;          // weather location
+  char     ort[24];
+  uint16_t idleSek;           // show the clock after n s, 0 = never
+  uint16_t maxMin;            // minutes per day, 0 = unlimited
+  uint8_t  volMax;            // volume limit 1..12
+  uint16_t ruheVon, ruheBis;  // minutes since midnight, equal = no quiet hours
 };
 static Konfig cfg = { KONFIG_VER, 52.52f, 13.41f, "Berlin", 30, 0, 12, 0, 0 };
 
-// ------------------------------------------------------ Statistik (NVS)
-// Hoersekunden je Tag (Ring, [0] = heute), je Album und je Folge. Alben
-// werden ueber ihren Ordnernamen gefuehrt, damit ein spaeter eingefuegter
-// Ordner die Zaehler der anderen nicht verschiebt. Ohne gueltige Uhrzeit
-// wird nichts verbucht - es gibt keinen Tag, dem man es zuordnen koennte;
-// das Tageslimit faellt dann auf "Sekunden seit Einschalten" zurueck.
-#define STAT_VER  2                        // 2: ALBUM_MAX 16, TRACK_MAX 24
+// ---- Statistics (NVS)
+// Seconds per day ([0] = today), album and track. Albums are stored by folder name.
+// Without a valid clock, the daily limit counts since power-on.
+#define STAT_VER  2
 #define STAT_TAGE 14
-struct StatTag { uint32_t datum; uint32_t sek; };   // datum = JJJJMMTT, 0 = leer
+struct StatTag { uint32_t datum; uint32_t sek; };   // YYYYMMDD, 0 = empty
 struct Statistik {
   uint8_t  ver;
   StatTag  tag[STAT_TAGE];
@@ -266,121 +186,106 @@ struct Statistik {
 };
 static Statistik statistik;
 static bool      statDirty = false;
-static uint32_t  statGespeichert = 0;     // millis() der letzten NVS-Schreibung
-static uint32_t  sekOhneZeit = 0;         // Hoersekunden ohne gueltige Uhrzeit
+static uint32_t  statGespeichert = 0;
+static uint32_t  sekOhneZeit = 0;
 
-// Spielzeit (Merkspiel, Autorennen) je Tag und die Limits dafuer. Beides
-// liegt in eigenen NVS-Bloecken ("spielz", "cfg2") und nicht in Statistik
-// und Konfig: so bleiben Hoerstatistik und Einstellungen beim Wechsel auf
-// diese Firmware erhalten. maxGesamtMin zaehlt Hoeren und Spielen zusammen.
+// Play time of the games, in its own NVS blocks. maxGesamtMin = listening + playing.
 #define SPIELZ_VER 1
 struct SpielZeit { uint8_t ver; uint32_t gesamtSek; StatTag tag[STAT_TAGE]; };
 static SpielZeit spielZeit;
 static bool      spielDirty = false;
-static uint32_t  spielSekOhneZeit = 0;    // Spielsekunden ohne gueltige Uhrzeit
+static uint32_t  spielSekOhneZeit = 0;
 #define LIMIT_VER 1
-struct Limits { uint8_t ver; uint16_t maxSpielMin; uint16_t maxGesamtMin; };   // Minuten je Tag, 0 = unbegrenzt
+struct Limits { uint8_t ver; uint16_t maxSpielMin; uint16_t maxGesamtMin; };   // minutes per day, 0 = unlimited
 static Limits limits = { LIMIT_VER, 0, 0 };
 static Preferences nvs;
 
-// Sperre: warum die Box gerade nicht spielen darf
+// Why the box may not play right now
 enum Sperre : uint8_t { FREI = 0, SPERRE_TAG, SPERRE_RUHE };
 static uint8_t sperreAktiv = FREI;
 
-// --------------------------------------------------------------- Wetter
-// Wird von einem eigenen Task geholt (blockiert die Bedienung nicht) und
-// unter einem Mutex uebergeben. version zaehlt jede Aenderung, damit die
-// Anzeige nur bei neuen Daten neu zeichnet.
+// ---- Weather
+// Fetched by its own task, handed over under a mutex.
 struct Wetter {
   bool     gueltig;
   float    temp, tmin, tmax;
-  int      code;              // WMO-Wettercode
-  bool     tag;               // is_day
-  uint32_t stand;             // millis() des Abrufs
-  char     fehler[40];        // letzter Fehler, leer = keiner
+  int      code;              // WMO weather code
+  bool     tag;
+  uint32_t stand;
+  char     fehler[40];
 };
 static Wetter            wetter = {};
 static uint32_t          wetterVersion = 0;
 static SemaphoreHandle_t wetterMux = nullptr;
 static TaskHandle_t      wetterTaskH = nullptr;
 
-// ------------------------------------------------------ Anzeige-Modus
+// ---- Display mode
 enum Anzeige : uint8_t { ANZ_PLAYER, ANZ_IDLE, ANZ_AUS, ANZ_DEBUG, ANZ_ANIM, ANZ_SPIEL, ANZ_RENNEN, ANZ_ALBEN, ANZ_BURG, ANZ_STEINE, ANZ_LAVA, ANZ_FEUER, ANZ_NEU };
 static Anzeige  anzeige   = ANZ_PLAYER;
-static uint32_t aktivSeit = 0;            // letzte Bedienung oder Wiedergabe
-static bool     nfcEin    = false;        // hat die Karte zuletzt eingeschaltet?
+static uint32_t aktivSeit = 0;
+static bool     nfcEin    = false;
 
-// Letzte Taetigkeit nach Start und Standby (spielWieder, spielMerken)
+// Last activity, resumed after power-on and standby
 enum SpielMerker : uint8_t { SPIEL_KEINS = 0, SPIEL_RENNEN = 1, SPIEL_MERK = 2, SPIEL_BURG = 3, SPIEL_STEINE = 4 };
-static uint8_t  spielZuletzt = 0;         // NVS "zuletzt": 0 keins, 1 Rennen, 2 Merkspiel, 3 Burg, 4 Steine
-static bool     spielVonSelbst = false;   // die Tafel kam von Start oder Standby, nicht von Karte oder Web
+static uint8_t  spielZuletzt = 0;         // NVS "zuletzt": 0 none, 1 racing, 2 memory, 3 castle, 4 blocks
+static bool     spielVonSelbst = false;
 
-// Ruhemodus: die Box bleibt dunkel (Bild, Ring, Taster), der Ton laeuft
-// weiter. Nur Bedienung an der Box selbst weckt sie - Taste, Touch, Karte -,
-// und zwar fuer RUHE_WACH_MS nach der letzten Bedienung. Folgenwechsel und
-// Kommandos von der Webseite lassen sie dunkel (Still). Der Schalter liegt
-// im NVS unter "ruhe" und ueberlebt Neustart und Flashen.
+// Quiet mode: display and lights stay dark, sound goes on. Only the box itself wakes it.
 #define RUHE_WACH_MS 30000
 static bool     ruheModus   = false;
-static bool     ruheDunkel  = false;      // dunkel, weil der Ruhemodus es so wollte
-static uint32_t bedientSeit = 0;          // letzte Bedienung an der Box selbst
-static uint8_t  stillTiefe  = 0;          // > 0: was gerade geschieht, kommt nicht von der Box
+static bool     ruheDunkel  = false;
+static uint32_t bedientSeit = 0;
+static uint8_t  stillTiefe  = 0;
 struct Still {
   bool an;
   explicit Still(bool a = true) : an(a) { if (an) stillTiefe++; }
   ~Still() { if (an) stillTiefe--; }
 };
 
-// Spielerei beim Ein- und Ausschalten (gezeichnet wird weiter unten)
-#define ANIM_COUNT_MS   10000    // Countdown beim Ausschalten
-// Raketenstart beim Einschalten (Metalltaster nach "ganz aus")
+#define ANIM_COUNT_MS   10000
+// Rocket launch at power-on
 #define ANIM_EIN_COUNT_MS 5000   // 5 .. 1
-#define ANIM_ZUEND_MS      900   // Zuendung: Rauch, Wackeln
-#define ANIM_STEIG_MS     4300   // Steigflug, die Kamera fliegt mit
-#define ANIM_RAUS_MS       700   // oben hinaus
-#define ANIM_BLITZ_MS      600   // weisser Blitz, dann der Player
+#define ANIM_ZUEND_MS      900
+#define ANIM_STEIG_MS     4300
+#define ANIM_RAUS_MS       700
+#define ANIM_BLITZ_MS      600
 #define ANIM_RAKETE_MS   (ANIM_ZUEND_MS + ANIM_STEIG_MS + ANIM_RAUS_MS + ANIM_BLITZ_MS)
-#define START_TON "/system/rakete.wav"   // tools/sounds/raketenstart.py, laeuft zum Bild
+#define START_TON "/system/rakete.wav"   // tools/sounds/raketenstart.py
 #define RENN_TON_START "/system/rennen_start.wav"   // tools/sounds/rennen.py
 #define RENN_TON_BUMM  "/system/rennen_bumm.wav"
 #define RENN_TON_PLING "/system/rennen_pling.wav"
 #define RENN_TON_POLIZEI "/system/rennen_polizei.wav"
 #define RENN_TON_HUPE  "/system/rennen_hupe.wav"
 #define RENN_TON_SPRUNG "/system/rennen_sprung.wav"
-#define ANIM_SCHLOSS_MS  1800    // Buegel faellt zu und rastet
-#define ANIM_ROEHRE_MS    900    // Bild klappt zusammen
+#define ANIM_SCHLOSS_MS  1800
+#define ANIM_ROEHRE_MS    900
 
 enum AnimModus : uint8_t { ANIM_KEINE, ANIM_EIN, ANIM_AUS_ };
 static AnimModus animModus = ANIM_KEINE;
 static uint32_t  animSeit  = 0;
-static int       animZahl  = -1;         // zuletzt gezeichnete Ziffer
-static int       animY     = -1000;      // zuletzt gezeichnete Raketenspitze
-static int       animHub   = -1;         // zuletzt gezeichnete Buegelstellung
-static uint8_t   animPhase = 0;          // 0 Countdown, 1 Rakete/Schloss, 2 Roehre
+static int       animZahl  = -1;
+static int       animY     = -1000;
+static int       animHub   = -1;
+static uint8_t   animPhase = 0;
 
-// Senden, ohne dass ein stockender Empfaenger loop() aufhaelt. WiFiClient::write
-// wartet bis zu 10 s auf einen Empfaenger, der nichts mehr abnimmt (Abruf
-// abgebrochen, Handy aus dem WLAN) - laenger, als der Task-Waechter (5 s)
-// zulaesst. Die Box startete dann neu (21.12.2026, Logbuch: HAENGER bei "netz").
-// Hier: in kleinen Schritten warten, den Waechter fuettern und die Verbindung
-// aufgeben, wenn WEB_STOCKT_MS lang kein Byte abgenommen wird.
+// Send without blocking loop(): WiFiClient::write can wait 10 s, longer than the watchdog allows.
 #define WEB_STOCKT_MS 3000
 static size_t sendeSicher(WiFiClient &c, const uint8_t *p, size_t n) {
   size_t raus = 0;
   uint32_t t0 = millis();
   while (raus < n) {
     int fd = c.fd();
-    if (fd < 0) break;                               // schon aufgegeben oder geschlossen
+    if (fd < 0) break;
     fd_set bereit;
     FD_ZERO(&bereit);
     FD_SET(fd, &bereit);
-    struct timeval warten = { 0, 100000 };           // 100 ms
+    struct timeval warten = { 0, 100000 };
     int r = select(fd + 1, NULL, &bereit, NULL, &warten);
     feedLoopWDT();
     if (r > 0) {
       int s = send(fd, p + raus, n - raus, MSG_DONTWAIT);
       if (s > 0) { raus += s; t0 = millis(); continue; }
-      if (s < 0 && errno != EAGAIN) { c.stop(); break; }          // Gegenseite hat geschlossen
+      if (s < 0 && errno != EAGAIN) { c.stop(); break; }
     } else if (r < 0) { c.stop(); break; }
     if (millis() - t0 > WEB_STOCKT_MS) {
       logbuch.printf("Web: %s stopped reading, response dropped\n", c.remoteIP().toString().c_str());
@@ -388,15 +293,12 @@ static size_t sendeSicher(WiFiClient &c, const uint8_t *p, size_t n) {
       break;
     }
   }
-  // Kein alter Fehlercode darf liegen bleiben: WiFiClient::connected() liest errno
-  // auch dann, wenn sein recv() keinen gesetzt hat, und wiese nach einem harten
-  // Abbruch (ECONNRESET) die naechste Anfrage ab.
+  // connected() reads errno, so clear old errors first.
   errno = 0;
   return raus;
 }
 
-// Webserver, dessen Antworten alle ueber sendeSicher gehen (Seite, Status,
-// Logbuch, Bildschirmfoto); handleDatei ruft es fuer Dateien selbst auf.
+// Web server that sends everything through sendeSicher
 class RaketenServer : public WebServer {
  public:
   using WebServer::WebServer;
@@ -423,7 +325,7 @@ static void     zeigeRennen();
 static void     zeigeBurg();
 static void     zeigeSteine();
 static void     bgWechselBild(int x, int y, uint8_t spiel);
-static bool     tafelSpiel() { return anzeige == ANZ_RENNEN || anzeige == ANZ_BURG || anzeige == ANZ_STEINE; }   // Weiss auf der Tafel wechselt reihum
+static bool     tafelSpiel() { return anzeige == ANZ_RENNEN || anzeige == ANZ_BURG || anzeige == ANZ_STEINE; }
 static bool     imSpiel() { return anzeige == ANZ_SPIEL || tafelSpiel(); }
 static bool     spielWieder(bool start);
 static void     spielPause();
@@ -437,22 +339,19 @@ static void     lavaWeb(int an, int stufe, int farbe);
 static void     zeigeFeuer();
 static void     feuerEnde();
 static void     feuerWeb(int an, int stufe, int farbe, int ton);
-static bool     stimmung() { return anzeige == ANZ_LAVA || anzeige == ANZ_FEUER; }   // bleibt, bis sie jemand beendet
+static bool     stimmung() { return anzeige == ANZ_LAVA || anzeige == ANZ_FEUER; }
 static void     stimmungKarte();
-static bool     feuerTon = true;          // Knistern zum Lagerfeuer (feuer.h), gemerkt im NVS
+static bool     feuerTon = true;
 static void     lampeSetzen(bool an);
 static void     lampeMerken();
-static uint32_t lampeBis = 0;        // Lampe geht von selbst aus (millis), 0 = bleibt an
-static bool     schlafModus = false;      // Einschlafmodus (Gruen + Rot 3 s)
+static uint32_t lampeBis = 0;        // lamp switches off at (millis), 0 = stays on
+static bool     schlafModus = false;      // sleep mode
 
-// Kurzer Blitz am Ring: gruen = erkannt, rot = geht gerade nicht
 static void blitz(uint32_t rgb) { lichtBlitzRgb = rgb; lichtBlitzSeit = millis(); }
 #define BLITZ_OK     0x00FF40
 #define BLITZ_FEHLER 0xFF0000
 
-// Steuerkarten: Karten mit eigener Aufgabe statt Musik (NVS "karten").
-// Steht eine Karte weder hier noch bei den Figuren, ist sie neu: dann kommt nur eine
-// Meldung ins Bild (zeigeNeu), es spielt nichts. "musik" wird deshalb auch vermerkt.
+// Control cards: NFC cards with a job (NVS "karten"). Unknown cards only show a message.
 enum KartenArt : uint8_t { KARTE_MUSIK = 0, KARTE_SPIEL = 1, KARTE_WETTER = 2, KARTE_RENNEN = 3, KARTE_BURG = 4, KARTE_STEINE = 5, KARTE_LAVA = 6, KARTE_FEUER = 7, KARTE_ARTEN };
 static const char *KARTEN_NAME[KARTE_ARTEN] = { "musik", "spiel", "wetter", "rennen", "burg", "steine", "lava", "feuer" };
 #define KARTEN_MAX 12
@@ -464,7 +363,7 @@ static uint8_t kartenArt(const char *uid) {
   return KARTE_MUSIK;
 }
 
-static void kartenSetzen(const char *uid, int art) {   // KARTE_ARTEN = vergessen
+static void kartenSetzen(const char *uid, int art) {
   Steuerkarte *frei = nullptr;
   for (auto &k : karten) {
     if (k.uid[0] && !strcmp(k.uid, uid)) { k.uid[0] = 0; }
@@ -479,13 +378,9 @@ static void kartenSetzen(const char *uid, int art) {   // KARTE_ARTEN = vergesse
 }
 static void     stelleMerken();
 
-// Figuren: eine Musikkarte (gedruckte Figur mit Aufkleber) gehoert zu einer
-// Reihe von Alben, etwa allen eines Kuenstlers (NVS "figuren", Weboberflaeche
-// Abschnitt Karten). Aufgelegt spielt sie das zuletzt gehoerte Album der Reihe
-// weiter; solange sie liegt, blaettert das Wischen nur durch ihre Alben.
-// Eine Musikkarte ohne Eintrag spielt wie bisher das gewaehlte Album.
+// Figures: music cards tied to a set of albums (NVS "figuren").
 #define FIGUR_MAX 12
-struct Figur { char uid[16]; uint32_t alben; };   // Bit n-1 = Ordner A000n (n bis 32)
+struct Figur { char uid[16]; uint32_t alben; };   // bit n-1 = folder A000n (n up to 32)
 static Figur figuren[FIGUR_MAX];
 
 static int albumNummer(int idx) { return albumDir[idx][0] == 'A' ? atoi(albumDir[idx] + 1) : 0; }
@@ -515,21 +410,20 @@ static void figurSetzen(const char *uid, uint32_t alben) {
   nvs.putBytes("figuren", figuren, sizeof(figuren));
 }
 
-// Weiterspielen: je Album Folge und Stelle (Byte in der Datei). Die
-// juengsten Alben stehen vorn, das erste ist das zuletzt gehoerte.
-#define STELLEN_VER 2                      // 2: ALBUM_MAX 16
+// Resume: track and byte position per album, most recent first
+#define STELLEN_VER 2
 struct Stelle  { char album[8]; uint8_t titel; uint8_t frei; uint16_t sek; uint32_t pos; };
 struct Stellen { uint8_t ver; Stelle s[ALBUM_MAX]; };
 static Stellen  stellen;
 static bool     stellenDirty       = false;
 static uint32_t stellenGespeichert = 0;
-static int8_t   weiterTitel = -1;         // dieser Titel startet nicht von vorn ...
-static uint32_t weiterPos   = 0;          // ... sondern ab diesem Byte
+static int8_t   weiterTitel = -1;
+static uint32_t weiterPos   = 0;
 static uint16_t weiterSek   = 0;
 static void     audioStop();
 
-// ------------------------------------------------------------- Anzeige
-// Text mittig um cx, y ist die Grundlinie.
+// ---- Drawing
+// Centered text, y is the baseline
 static void textMitte(const char *s, int cx, int y, const GFXfont *schrift, uint16_t farbe,
                       uint8_t groesse = 1) {
   int16_t x1, y1;
@@ -546,10 +440,7 @@ static void textMitte(const char *s, int cx, int y, const GFXfont *schrift, uint
 
 static int kachelMitte(int k) { return KACHEL[k].x + KACHEL[k].w / 2; }
 
-// Liegt (x, y) mindestens rand Punkte innerhalb des sichtbaren Glases? Das
-// Glas ist ein Rechteck mit Ecken vom Radius GLAS_R; ein Punkt in der Ecke
-// zaehlt, wenn er nah genug am Eckmittelpunkt liegt (gleiche Mitte, Radius
-// GLAS_R - rand), sonst nur sein Abstand zum Rand.
+// Is (x, y) at least rand pixels inside the visible glass?
 static bool imGlas(int x, int y, int rand) {
   const int r = GLAS_R - rand;
   int dx = x - constrain(x, GLAS_R, LCD_B - 1 - GLAS_R);
@@ -557,15 +448,12 @@ static bool imGlas(int x, int y, int rand) {
   return dx * dx + dy * dy <= r * r;
 }
 
-// nur die oberen Ecken gerundet, unten geht die Kachel bis ans Glas
 static bool imRundOben(int px, int py, int x, int y, int w, int r) {
   int ex = px < x + r ? x + r - px : px > x + w - 1 - r ? px - (x + w - 1 - r) : 0;
   int ey = py < y + r ? y + r - py : 0;
   return ex * ex + ey * ey <= r * r;
 }
 
-// Kachel randlos: oben gerundet, unten und aussen bis an das Glas, in der
-// Glasecke genau dessen Rundung.
 static void kachelLeer(int x, int w) {
   for (int y = KACHEL_Y; y < KACHEL_Y + KACHEL_H; y++) {
     int a = -1, b = -1;
@@ -594,27 +482,21 @@ static void drawIcons() {
 
 static void drawPlayIcon() {
   const int cx = kachelMitte(K_PLAY), cy = KACHEL_MY;
-  // Waehrend einer Sperre (Tageslimit, Ruhezeit) ist das Dreieck grau:
-  // die Taste tut gerade nichts, das soll man sehen.
+  // Grey triangle while playback is locked
   uint16_t f = sperreAktiv ? C_MUTED : C_ICON_PLAY;
   kachelLeer(KACHEL[K_PLAY].x, KACHEL[K_PLAY].w);
-  if (zustand == LAEUFT) {                // laeuft: Pausenzeichen anbieten
+  if (zustand == LAEUFT) {
     tft.fillRoundRect(cx - 12, cy - 15, 9, 31, 2, f);
     tft.fillRoundRect(cx + 4, cy - 15, 9, 31, 2, f);
-  } else {                                // bereit oder pausiert: Dreieck
+  } else {
     tft.fillTriangle(cx - 10, cy - 16, cx - 10, cy + 16, cx + 16, cy, f);
   }
 }
 
-// Albumbild: /A0001/cover.bmp, 24 Bit unkomprimiert, 32 bis 480 Punkte je
-// Seite. Passend ist 240 x 200 (tools/bilder/szenen.py). Andere Formate
-// werden fuellend skaliert und mittig beschnitten. Gelesen wird einmal je
-// Album, das Bild bleibt im PSRAM - Pause und Titelwechsel lesen die Karte
-// nicht mehr.
+// Album picture: /A0001/cover.bmp, 24 bit, ideally 240 x 200. Read once, kept in PSRAM.
 static uint16_t *coverBuf = nullptr;
 
-// Musikalben (player.txt im Ordner, player.h): Frequenzbalken statt Film. coverBuf haelt
-// dann das leere Grundbild aus dem Flash, lebenBuf das Bild mit Balken.
+// Music albums (player.txt): frequency bars instead of a film, see player.h
 extern const uint8_t PLAYER_CLUB_BIN[]   asm("_binary_src_player_club_bin_start");
 extern const uint8_t PLAYER_KINDER_BIN[] asm("_binary_src_player_kinder_bin_start");
 static Player    player;
@@ -631,10 +513,9 @@ static void playerLesen(const char *ordner) {
   player.setze(a, PLAYER_CLUB_BIN, PLAYER_KINDER_BIN);
   if (a) logbuch.printf("Player skin: %s\n", a == PLAYER_CLUB ? "club" : "kinder");
 }
-static int       coverVon = -1;           // Album im Puffer, -1 = keins
-static bool      coverDa  = false;        // ... und ob es ein Bild hat
+static int       coverVon = -1;           // album in the buffer, -1 = none
+static bool      coverDa  = false;
 
-// Ausserhalb der abgerundeten unteren Ecken des Albumbilds (oben rundet das Glas)
 static bool coverEcke(int x, int y) {
   const int r = COVER_R, u = COVER_W - 1, v = COVER_H - 1;
   int ex = x < r ? r - x : x > u - r ? x - (u - r) : 0;
@@ -642,30 +523,22 @@ static bool coverEcke(int x, int y) {
   return ex && ey && ex * ex + ey * ey > r * r;
 }
 
-// Bilder je Folge, die der Handlung folgen: /A0004/bilder.txt mit Zeilen
-// "Folge Bild abSekunde" (Folge 1 = erster Titel im Ordner, # = Kommentar),
-// dazu b<Folge>_<Bild>.bmp und .bin (wie cover.bmp und film.bin). Waehrend
-// eine Folge laeuft oder pausiert, gilt das letzte Bild, dessen Zeit erreicht
-// ist; sonst (bereit, keine Eintraege, Datei fehlt) das Albumbild.
-//
-// Davor das Original: /A0004/original.bmp ist das Cover aus der MP3
-// (tools/bilder/album.py). Es steht die ersten ORIGINAL_SEK Sekunden jeder
-// Folge und nach dem Albumwechsel, damit das Kind sein Hoerspiel erkennt;
-// danach kommen die eigenen Bilder. Ohne Film und ohne anim.txt.
-// In Musikalben (player.txt) kann ein Lied sein eigenes Cover haben: b<Lied>_0.bmp statt original.bmp.
+// Pictures per track: /A0004/bilder.txt with lines "track picture fromSecond",
+// plus b<track>_<picture>.bmp and .bin.
+// original.bmp (cover from the MP3) is shown for the first ORIGINAL_SEK seconds.
 #define BILDER_MAX   64
-#define BILD_ORIGINAL -2                       // Wert fuer bildGewuenscht()
+#define BILD_ORIGINAL -2
 #define ORIGINAL_SEK 8
 struct BildZeit { uint8_t folge, bild; uint16_t ab; };
 static BildZeit bilderZeit[BILDER_MAX];
-static int      bilderN = 0, bilderVon = -1;   // Album, dessen bilder.txt gelesen ist
-static int      coverBild = -1;                // Bild im Puffer: -1 Albumbild, sonst Folge*16+Bild
-static uint16_t posSek = 0;                    // Abspielstelle aus audioZeit() ...
-static int8_t   posTitel = -1;                 // ... und zu welchem Titel sie gehoert
+static int      bilderN = 0, bilderVon = -1;
+static int      coverBild = -1;                // picture in the buffer: -1 cover, else track*16+picture
+static uint16_t posSek = 0;
+static int8_t   posTitel = -1;
 static uint8_t  posAlbum = 0;
-static bool     originalDa = false;            // original.bmp im Album (mit bilder.txt gelesen)
-static uint32_t eigenCover = 0;                // Bit je Lied: b<Lied>_0.bmp liegt im Album
-static uint32_t albumSeit  = 0;                // millis() des letzten Albumwechsels
+static bool     originalDa = false;
+static uint32_t eigenCover = 0;
+static uint32_t albumSeit  = 0;
 
 static void bilderLesen() {
   if (bilderVon == albumCur) return;
@@ -702,7 +575,6 @@ static int bildGewuenscht() {
   const int  original = eigen ? (cur + 1) * 16 : BILD_ORIGINAL;
   if (zustand == BEREIT)
     return (originalDa || eigen) && millis() - albumSeit < ORIGINAL_SEK * 1000UL ? original : -1;
-  // Abspielstelle; bis audioZeit() sie fuer diesen Titel meldet, die Stelle zum Weiterspielen
   uint16_t sek = (posTitel == (int8_t)cur && posAlbum == albumCur) ? posSek
                : weiterTitel == (int8_t)cur ? weiterSek : 0;
   if ((originalDa || eigen) && sek < ORIGINAL_SEK) return original;
@@ -715,7 +587,7 @@ static int bildGewuenscht() {
 }
 
 static void bildPfad(char *p, size_t n, int w, bool film) {
-  if (w == BILD_ORIGINAL) snprintf(p, n, "/%s/original.%s", albumDir[albumCur], film ? "bin" : "bmp");   // .bin gibt es nicht
+  if (w == BILD_ORIGINAL) snprintf(p, n, "/%s/original.%s", albumDir[albumCur], film ? "bin" : "bmp");
   else if (w < 0) snprintf(p, n, "/%s/%s", albumDir[albumCur], film ? "film.bin" : "cover.bmp");
   else       snprintf(p, n, "/%s/b%d_%d.%s", albumDir[albumCur], w >> 4, w & 15, film ? "bin" : "bmp");
 }
@@ -741,25 +613,25 @@ static bool leseCover(int w) {
     f.close(); return false;
   }
 
-  uint32_t zl = (bw * 3 + 3) & ~3;        // BMP-Zeilen sind auf 4 Byte aufgefuellt
+  uint32_t zl = (bw * 3 + 3) & ~3;        // BMP rows are padded to 4 bytes
   if (!coverBuf) coverBuf = (uint16_t *)ps_malloc(COVER_W * COVER_H * 2);
   uint8_t *roh = (uint8_t *)ps_malloc(zl * bh);
   f.seek(off);
   bool ok = coverBuf && roh && f.read(roh, zl * bh) == zl * bh;
   f.close();
 
-  // fuellend skalieren: der kleinere Massstab bestimmt, Ueberstand mittig weg
+  // scale to fill, crop centered
   const float s  = max((float)COVER_W / bw, (float)COVER_H / bh);
   const float ox = (bw - COVER_W / s) / 2, oy = (bh - COVER_H / s) / 2;
   for (int y = 0; ok && y < COVER_H; y++) {
-    // BMP speichert die Zeilen von unten nach oben
+    // BMP stores rows bottom-up
     int32_t qy = constrain((int32_t)((oy + (y + 0.5f) / s - 0.5f) * 256), 0, (bh - 1) * 256);
     int     y0 = qy >> 8, fy = qy & 255, y1 = min(y0 + 1, (int)bh - 1);
     const uint8_t *za = roh + (bh - 1 - y0) * zl, *zb = roh + (bh - 1 - y1) * zl;
     for (int x = 0; x < COVER_W; x++) {
       int32_t qx = constrain((int32_t)((ox + (x + 0.5f) / s - 0.5f) * 256), 0, (bw - 1) * 256);
       int     x0 = (qx >> 8) * 3, fx = qx & 255, x1 = min((int)(qx >> 8) + 1, (int)bw - 1) * 3;
-      int c[3];                            // Blau, Gruen, Rot
+      int c[3];                            // blue, green, red
       for (int k = 0; k < 3; k++)
         c[k] = ((za[x0 + k] * (256 - fx) + za[x1 + k] * fx) * (256 - fy) +
                 (zb[x0 + k] * (256 - fx) + zb[x1 + k] * fx) * fy) >> 16;
@@ -768,17 +640,15 @@ static bool leseCover(int w) {
   }
   free(roh);
 
-  for (int y = COVER_H - COVER_R; ok && y < COVER_H; y++)   // untere Ecken abrunden
+  for (int y = COVER_H - COVER_R; ok && y < COVER_H; y++)
     for (int x = 0; x < COVER_W; x++)
       if (coverEcke(x, y)) coverBuf[y * COVER_W + x] = 0;
   return ok;
 }
 
-// Bewegung im Albumbild (bildleben.h). grundBuf haelt das Bild, wie
-// drawCover() es hinterlassen hat: wo es vom Albumbild abweicht, liegt etwas
-// darueber (Nummer, Pfeile, Band) - dort bleibt es unbewegt.
+// Moving picture. grundBuf = picture with overlays; overlays stay still.
 static Bildleben bildleben;
-static Film      film;                     // film.bin des Albums, sonst bildleben
+static Film      film;                     // film.bin of the album, else bildleben
 static uint16_t *grundBuf = nullptr, *lebenBuf = nullptr;
 static bool      grundOk  = false;
 #define LEBEN_TAKT_MS 66
@@ -795,7 +665,7 @@ static void lebenLaden(int w) {
   } else {
     film.leeren();
   }
-  if (w != -1) { bildleben.laden(nullptr); return; }  // anim.txt gehoert zum Albumbild
+  if (w != -1) { bildleben.laden(nullptr); return; }
   snprintf(pfad, sizeof(pfad), "/%s/anim.txt", albumDir[albumCur]);
   File f = SD.open(pfad);
   if (!f) { bildleben.laden(nullptr); return; }
@@ -810,16 +680,12 @@ static void lebenLaden(int w) {
   logbuch.printf("anim.txt: %d effects\n", bildleben.anzahl());
 }
 
-// Ambilight (licht.h zeigt es): Grundfarbe je Ring-LED vom passenden Bildrand
-// (vorne = Unterkante, Seiten = Seiten, hinten = oben), darueber die Stellen,
-// die sich im Film bewegen, in ihrer Farbe im gerade gezeigten Filmbild, an
-// der Seite des Rings, wo sie im Bild liegen. So blinkt der Ring mit, wenn im
-// Bild eine Lampe blinkt. AMBI_LINKS: Ring-LEDs hinter vorne zaehlen nach links
-// (vom Betrachter aus); stimmt die Seite nicht, -1.
+// Ambilight: the ring shows the colors of the picture edge and of moving parts.
+// If left and right are swapped, set AMBI_LINKS to -1.
 #define AMBI_LINKS 1
-#define AMBI_SP    12                          // Spalten im Bild
-static uint32_t *ambiMaske = nullptr;          // 1 Bit je Punkt: aendert sich im Film
-static int32_t   ambiS0[AMBI_SP][3], ambiN[AMBI_SP];   // bewegte Punkte im Albumbild
+#define AMBI_SP    12
+static uint32_t *ambiMaske = nullptr;
+static int32_t   ambiS0[AMBI_SP][3], ambiN[AMBI_SP];
 static uint8_t   ambiBasis[RING_N][3];
 
 static inline void ambiRgb(uint16_t v, int *f) { f[0] = (v >> 11) << 3; f[1] = ((v >> 5) & 63) << 2; f[2] = (v & 31) << 3; }
@@ -829,14 +695,14 @@ static void ambiMischen(const int32_t s[AMBI_SP][3]) {
   float pos[AMBI_SP];
   int   best = -1, bestWert = -1;
   for (int c = 0; c < AMBI_SP; c++) {
-    pos[c] = -AMBI_LINKS * ((c + 0.5f) / AMBI_SP * 2 - 1) * (RING_N / 4.0f);   // Bildrand = Seite
+    pos[c] = -AMBI_LINKS * ((c + 0.5f) / AMBI_SP * 2 - 1) * (RING_N / 4.0f);
     if (!ambiN[c]) continue;
     int hi = 0, lo = 255;
     for (int k = 0; k < 3; k++) {
       farbe[c][k] = constrain(s[c][k] / ambiN[c], 0, 255);
       hi = max(hi, farbe[c][k]); lo = min(lo, farbe[c][k]);
     }
-    int wert = (hi - lo) * 2 + hi;               // kraeftig und hell
+    int wert = (hi - lo) * 2 + hi;
     if (wert > bestWert) { bestWert = wert; best = c; }
   }
   for (int j = 0; j < RING_N; j++) {
@@ -855,7 +721,7 @@ static void ambiMischen(const int32_t s[AMBI_SP][3]) {
   else           memcpy(ambiKnopf, ambiBasis[0], 3);
 }
 
-// Nach dem Laden eines Bildes: Grundfarben und die Stellen, die sich bewegen
+// After loading a picture: base colors and moving spots
 static void ambiBild() {
   for (int j = 0; j < RING_N; j++) {
     float th = j * 2 * PI / RING_N;
@@ -869,7 +735,7 @@ static void ambiBild() {
         n++;
       }
     int m = n ? (s[0] + s[1] + s[2]) / (3 * n) : 0;
-    for (int k = 0; k < 3; k++) {                // etwas satter, gedaempft als Grund
+    for (int k = 0; k < 3; k++) {
       int v = n ? s[k] / n : 0;
       ambiBasis[j][k] = constrain((m + (v - m) * 14 / 10) * 45 / 100, 0, 255);
     }
@@ -881,7 +747,7 @@ static void ambiBild() {
     if (!lebenBuf) lebenBuf = (uint16_t *)ps_malloc(COVER_W * COVER_H * 2);
     if (ambiMaske && lebenBuf) {
       memset(ambiMaske, 0, COVER_W * COVER_H / 8);
-      for (int k = 0; k < film.anzahl(); k++) {  // jedes Filmbild gegen das Albumbild
+      for (int k = 0; k < film.anzahl(); k++) {
         film.zeichne(k, lebenBuf);
         film.jedesFeld(k, [](int x0, int y0, int b, int h) {
           for (int y = y0 & ~1; y < y0 + h; y += 2)
@@ -905,7 +771,7 @@ static void ambiBild() {
   ambiMischen(ambiS0);
 }
 
-// Je Filmbild: bewegte Stellen in ihrer jetzigen Farbe (lebenBuf ist eben gezeichnet)
+// Per film frame: moving spots in their current color
 static void ambiFilm(int k) {
   if (!ambiMaske) return;
   static int32_t s[AMBI_SP][3];
@@ -924,7 +790,6 @@ static void ambiFilm(int k) {
   ambiMischen(s);
 }
 
-// Grundbild des Musikplayers statt cover.bmp
 static bool playerGrund() {
   if (!coverBuf) coverBuf = (uint16_t *)ps_malloc(COVER_W * COVER_H * 2);
   if (!lebenBuf) lebenBuf = (uint16_t *)ps_malloc(COVER_W * COVER_H * 2);
@@ -951,7 +816,7 @@ static bool ladeCover() {
     coverDa = balken ? playerGrund() : leseCover(w);
     if (balken) ;
     else if (coverDa) lebenLaden(w);
-    else if (w != -1) {                    // Bild fehlt: Albumbild
+    else if (w != -1) {
       if (player.art) { coverBild = -1; coverDa = playerGrund(); }
       else { coverDa = leseCover(-1); lebenLaden(-1); }
     }
@@ -961,11 +826,7 @@ static bool ladeCover() {
   return coverDa;
 }
 
-// Ein Film (film.bin) geht vor, sonst die Effekte aus anim.txt. Jedes Mal
-// wird das Feld des neuen Bildes und das des vorigen neu gesetzt: was eben
-// noch bewegt war, kommt so zurueck aufs Albumbild.
-// Bildbereich aus lebenBuf zeigen; wo grundBuf vom Albumbild abweicht
-// (Nummer, Pfeile, Mond), bleibt grundBuf stehen
+// film.bin first, else the effects from anim.txt
 static void lebenZeigen(int x0, int y0, int x1, int y1) {
   uint16_t zeile[COVER_W];
   for (int y = y0; y <= y1; y++) {
@@ -982,8 +843,7 @@ static void lebenGrund(int x0, int y0, int x1, int y1) {
     memcpy(lebenBuf + y * COVER_W + x0, coverBuf + y * COVER_W + x0, (x1 - x0 + 1) * 2);
 }
 
-// Musikplayer: Balken weiterzeichnen, der Ring zeigt dieselben Farben (tief an einer
-// Seite, hoch an der anderen, so hell wie das Band laut ist)
+// Music player: draw the bars, the ring shows the same colors
 static void playerUpdate() {
   auto zeigen = [](int x, int y, int b, int h) { lebenZeigen(x, y, x + b - 1, y + h - 1); };
   if (!player.zeichne(millis(), lebenBuf, coverBuf, zeigen)) return;
@@ -1000,11 +860,11 @@ static void playerUpdate() {
   ambiMischen(s);
 }
 
-static int filmAuf = -1;   // welches Filmbild auf dem Schirm steht, -1 = das Albumbild (drawCover)
+static int filmAuf = -1;   // film frame on screen, -1 = cover
 
 static void lebenUpdate() {
   static uint32_t takt = 0;
-  static int vx0 = 0, vy0 = 0, vx1 = -1, vy1 = -1;   // Feld des letzten Bildes
+  static int vx0 = 0, vy0 = 0, vx1 = -1, vy1 = -1;
   if (playerDran()) {
     if (grundOk && anzeige == ANZ_PLAYER && zustand == LAEUFT) playerUpdate();
     vx1 = -1;
@@ -1014,8 +874,6 @@ static void lebenUpdate() {
       (!film.anzahl() && !bildleben.anzahl())) { vx1 = -1; return; }
   uint32_t t = millis();
   if (film.anzahl()) {
-    // Jeder Flicken fuer sich: was im alten Bild bewegt war, zurueck auf das
-    // Albumbild, das neue darueber. Der Schirm schiebt getrennte Rechtecke.
     int k = film.bildBei(t);
     if (k == filmAuf) return;
     auto grund  = [](int x, int y, int b, int h) { lebenGrund(x, y, x + b - 1, y + h - 1); };
@@ -1034,7 +892,7 @@ static void lebenUpdate() {
   int x0 = 0, y0 = 0, x1 = -1, y1 = -1;
   bool da = bildleben.feld(t, x0, y0, x1, y1);
   int nx0 = x0, ny0 = y0, nx1 = x1, ny1 = y1;
-  if (vx1 >= 0) {                          // was eben noch bewegt war, mit zurueckholen
+  if (vx1 >= 0) {
     if (!da) { x0 = vx0; y0 = vy0; x1 = vx1; y1 = vy1; }
     else { x0 = min(x0, vx0); y0 = min(y0, vy0); x1 = max(x1, vx1); y1 = max(y1, vy1); }
   } else if (!da) {
@@ -1046,12 +904,10 @@ static void lebenUpdate() {
   lebenZeigen(x0, y0, x1, y1);
 }
 
-// Doppelpfeile links und rechts im Bild: dort tippen spult. Der Grund
-// darunter wird abgedunkelt, damit sie auf jedem Albumbild zu sehen sind.
-// Nach dem Tippen leuchtet der Pfeil kurz orange.
-#define SPUL_PFEIL_DX  28      // Pfeilmitte vom Bildrand
+// Seek arrows left and right in the picture
+#define SPUL_PFEIL_DX  28
 #define SPUL_HELL_MS   300
-static int8_t   spulHell = 0;          // -1 links, 1 rechts, 0 keiner
+static int8_t   spulHell = 0;          // -1 left, 1 right, 0 none
 static uint32_t spulSeit = 0;
 
 static void spulPfeil(int r) {
@@ -1072,18 +928,17 @@ static void spulPfeil(int r) {
 }
 
 static void drawCover() {
-  const bool dunkel = zustand == PAUSE;    // nur echte Pause dunkelt das Bild
+  const bool dunkel = zustand == PAUSE;
   bool balken = false;
   if (ladeCover()) {
     uint16_t zeile[COVER_W];
-    balken = playerDran();                 // Musikplayer: die Balken bleiben stehen, auch in der Pause
+    balken = playerDran();
     for (int y = 0; y < COVER_H; y++) {
       const uint16_t *q = (balken ? lebenBuf : coverBuf) + y * COVER_W;
       for (int x = 0; x < COVER_W; x++) zeile[x] = dunkel ? (q[x] >> 1) & 0x7BEF : q[x];
       tft.zeile(COVER_X, COVER_Y + y, zeile, COVER_W);
     }
   } else {
-    // Kein Bild vorhanden oder unlesbar: Farbflaeche mit grosser Ziffer
     uint16_t f = COVER_COL[cur % COVER_COL_N];
     if (dunkel) f = (f >> 1) & 0x7BEF;
     tft.fillRect(COVER_X, COVER_Y, COVER_W, COVER_H, ST77XX_BLACK);
@@ -1095,15 +950,14 @@ static void drawCover() {
     }
   }
 
-  // Nummernkreis oben links - auch ueber dem Albumbild, damit die Nummern
-  // immer sichtbar bleiben: oben das Album (A0004 = 4), darunter die Folge
+  // Number circle: album on top, track below
   if (trackCount) {
     char a[4], n[4];
     int an = albumNummer(albumCur);
     snprintf(a, sizeof(a), "%d", an ? an : albumCur + 1);
     snprintf(n, sizeof(n), "%d", cur + 1);
     tft.fillCircle(BADGE_X, BADGE_Y, BADGE_R, C_BADGE);
-    if (schlafModus) {                     // Einschlafmodus: Mond oben rechts
+    if (schlafModus) {                     // sleep mode: moon
       const int mx = LCD_B - BADGE_X, my = BADGE_Y;
       tft.fillCircle(mx, my, 20, 0x18E3);
       tft.fillCircle(mx, my, 12, ST77XX_YELLOW);
@@ -1114,8 +968,6 @@ static void drawCover() {
     textMitte(n, BADGE_X, BADGE_Y + 20, &FreeSansBold12pt7b, C_BADGE_TXT);
   }
 
-  // Spulen geht, sobald ein Titel geladen ist (laeuft oder Pause)
-  // Vor laufenden Balken stoeren die Pfeile: dort nur kurz nach dem Tippen
   if (trackCount && zustand != BEREIT && (!balken || dunkel || spulHell)) { spulPfeil(-1); spulPfeil(1); }
 
   if (dunkel) {
@@ -1123,7 +975,7 @@ static void drawCover() {
     tft.fillRoundRect(MITTE_X + 10, COVER_Y + COVER_H / 2 - 29, 20, 58, 4, ST77XX_WHITE);
   }
 
-  // Warum nichts geht, steht als Band unten im Bild
+  // reason why playback is locked
   const char *band = !trackCount                ? "No SD card"
                      : sperreAktiv == SPERRE_TAG  ? "See you tomorrow"
                      : sperreAktiv == SPERRE_RUHE ? "Quiet hours"
@@ -1134,7 +986,6 @@ static void drawCover() {
               trackCount ? C_VOL_FG : ST77XX_RED);
   }
 
-  // Stand ohne Bewegung fuer lebenUpdate() merken
   grundOk = false;
   filmAuf = -1;
   if (coverDa && coverVon == albumCur) {
@@ -1144,7 +995,7 @@ static void drawCover() {
       const uint16_t *lw = tft.getBuffer();
       for (int y = 0; y < COVER_H; y++)
         memcpy(grundBuf + y * COVER_W, lw + (COVER_Y + y) * LCD_B + COVER_X, COVER_W * 2);
-      if (balken)                          // Balken sind nichts, was darueber liegt
+      if (balken)
         for (int i = 0; i < COVER_W * COVER_H; i++)
           if (grundBuf[i] == lebenBuf[i]) grundBuf[i] = coverBuf[i];
       grundOk = true;
@@ -1159,8 +1010,7 @@ static void zeitText(char *s, size_t n) {
   else           snprintf(s, n, "%d:%02d", rest / 60, rest % 60);
 }
 
-// weiss mit dunklem Rand, damit es auf hellem und dunklem Balken lesbar ist;
-// m ist die Mitte in der Hoehe: die Grundlinie folgt aus den echten Massen der Ziffern
+// White text with a dark edge, m is the vertical center
 static void textRand(const char *s, int cx, int m) {
   int16_t x1, y1;
   uint16_t w, h;
@@ -1174,8 +1024,7 @@ static void textRand(const char *s, int cx, int m) {
   textMitte(s, cx, y, &FreeSansBold9pt7b, ST77XX_WHITE);
 }
 
-// Balken ueber die ganze Breite, darauf mittig die Restzeit, oder kurz
-// Lautsprecher und Stufe (dann ist der Balken orange und zeigt die Stufe).
+// Progress bar with remaining time, or briefly the volume
 static void drawBar() {
   int fill;
   if (volMode()) fill = BAR_W * vol / 12;
@@ -1189,7 +1038,7 @@ static void drawBar() {
     tft.fillRoundRect(BAR_X, BAR_Y, fill, BAR_H, BAR_R, volMode() ? C_VOL_FG : C_BAR_FG);
   char s[8];
   zeitText(s, sizeof(s));
-  const int m = BAR_Y + BAR_H / 2;         // Mitte des Balkens
+  const int m = BAR_Y + BAR_H / 2;
   if (volMode()) {
     const int x = MITTE_X - 26;
     tft.fillRect(x - 1, m - 5, 8, 11, ST77XX_BLACK);
@@ -1202,8 +1051,7 @@ static void drawBar() {
   }
 }
 
-// Zeit geaendert: Balken samt Zeit neu. force: auch ohne Aenderung - noetig
-// nach einem Bildschirmwechsel, weil der Vergleichspuffer sonst luegt.
+// force: redraw even without a change
 static void drawTime(bool force = false) {
   static char letzte[8] = "";
   char s[8];
@@ -1213,8 +1061,6 @@ static void drawTime(bool force = false) {
   drawBar();
 }
 
-// Die Zeile "Folge x von y" gibt es mit dem breiten Bild nicht mehr: die
-// Nummer steht im Kreis oben links, darunter ist kein Platz.
 static void drawFoot() {}
 
 static void drawAll() {
@@ -1225,11 +1071,8 @@ static void drawAll() {
   drawPlayIcon();
 }
 
-// ------------------------------------------------- Hintergrundbeleuchtung
-// PWM, damit das Ein- und Ausblenden weich kommt. Wichtig ist die
-// Reihenfolge: erst dunkel machen, dann das Panel schlafen legen - und beim
-// Wecken erst zeichnen, dann aufblenden. Sonst blitzt kurz der alte
-// Bildinhalt auf.
+// ---- Backlight
+// Dim first, then put the panel to sleep. Wake: draw first, then fade in.
 static uint8_t blkWert = 0;
 
 static void blkSetzen(uint8_t wert) {
@@ -1238,7 +1081,7 @@ static void blkSetzen(uint8_t wert) {
 }
 
 static void blkBlende(uint8_t ziel) {
-  tft.zeigen();                            // das Bild muss stehen, bevor es hell wird
+  tft.zeigen();
   int schritt = (ziel > blkWert) ? 15 : -15;
   int w = blkWert;
   while ((schritt > 0 && w < ziel) || (schritt < 0 && w > ziel)) {
@@ -1251,30 +1094,27 @@ static void blkBlende(uint8_t ziel) {
   blkSetzen(ziel);
 }
 
-// Das Panel braucht nach dem Wecken 120 ms Ruhe.
+// the panel needs 120 ms after waking
 static void panelWecken() {
   tft.enableSleep(false);
   delay(120);
 }
 
-// ruhe: der Ruhemodus dunkelt ab. Der Einschlafmodus bleibt dann bestehen -
-// die Folge laeuft im Dunkeln zu Ende und die Box haelt danach an.
+// ruhe: darkened by quiet mode, sleep mode stays active
 static void displayAus(bool ruhe = false) {
   animStop();
-  if (!ruhe) schlafModus = false;          // auch wenn das Bild schon dunkel ist
+  if (!ruhe) schlafModus = false;
   if (anzeige == ANZ_AUS) return;
-  blkBlende(0);                            // erst dunkel ...
+  blkBlende(0);
   tft.fillScreen(ST77XX_BLACK);
   tft.zeigen();
-  tft.enableSleep(true);                   // ... dann das Panel schlafen legen
+  tft.enableSleep(true);
   anzeige = ANZ_AUS;
   nfcEin  = false;
   ruheDunkel = ruhe;
 }
 
-// Einschlafmodus: Bild und Ring gedimmt, Mond im Bild. Am Ende der Folge
-// haelt die Box an und wird dunkel (audioSync), beim naechsten Mal geht es
-// mit der folgenden Folge weiter.
+// Sleep mode: dimmed; the box stops at the end of the track
 #define BLK_SCHLAF 40
 static void schlafSetzen(bool an) {
   if (an == schlafModus) return;
@@ -1284,13 +1124,10 @@ static void schlafSetzen(bool an) {
   if (anzeige == ANZ_PLAYER) { drawCover(); blkBlende(an ? BLK_SCHLAF : BLK_HELL); }
 }
 
-// Player-Bildschirm zeigen - auch aus der Langweil-Anzeige heraus. Jede
-// Bedienung (Taste, Touch, Karte, Web) laeuft hierueber und setzt die Uhr
-// fuer die Langweil-Anzeige zurueck.
+// Show the player. Every input goes through here and resets the idle timer.
 static void zeigePlayer() {
-  // Ruhemodus: Folgenwechsel und Webseite wecken das dunkle Bild nicht
   if (ruheModus && stillTiefe && anzeige == ANZ_AUS) return;
-  if ((lampeAn || stimmung() || anzeige == ANZ_NEU) && stillTiefe) return;   // Liedwechsel und Webseite lassen die Lampe an
+  if ((lampeAn || stimmung() || anzeige == ANZ_NEU) && stillTiefe) return;
   animStop();
   aktivSeit = millis();
   bool wecken = (anzeige == ANZ_AUS);
@@ -1302,30 +1139,26 @@ static void zeigePlayer() {
     drawIcons();
   }
   drawAll();
-  if (wecken) blkBlende(schlafModus ? BLK_SCHLAF : BLK_HELL);   // erst das Bild, dann das Licht
+  if (wecken) blkBlende(schlafModus ? BLK_SCHLAF : BLK_HELL);
 }
 
-// Sperrknopf der Webseite: Gruen und Rot aendern die Lautstaerke nicht mehr,
-// sie zeigen nur, wo sie steht. Von der Webseite aus geht es weiter. Nicht
-// gespeichert: Neustart oder aus/an an der Rakete hebt die Sperre auf.
+// Volume lock from the web page, until restart
 static bool volGesperrt = false;
 
-// Lautstaerke setzen, begrenzt durch den Deckel aus den Regeln. Der Ring
-// zeigt die Stufe mit. Liefert true, wenn sich etwas geaendert hat.
+// Set the volume within the limit. True if it changed.
 static bool volSetzen(int neu) {
   if (neu < 0) neu = 0;
   if (neu > cfg.volMax) neu = cfg.volMax;
   bool anders = neu != vol;
   vol = neu;
-  volShown = millis();                     // auch am Anschlag zeigen, wo man steht
+  volShown = millis();
   lichtVol = vol;
   lichtVolBis = volShown + 1400;
   if (anzeige == ANZ_PLAYER) { drawBar(); drawTime(true); }
   return anders;
 }
 
-// Wiedergabe starten/anhalten. Liefert false, wenn eine Sperre den Start
-// verhindert - der Aufrufer (Taste oder Web) entscheidet, wie er das sagt.
+// Start or pause. False if playback is locked.
 static bool playToggle() {
   if (!trackCount) { blitz(BLITZ_FEHLER); return false; }
   if (zustand == LAEUFT) {
@@ -1339,12 +1172,9 @@ static bool playToggle() {
   return true;
 }
 
-// ---------------------------------------------------------- SD und NFC
+// ---- SD and NFC
 
-// Titel eines Verzeichnisses einlesen, alphabetisch sortiert. Die Namen
-// beginnen mit der Folgennummer (01, 02, ...), also ergibt die Sortierung
-// die Abspielreihenfolge - unabhaengig davon, in welcher Reihenfolge die
-// Eintraege physisch im FAT-Verzeichnis liegen.
+// Read the tracks of a folder, sorted by name
 static void ladeTitel(const char *pfad) {
   wegmarke("album: read tracks");
   trackCount = 0;
@@ -1355,7 +1185,6 @@ static void ladeTitel(const char *pfad) {
     const char *n = e.name();
     const char *p = strrchr(n, '.');
     if (!e.isDirectory() && p && strcasecmp(p, ".mp3") == 0) {
-      // Einsortieren statt anhaengen
       uint8_t i = trackCount;
       while (i > 0 && strcasecmp(n, trackName[i - 1]) < 0) {
         strcpy(trackName[i], trackName[i - 1]);
@@ -1364,15 +1193,14 @@ static void ladeTitel(const char *pfad) {
       }
       strncpy(trackName[i], n, sizeof(trackName[0]) - 1);
       trackName[i][sizeof(trackName[0]) - 1] = 0;
-      // Vorab-Schaetzung aus der Dateigroesse (128 kbit/s = 16 KB je s);
-      // die echte Laenge liefert der Dekoder, sobald der Titel laeuft.
+      // estimate from the file size, the decoder gives the real length later
       uint16_t len = e.size() / 16000;
       trackLen[i] = len < 10 ? 10 : len;
       trackCount++;
     }
     e.close();
   }
-  int mehr = 0;                            // Folgen ueber TRACK_MAX: fehlen auf der Box
+  int mehr = 0;
   while (dir && trackCount == TRACK_MAX) {
     File e = dir.openNextFile();
     if (!e) break;
@@ -1387,11 +1215,11 @@ static void ladeTitel(const char *pfad) {
     logbuch.printf("  %d: %s  approx. %d s\n", i + 1, trackName[i], trackLen[i]);
 }
 
-// Album wechseln: Ordnerinhalt laden und Anzeige auf Anfang stellen
+// Change album
 static void ladeAlbum(uint8_t idx) {
   if (idx >= albumCount) return;
   albumCur = idx;
-  albumSeit = millis();                    // Original zeigen (bildGewuenscht)
+  albumSeit = millis();
   char pfad[10];
   snprintf(pfad, sizeof(pfad), "/%s", albumDir[idx]);
   logbuch.printf("Album %s:\n", albumDir[idx]);
@@ -1403,12 +1231,11 @@ static void ladeAlbum(uint8_t idx) {
   stelleHolen();
 }
 
-// Albumordner suchen: A gefolgt von vier Ziffern (A0001, A0002, ...),
-// sortiert eingefuegt, damit A0001 immer das erste Album ist.
+// Find album folders A0001..A9999, sorted
 static void albenSuchen() {
   albumCount = 0;
   File root = SD.open("/");
-  int mehr = 0;                            // Alben ueber ALBUM_MAX: fehlen auf der Box
+  int mehr = 0;
   while (root) {
     File e = root.openNextFile();
     if (!e) break;
@@ -1433,8 +1260,7 @@ static void albenSuchen() {
 
 static void sdBegin() {
   SPI.begin(PIN_SD_SCK, PIN_SD_MISO, PIN_SD_MOSI, PIN_SD_CS);
-  // Erst schnell versuchen - der Takt entscheidet ueber die Wartezeit im
-  // Laufwerkmodus. Klappt es nicht, langsam nachfassen.
+  // try fast first, then slower
   if (!SD.begin(PIN_SD_CS, SPI, 20000000)) {
     logbuch.println("SD: 20 MHz failed, trying 4 MHz");
     if (!SD.begin(PIN_SD_CS, SPI, 4000000)) {
@@ -1448,16 +1274,15 @@ static void sdBegin() {
 
   albenSuchen();
   if (albumCount) {
-    ladeAlbum(0);                          // erstes Album ist der Start
+    ladeAlbum(0);
   } else {
     logbuch.println("SD: no album folders, reading the root folder");
-    ladeTitel("/");                        // alte flache Karten weiter lesbar
+    ladeTitel("/");                        // cards without folders still work
   }
   logbuch.printf("SD: %d tracks loaded\n", trackCount);
 }
 
-// Eine Zeile ins Kartenprotokoll. Ohne gestellte Uhr steht dort die
-// Betriebszeit in Sekunden - besser als ein leerer Zeitstempel.
+// One line for the card log
 static void nfcLogAdd(const char *txt) {
   NfcLogEintrag &e = nfcLog[nfcLogNext];
   struct tm t;
@@ -1471,22 +1296,16 @@ static void nfcLogAdd(const char *txt) {
   logbuch.printf("NFC log %s %s\n", e.zeit, e.txt);
 }
 
-// Der Leser hat einen eigenen Task auf Kern 0: eine Abfrage dauert bis zu
-// 90 ms, so lange soll weder Bild noch Touch stehen. Der Task meldet nur
-// Ereignisse, entschieden wird in nfcUpdate() in loop().
-//
-// Die Karte ist der Ein- und Ausschalter: auflegen weckt die Box und startet,
-// wegnehmen und spaeter erneut auflegen schaltet wieder aus. Gezaehlt wird
-// nur die Flanke - eine liegen gebliebene Karte tut nichts, sonst wuerde die
-// Box im Abfragetakt umschalten.
-#define NFC_TAKT_MS   100      // Pause zwischen zwei Abfragen
-#define NFC_WEG_ZAHL  3        // so viele Leerlaeufe hintereinander = Karte weg
-#define NFC_NEU_ZAHL  120      // so viele Leerlaeufe = Leser neu aufsetzen
+// The reader has its own task on core 0: one poll takes up to 90 ms.
+// It only reports events, nfcUpdate() decides.
+#define NFC_TAKT_MS   100      // pause between two polls
+#define NFC_WEG_ZAHL  3        // this many empty polls = card gone
+#define NFC_NEU_ZAHL  120      // this many empty polls = restart the reader
 
 enum NfcArt : uint8_t { NFC_LESER, NFC_STUMM, NFC_KARTE, NFC_WEG };
 struct NfcPost { NfcArt art; char uid[16]; bool web; };
 static QueueHandle_t nfcQ = nullptr;
-static volatile bool nfcHalt = false;     // Leser in Ruhe lassen (ganz aus)
+static volatile bool nfcHalt = false;
 
 static void nfcMelde(NfcArt art, const char *uid = "", bool web = false) {
   NfcPost p = { art, "", web };
@@ -1494,30 +1313,22 @@ static void nfcMelde(NfcArt art, const char *uid = "", bool web = false) {
   xQueueSend(nfcQ, &p, 0);
 }
 
-// Verbinden oder neu wecken, false = keine Antwort.
+// Connect or wake, false = no answer
 static bool nfcAufsetzen() {
   while (Serial1.available()) Serial1.read();
-  nfc.wakeup();                            // Weckbytes und SAMConfig
+  nfc.wakeup();
   nfcVersion = nfc.getFirmwareVersion();
   if (!nfcVersion) { delay(100); nfcVersion = nfc.getFirmwareVersion(); }
   if (!nfcVersion) return false;
   nfcSamOk = nfc.SAMConfig();
-  // Ohne Begrenzung sucht der PN532 endlos weiter und antwortet erst, wenn
-  // eine Karte kommt. Laeuft unsere Wartezeit vorher ab, holt die verspaetete
-  // Antwort den naechsten Befehl aus dem Tritt und es wird nie wieder etwas
-  // gelesen. Zwei Versuche je Abfrage: der Leser antwortet immer, auch leer.
+  // Limit the retries: otherwise the PN532 answers late and gets out of step.
   nfc.setPassiveActivationRetries(0x02);
   return true;
 }
 
-// Eine Karte, die einmal erkannt wurde, bleibt stumm, solange sie im Feld
-// liegt: sie ist "halt" und antwortet nur noch auf WUPA, nicht auf das REQA
-// der Suche. Erst wenn ihr das Feld die Versorgung nimmt, faengt sie von
-// vorn an. Also vor jeder Suche das Feld kurz abschalten - die Suche selbst
-// schaltet es wieder ein. Davor und danach alte Bytes wegraeumen: was von
-// einer verspaeteten Antwort liegen bleibt, passt sonst zu nichts mehr.
+// A detected card stays silent until it loses power, so switch the RF field off before each search.
 static void nfcFeldAus() {
-  uint8_t cmd[] = { 0x32, 0x01, 0x00 };  // RFConfiguration, RF-Feld aus
+  uint8_t cmd[] = { 0x32, 0x01, 0x00 };  // RFConfiguration, RF field off
   while (Serial1.available()) Serial1.read();
   nfc.sendCommandCheckAck(cmd, sizeof(cmd));
   delay(12);
@@ -1528,9 +1339,7 @@ static void nfcTask(void *) {
   Serial1.begin(115200, SERIAL_8N1, PIN_NFC_RX, PIN_NFC_TX);
   delay(50);
   nfc.begin();
-  // Die Bibliothek liest jede Antwort mit readBytes: fehlen Bytes, wartet
-  // sie die volle Stream-Wartezeit von einer Sekunde ab. Genau das kostete
-  // jede Leerabfrage 1030 ms. 60 ms reichen bei 115200 Baud dreifach.
+  // Missing bytes would block for a full second. 60 ms is plenty at 115200 baud.
   Serial1.setTimeout(60);
 
   bool     liegt = false, gemeldet = false;
@@ -1564,12 +1373,10 @@ static void nfcTask(void *) {
       strcpy(letzte, txt);
       liegt = true;
     } else {
-      // Ein einzelner Fehlversuch heisst noch nichts - der PN532 verliert eine
-      // liegende Karte gelegentlich fuer einen Durchgang. Erst mehrere leere
-      // Abfragen hintereinander gelten als "weggenommen".
+      // The PN532 sometimes misses a card, so only several empty polls count.
       leer++;
       if (liegt && leer >= NFC_WEG_ZAHL) { liegt = false; nfcMelde(NFC_WEG); }
-      if (leer >= NFC_NEU_ZAHL) {          // lebt die Leitung ueberhaupt noch?
+      if (leer >= NFC_NEU_ZAHL) {
         leer = 0;
         nfcNeustarts++;
         nfcOk = nfcAufsetzen();
@@ -1585,13 +1392,8 @@ static void nfcBegin() {
   xTaskCreatePinnedToCore(nfcTask, "nfc", 6144, nullptr, 1, nullptr, 0);
 }
 
-// Neue Karte auf dem Leser. Steuerkarten oeffnen ihr Spiel oder das Wetter
-// (Spiel offen: es bleibt, Abnehmen beendet es). Jede andere Karte ist eine
-// Musikkarte: spielt sofort weiter, auch aus dem Dunkeln oder von der Uhr
-// (der Raketenstart gehoert seit 21.12.2026 zum Einschalten). Abnehmen pausiert (nfcUpdate). Bei Sperre bleibt
-// es beim Bild, das Band darin nennt den Grund.
-// Karte ohne Aufgabe: Nummer zeigen und sagen, wo man sie einrichtet. Bekommt sie dort
-// ihre Aufgabe, solange sie liegt, legt sie sofort los (handleCmd)
+// New card: control cards open their game or mode, all others play music
+// Unknown card: show its number
 static void zeigeNeu() {
   animStop();
   const bool wecken = anzeige == ANZ_AUS;
@@ -1601,7 +1403,7 @@ static void zeigeNeu() {
   aktivSeit = millis();
   const uint16_t gelb = 0xFE06, grau = 0x9515;
   tft.fillScreen(ST77XX_BLACK);
-  tft.fillRoundRect(84, 34, 72, 72, 16, 0x1927);   // Aufkleber mit Funkwellen
+  tft.fillRoundRect(84, 34, 72, 72, 16, 0x1927);
   tft.drawRoundRect(84, 34, 72, 72, 16, gelb);
   for (int r = 10; r <= 26; r += 8)
     for (int a = -48; a <= 48; a += 1) {
@@ -1619,16 +1421,16 @@ static void zeigeNeu() {
 static void nfcKarte() {
   char zeile[20];
   uint8_t art = kartenArt(nfcUidTxt);
-  if (debugAn) {                           // im Debugbild nur mitschreiben
+  if (debugAn) {
     nfcEin = !nfcEin;
     snprintf(zeile, sizeof(zeile), "%s %s", nfcUidTxt, nfcEin ? "on" : "off");
     nfcLogAdd(zeile);
     return;
   }
-  if (anzeige == ANZ_LAVA && art != KARTE_LAVA) anzeige = ANZ_IDLE;   // andere Karte: Lava ist vorbei
+  if (anzeige == ANZ_LAVA && art != KARTE_LAVA) anzeige = ANZ_IDLE;
   if (anzeige == ANZ_FEUER && art != KARTE_FEUER) anzeige = ANZ_IDLE;
   if (anzeige == ANZ_NEU) anzeige = ANZ_IDLE;
-  if (!karteBekannt(nfcUidTxt)) {          // noch keine Aufgabe: nur melden, nichts abspielen
+  if (!karteBekannt(nfcUidTxt)) {
     snprintf(zeile, sizeof(zeile), "%.14s new", nfcUidTxt);
     nfcLogAdd(zeile);
     if (imSpiel()) blitz(BLITZ_FEHLER); else zeigeNeu();
@@ -1652,11 +1454,11 @@ static void nfcKarte() {
   nfcLogAdd(zeile);
   uint32_t reihe = figurAlben(nfcUidTxt);
   if (reihe && albumCount && !albumInReihe(albumCur, reihe)) {
-    int ziel = -1;                         // zuletzt gehoertes Album der Reihe ...
+    int ziel = -1;                         // last album of this figure ...
     for (int s = 0; s < ALBUM_MAX && ziel < 0; s++)
       for (int i = 0; i < albumCount; i++)
         if (stellen.s[s].album[0] && !strncmp(stellen.s[s].album, albumDir[i], 7) && albumInReihe(i, reihe)) { ziel = i; break; }
-    for (int i = 0; i < albumCount && ziel < 0; i++) if (albumInReihe(i, reihe)) ziel = i;   // ... sonst das erste
+    for (int i = 0; i < albumCount && ziel < 0; i++) if (albumInReihe(i, reihe)) ziel = i;   // ... else the first
     if (ziel >= 0) {
       if (zustand == LAEUFT) statSpeichern(true);
       stelleMerken();
@@ -1667,14 +1469,14 @@ static void nfcKarte() {
   bool darf = trackCount && !sperreAktiv;
   if (!darf) blitz(BLITZ_FEHLER);
   if (darf) zustand = LAEUFT;
-  zeigePlayer();                           // weckt auch das dunkle Bild
+  zeigePlayer();
 }
 
 static void nfcUpdate() {
   NfcPost p;
   while (xQueueReceive(nfcQ, &p, 0) == pdTRUE) {
     char z[20];
-    Still still(p.web);                    // von der Webseite: weckt im Ruhemodus nicht
+    Still still(p.web);
     switch (p.art) {
       case NFC_LESER:
         snprintf(z, sizeof(z), "Reader V%d.%d", (int)((nfcVersion >> 16) & 0xFF), (int)((nfcVersion >> 8) & 0xFF));
@@ -1684,10 +1486,10 @@ static void nfcUpdate() {
         nfcLogAdd("Reader silent");
         break;
       case NFC_WEG:
-        if (nfcWeb && !p.web) break;       // die echte ist weg, es gilt aber die vom Web
+        if (nfcWeb && !p.web) break;
         nfcLiegtAuf = nfcWeb = false;
         nfcLogAdd("Card removed");
-        // Musikkarte abgenommen: Pause, wieder auflegen spielt weiter. Alles andere: Standby
+        // Music card removed: pause. Everything else: standby
         if (!debugAn && kartenArt(nfcUidTxt) == KARTE_MUSIK && karteBekannt(nfcUidTxt)) {
           if (animModus == ANIM_EIN) animSofortEnde();
           if (zustand == LAEUFT) {
@@ -1702,12 +1504,9 @@ static void nfcUpdate() {
                          (anzeige == ANZ_SPIEL  && kartenArt(nfcUidTxt) == KARTE_SPIEL))) spielKarteWeg();
         break;
       case NFC_KARTE:
-        // dieselbe liegt schon wirklich auf: dann bleibt sie die echte
         nfcWeb = p.web && !(nfcLiegtAuf && !nfcWeb && !strcmp(nfcUidTxt, p.uid));
         nfcLiegtAuf = true;
         strncpy(nfcUidTxt, p.uid, sizeof(nfcUidTxt) - 1);
-        // Waehrend Countdown, Rakete und Schloss zaehlt keine Karte. Bleibt
-        // sie liegen, loest sie auch danach nichts aus.
         if (animLaeuft()) break;
         nfcFlanken++;
         if (!p.web) bedientSeit = millis();
@@ -1718,30 +1517,21 @@ static void nfcUpdate() {
   }
 }
 
-// ------------------------------------------------------------------ Ton
-// ESP32-audioI2S laeuft in einem eigenen Task auf Kern 0 (neben dem WLAN),
-// damit Warteschleifen der Anzeige (Aufblenden, Panel wecken) den Ton nicht
-// unterbrechen. Jeder Zugriff auf das Audio-Objekt steht unter audioMux.
-// Der Dekoder wird nie direkt aus Taste, Karte oder Web gesteuert: die
-// setzen nur zustand/cur/albumCur, und audioSync() zieht den Dekoder je
-// Durchlauf von loop() nach. So kann kein Pfad vergessen, den Ton zu
-// stoppen.
-//
-// Die SD-Karte hat am grossen Board einen eigenen SPI-Bus. Das FAT-Datei-
-// system sperrt je Volume, deshalb darf cover.bmp gelesen werden, waehrend
-// ein Titel laeuft.
+// ---- Sound
+// The decoder runs in its own task on core 0, always access it under audioMux.
+// Buttons, cards and web only set the state; audioSync() makes the decoder follow.
 static Audio            *audio    = nullptr;
 static SemaphoreHandle_t audioMux = nullptr;
-static int8_t   audioTrack    = -1;       // im Dekoder geladener Titel, -1 = keiner
-#define TON_START -2                       // audioTrack: der Startton laeuft
-static uint8_t  audioAlbum    = 0;        // ... und dessen Album
+static int8_t   audioTrack    = -1;       // track loaded in the decoder, -1 = none
+#define TON_START -2
+static uint8_t  audioAlbum    = 0;
 static bool     audioPausiert = false;
-static uint8_t  audioVol      = 255;      // zuletzt an den Dekoder gegebene Stufe
-static uint8_t  audioFehler   = 0;        // Startfehler in Folge
-static volatile bool audioFertig = false; // Dateiende, vom Audio-Task gesetzt
-static char     audioInfo[64] = "";       // letzte Meldung der Bibliothek (/api/status)
+static uint8_t  audioVol      = 255;
+static uint8_t  audioFehler   = 0;
+static volatile bool audioFertig = false;
+static char     audioInfo[64] = "";
 
-// Rueckrufe der Bibliothek, kommen aus dem Audio-Task
+// Library callbacks, run in the audio task
 void audio_eof_mp3(const char *) { audioFertig = true; }
 void audio_info(const char *s) {
   strncpy(audioInfo, s, sizeof(audioInfo) - 1);
@@ -1771,8 +1561,8 @@ static void audioBegin() {
     delete audio; audio = nullptr;
     return;
   }
-  audio->forceMono(true);                  // ein Lautsprecher
-  audio->setVolumeSteps(12);               // gleiche Skala wie vol
+  audio->forceMono(true);
+  audio->setVolumeSteps(12);
   audio->setVolume(vol);
   audioVol = vol;
   xTaskCreatePinnedToCore(audioTask, "audio", 8192, nullptr, 3, nullptr, 0);
@@ -1789,9 +1579,7 @@ static void audioStop() {
   xSemaphoreGive(audioMux);
 }
 
-// Ton aus /system (Raketenstart, Autorennen), einmal, in der eingestellten
-// Lautstaerke. Steht noch eine Folge im Dekoder, merkt sie sich vorher die
-// Stelle: die Musik geht danach dort weiter.
+// Play a sound from /system once; the music resumes afterwards
 static const char *tonJetzt = "";
 static void tonSpielen(const char *pfad) {
   if (!audio || !sdOk || !SD.exists(pfad)) return;
@@ -1811,9 +1599,7 @@ static void tonSpielen(const char *pfad) {
 static bool tonLaeuft(const char *pfad) { return audioTrack == TON_START && !strcmp(tonJetzt, pfad); }
 static void tonStop() { if (audioTrack == TON_START) audioStop(); }
 
-// Kurze Klaenge, in die laufende Tondatei gemischt, damit die Musik im Steinespiel nicht
-// abreisst (nur zu Dateien mit 22050 Hz). Die Bibliothek reicht jeden Block hier durch,
-// kurz bevor er zum Verstaerker geht, auch bei Musik: ohne Klang bleibt er unberuehrt.
+// Short effects mixed into the running file (22050 Hz only)
 enum EffektArt : uint8_t { EFF_KEINER, EFF_LEGEN, EFF_REIHE, EFF_VIER, EFF_STUFE };
 static volatile uint8_t effektNeu = EFF_KEINER;
 static void effekt(uint8_t art) { effektNeu = art; }
@@ -1823,7 +1609,7 @@ void audio_process_i2s(int16_t *b, uint16_t n, uint8_t bits, uint8_t kanaele, bo
   static uint8_t  art = EFF_KEINER;
   static uint32_t pos = 0, phase = 0;
   *weiter = true;
-  if (player.art && audioTrack >= 0 && bits == 16) {         // Musikalbum: zuhoeren (player.h)
+  if (player.art && audioTrack >= 0 && bits == 16) {
     player.laut = audioVol;
     player.hoere(b, n, audio->getSampleRate());
   }
@@ -1831,15 +1617,15 @@ void audio_process_i2s(int16_t *b, uint16_t n, uint8_t bits, uint8_t kanaele, bo
   if (effektNeu) { art = effektNeu; effektNeu = EFF_KEINER; pos = phase = 0; }
   if (!art) return;
   if (bits != 16 || audioTrack != TON_START) { art = EFF_KEINER; return; }
-  const uint32_t lang = MS[art] * 22050UL / 1000;            // Abtastwerte je Ton
-  const int32_t  laut = 11000L * vol * vol / 144;            // gleiche Kurve wie die Bibliothek
-  for (int i = 0; i < n * kanaele; i += 2) {                 // links und rechts gleich
+  const uint32_t lang = MS[art] * 22050UL / 1000;
+  const int32_t  laut = 11000L * vol * vol / 144;
+  for (int i = 0; i < n * kanaele; i += 2) {
     uint32_t t = pos / lang, s = pos % lang;
     if (t >= 6 || !HZ[art][t]) { art = EFF_KEINER; return; }
     phase += HZ[art][t] * 194783UL;                          // 2^32 / 22050
     int32_t dreieck = (int32_t)(phase >> 16) - 32768;
     dreieck = (dreieck < 0 ? -dreieck : dreieck) * 2 - 32768;
-    int32_t h = s < 60 ? s * 1000 / 60 : 1000 - 600 * s / lang;      // weich an, dann leiser
+    int32_t h = s < 60 ? s * 1000 / 60 : 1000 - 600 * s / lang;
     int32_t w = b[i] * 6 / 10 + dreieck * laut / 32768 * h / 1000;
     b[i] = b[i + 1] = constrain(w, -32768, 32767);
     pos++;
@@ -1847,7 +1633,7 @@ void audio_process_i2s(int16_t *b, uint16_t n, uint8_t bits, uint8_t kanaele, bo
 }
 static void startTon() { tonSpielen(START_TON); }
 
-// Titel n des aktuellen Albums von vorn starten
+// Start track n of the current album
 static bool audioSpiele(uint8_t n) {
   if (!audio || n >= trackCount) return false;
   char pfad[96];
@@ -1864,7 +1650,7 @@ static bool audioSpiele(uint8_t n) {
   audioAlbum    = albumCur;
   audioPausiert = false;
   xSemaphoreGive(audioMux);
-  posSek   = ab > 0 ? weiterSek : 0;       // Bild je Folge gleich zur Startstelle waehlen
+  posSek   = ab > 0 ? weiterSek : 0;
   posTitel = audioTrack;
   posAlbum = albumCur;
   if (ab > 0) logbuch.printf("Audio: %s from byte %ld %s\n", pfad, (long)ab, ok ? "playing" : "ERROR");
@@ -1875,28 +1661,28 @@ static bool audioSpiele(uint8_t n) {
 static void audioPause(bool p) {
   if (!audio || audioTrack < 0 || p == audioPausiert) return;
   xSemaphoreTake(audioMux, portMAX_DELAY);
-  audio->pauseResume();                    // die Bibliothek kennt nur Umschalten
+  audio->pauseResume();
   audioPausiert = p;
   xSemaphoreGive(audioMux);
 }
 
-// Je Durchlauf: Dekoder an zustand/cur/albumCur/vol angleichen
+// Make the decoder follow the state
 static void audioSync() {
   if (!audio) return;
-  Still still;                             // Folgenwechsel weckt im Ruhemodus nicht
-  if (audioFertig) {                       // Titel zu Ende
+  Still still;
+  if (audioFertig) {
     audioFertig = false;
     audioTrack  = -1;
-    if (zustand == LAEUFT && schlafModus) {   // Einschlafmodus: nach dieser Folge Schluss
+    if (zustand == LAEUFT && schlafModus) {   // sleep mode: stop after this track
       cur = (cur + 1) % trackCount;
       weiterTitel = -1;
       rest = trackLen[cur];
       zustand = BEREIT;
       logbuch.println("Sleep mode: track finished, the box goes dark");
-      displayAus();                        // beendet auch den Einschlafmodus
+      displayAus();
       return;
     }
-    if (zustand == LAEUFT) nextTrack();    // bleibt LAEUFT, Start im naechsten Durchlauf
+    if (zustand == LAEUFT) nextTrack();
     return;
   }
   if (vol != audioVol) {
@@ -1905,30 +1691,30 @@ static void audioSync() {
     xSemaphoreGive(audioMux);
     audioVol = vol;
   }
-  if (audioTrack == TON_START && zustand != LAEUFT) return;   // Startton laeuft aus
+  if (audioTrack == TON_START && zustand != LAEUFT) return;
   if (zustand == LAEUFT) {
     if (audioTrack != cur || audioAlbum != albumCur) {
       if (audioSpiele(cur)) {
         audioFehler = 0;
-      } else if (++audioFehler >= trackCount) {   // keine Datei lesbar
+      } else if (++audioFehler >= trackCount) {
         audioFehler = 0;
         audioStop();
         zustand = BEREIT;
         zeigePlayer();
       } else {
-        nextTrack();                       // diesen Titel ueberspringen
+        nextTrack();                       // skip this track
       }
     } else {
       audioPause(false);
     }
   } else if (zustand == PAUSE) {
     audioPause(true);
-  } else if (audioTrack >= 0) {            // BEREIT: nichts geladen lassen
+  } else if (audioTrack >= 0) {
     audioStop();
   }
 }
 
-// Sekundentakt: Restzeit aus dem Dekoder, echte Laenge sobald bekannt
+// Every second: remaining time from the decoder
 static void audioZeit() {
   if (!audio || audioTrack < 0) return;
   xSemaphoreTake(audioMux, portMAX_DELAY);
@@ -1942,10 +1728,10 @@ static void audioZeit() {
   posAlbum = audioAlbum;
 }
 
-// --------------------------------------------------------- Weiterspielen
+// ---- Resume
 static const char *stelleName() { return albumCount ? albumDir[albumCur] : ""; }
 
-// Platz fuer ein Album nach vorn holen; neu = alles rutscht eins nach hinten
+// Move an album to the front; neu = shift all back by one
 static Stelle &stelleSlot(const char *name) {
   int i = 0;
   while (i < ALBUM_MAX - 1 && strncmp(stellen.s[i].album, name, 7) != 0) i++;
@@ -1962,13 +1748,13 @@ static Stelle &stelleSlot(const char *name) {
   return stellen.s[0];
 }
 
-// Gerade gewaehlter Titel und Stelle -> stellen (nur RAM)
+// Store current track and position (RAM only)
 static void stelleMerken() {
   if (!trackCount) return;
   uint8_t  titel = cur;
   uint32_t pos = 0;
   uint16_t sek = 0;
-  if (weiterTitel == (int8_t)cur) {        // noch nicht wieder gestartet
+  if (weiterTitel == (int8_t)cur) {
     pos = weiterPos;
     sek = weiterSek;
   } else if (audio && audioTrack == (int8_t)cur && audioAlbum == albumCur) {
@@ -1995,8 +1781,7 @@ static void stellenSchreiben() {
   stellenGespeichert = millis();
 }
 
-// Sekundentakt: im Lauf jede Minute sichern, nach Pause oder Wechsel
-// nach 3 s - so landet auch die Stelle vor dem Ausschalten im Flash.
+// Save every minute while playing, 3 s after a pause or change
 static void stellenPflegen() {
   stelleMerken();
   if (!stellenDirty) return;
@@ -2004,7 +1789,7 @@ static void stellenPflegen() {
   if (seit >= 60000 || (zustand != LAEUFT && seit >= 3000)) stellenSchreiben();
 }
 
-// Nach dem Laden eines Albums: dort weiter, wo es stand
+// After loading an album: continue where it was
 static void stelleHolen() {
   weiterTitel = -1;
   for (int i = 0; i < ALBUM_MAX; i++) {
@@ -2018,8 +1803,7 @@ static void stelleHolen() {
   }
 }
 
-// Im geladenen Titel spulen, auch in der Pause. Die Restzeit springt
-// sofort mit, die Bibliothek rechnet ihre Zeit erst beim Weiterspielen neu.
+// Seek in the loaded track, also while paused
 #define SPUL_SEK 15
 static void audioSpulen(int sek) {
   if (!audio || audioTrack < 0 || audioTrack != cur) return;
@@ -2031,27 +1815,24 @@ static void audioSpulen(int sek) {
   rest = r < 0 ? 0 : r > (int32_t)trackLen[cur] ? trackLen[cur] : r;
   spulHell = sek < 0 ? -1 : 1;
   spulSeit = millis();
-  lichtSpul = spulHell;                    // Komet am Ring in Spulrichtung
+  lichtSpul = spulHell;
   lichtSpulSeit = spulSeit;
   drawCover();
   drawTime();
   drawBar();
 }
 
-// ------------------------------------------------------------- Ablauf
+// ---- Navigation
 static void nextTrack() {
   if (!trackCount) return;
-  cur = (cur + 1) % trackCount;            // hinter dem letzten wieder von vorn
+  cur = (cur + 1) % trackCount;
   weiterTitel = -1;
   rest = trackLen[cur];
-  // Wer im Pausenzustand weiterblaettert, will einen neuen Titel ansehen -
-  // nicht weiter pausiert sein. Also zurueck auf bereit.
   if (zustand == PAUSE) zustand = BEREIT;
   zeigePlayer();
 }
 
-// Zurueck: nach den ersten fuenf Sekunden faengt der Titel von vorn an,
-// davor kommt der vorige.
+// Back: restart the track, or the previous one within the first 5 s
 static void prevTrack() {
   if (!trackCount) return;
   weiterTitel = -1;
@@ -2062,19 +1843,18 @@ static void prevTrack() {
   zeigePlayer();
 }
 
-// Voriges oder naechstes Album (Wischen ueber das Bild). Lief gerade etwas,
-// spielt die Box im neuen Album gleich weiter.
-// Liegt eine Figur auf, gelten nur ihre Alben (0 = alle)
+// Previous or next album
+// With a figure on, only its albums count (0 = all)
 static uint32_t figurReihe() {
   return nfcLiegtAuf && !debugAn && kartenArt(nfcUidTxt) == KARTE_MUSIK ? figurAlben(nfcUidTxt) : 0;
 }
 
-// Anderes Album laden; lief gerade etwas, spielt es dort gleich weiter
+// Load another album; keeps playing if it was
 static void albumNehmen(int ziel) {
   if (ziel != albumCur) {
     bool lief = zustand == LAEUFT;
     if (lief) statSpeichern(true);
-    stelleMerken();                        // Stelle im alten Album
+    stelleMerken();
     ladeAlbum(ziel);
     if (lief && trackCount && !sperreAktiv) zustand = LAEUFT;
   }
@@ -2083,7 +1863,7 @@ static void albumNehmen(int ziel) {
 
 static void albumWechsel(int richtung) {
   if (albumCount < 2) return;
-  uint32_t reihe = figurReihe();           // liegt eine Figur auf, nur durch ihre Alben
+  uint32_t reihe = figurReihe();
   int ziel = albumCur;
   for (int k = 1; k < albumCount; k++) {
     int i = (albumCur + albumCount + richtung * k) % albumCount;
@@ -2093,29 +1873,19 @@ static void albumWechsel(int richtung) {
   albumNehmen(ziel);
 }
 
-// Auswahl: den Nummernkreis oben links antippen zeigt oben die Alben als
-// gelbe Kreise mit ihrer Nummer (liegt eine Figur auf, nur deren Alben) und
-// darunter in Blau die Folgen des laufenden Albums. Einen Kreis antippen
-// waehlt das Album oder die Folge; daneben tippen, wischen oder eine Weile
-// nichts tun fuehrt zurueck. Je mehr Kreise, desto kleiner:
-//   4 je Reihe, R 25 (5,8 mm, wie der Nummernkreis): bis 4 Reihen
-//   5 je Reihe, R 19 (4,4 mm):                       bis 6 Reihen
-//   6 je Reihe, R 15 (3,5 mm):                       bis 7 Reihen
-// Reihen = Reihen der Alben + Reihen der Folgen, jede Gruppe aufgerundet.
-// Kleiner als R 15 ist mit dem Finger nicht mehr zu treffen, darum ist bei
-// 7 Reihen zu 6 Schluss: 16 Alben und 24 Folgen (ALBUM_MAX, TRACK_MAX).
+// Selection screen: albums in yellow, tracks in blue. More circles = smaller circles.
 #define ALBEN_ZEIT_MS 20000
-#define WAHL_RAND     8         // frei bis zur Glaskante oben und unten
-#define WAHL_LUECKE   10        // zwischen Alben und Folgen
-#define WAHL_JE_MAX   6         // Kreise je Reihe im engsten Raster
-#define WAHL_REIHEN   7         // so viele Reihen passen im engsten Raster
+#define WAHL_RAND     8
+#define WAHL_LUECKE   10
+#define WAHL_JE_MAX   6
+#define WAHL_REIHEN   7
 static_assert((ALBUM_MAX + WAHL_JE_MAX - 1) / WAHL_JE_MAX + (TRACK_MAX + WAHL_JE_MAX - 1) / WAHL_JE_MAX <= WAHL_REIHEN,
               "ALBUM_MAX/TRACK_MAX: that many circles do not fit the picker, see wahlRaster");
 static uint8_t albenIdx[ALBUM_MAX];
 static int     albenN = 0;
-static struct { int je, r, dx, dy, y0; } wahl;      // Raster der Kreise
+static struct { int je, r, dx, dy, y0; } wahl;
 
-// Raster so waehlen, dass Alben und Folgen zusammen aufs Bild passen
+// pick a grid that fits all circles
 static void wahlRaster() {
   const int hoehe = LCD_H - 2 * WAHL_RAND - WAHL_LUECKE;
   for (int je = 4; je <= WAHL_JE_MAX; je++) {
@@ -2123,20 +1893,20 @@ static void wahlRaster() {
     int r = (dx - 8) / 2;                            // 25, 19, 15
     int reihen = (albenN + je - 1) / je + (trackCount + je - 1) / je;
     int dy = min(dx, hoehe / reihen);
-    if (dy >= 2 * r + 4 || je == WAHL_JE_MAX) {      // im engsten Raster passt es immer (static_assert)
+    if (dy >= 2 * r + 4 || je == WAHL_JE_MAX) {
       wahl = { je, r, dx, dy, (LCD_H - reihen * dy - WAHL_LUECKE) / 2 + dy / 2 };
       return;
     }
   }
 }
 
-// Mitte des Kreises k: gruppe 0 = Alben (oben), 1 = Folgen (darunter)
+// Center of circle k: gruppe 0 = albums, 1 = tracks
 static void wahlPos(int gruppe, int k, int &x, int &y) {
   int n = gruppe ? trackCount : albenN;
   int r = k / wahl.je, j = k % wahl.je;
   int inReihe = min(wahl.je, n - r * wahl.je);
-  int davor = gruppe ? (albenN + wahl.je - 1) / wahl.je : 0;      // Reihen der Alben
-  x = MITTE_X + (2 * j - (inReihe - 1)) * wahl.dx / 2;            // jede Reihe mittig
+  int davor = gruppe ? (albenN + wahl.je - 1) / wahl.je : 0;
+  x = MITTE_X + (2 * j - (inReihe - 1)) * wahl.dx / 2;
   y = wahl.y0 + (davor + r) * wahl.dy + (gruppe ? WAHL_LUECKE : 0);
 }
 
@@ -2144,10 +1914,10 @@ static void wahlKreis(int gruppe, int k, bool jetzt) {
   int x, y;
   wahlPos(gruppe, k, x, y);
   char s[4];
-  int nr = k + 1;                                    // Folge
+  int nr = k + 1;
   if (!gruppe) { int an = albumNummer(albenIdx[k]); nr = an ? an : albenIdx[k] + 1; }
   snprintf(s, sizeof(s), "%d", nr);
-  if (jetzt) tft.fillCircle(x, y, wahl.r + (wahl.r >= 20 ? 4 : 3), ST77XX_WHITE);   // das jetzige
+  if (jetzt) tft.fillCircle(x, y, wahl.r + (wahl.r >= 20 ? 4 : 3), ST77XX_WHITE);
   tft.fillCircle(x, y, wahl.r, gruppe ? C_TITEL : C_BADGE);
   bool gross = wahl.r >= 19;
   textMitte(s, x, y + (gross ? 8 : 6), gross ? &FreeSansBold12pt7b : &FreeSansBold9pt7b,
@@ -2159,7 +1929,7 @@ static void zeigeAlben() {
   albenN = 0;
   for (int i = 0; i < albumCount && albenN < ALBUM_MAX; i++)
     if (!reihe || albumInReihe(i, reihe)) albenIdx[albenN++] = i;
-  if (albenN < 2 && trackCount < 2) return;          // nichts zu waehlen
+  if (albenN < 2 && trackCount < 2) return;
   animStop();
   anzeige = ANZ_ALBEN;
   aktivSeit = millis();
@@ -2173,7 +1943,7 @@ static void waehleTrack(uint8_t n);
 
 static void albenTipp(int x, int y) {
   int gruppe = 0, treffer = -1, weit = (wahl.r + 6) * (wahl.r + 6) + 1;
-  for (int g = 0; g < 2; g++) {                      // der naechste Kreis gilt
+  for (int g = 0; g < 2; g++) {
     int n = g ? trackCount : albenN;
     for (int k = 0; k < n; k++) {
       int cx, cy;
@@ -2182,13 +1952,13 @@ static void albenTipp(int x, int y) {
       if (d < weit) { weit = d; treffer = k; gruppe = g; }
     }
   }
-  if (treffer < 0)            zeigePlayer();         // daneben: zurueck
+  if (treffer < 0)            zeigePlayer();
   else if (!gruppe)           albumNehmen(albenIdx[treffer]);
-  else if (treffer == cur)    zeigePlayer();         // laeuft schon: nicht neu anfangen
+  else if (treffer == cur)    zeigePlayer();
   else                        waehleTrack(treffer);
 }
 
-// Titel direkt anwaehlen (Web); Wiedergabezustand bleibt, Sperre greift.
+// Select a track directly (web)
 static void waehleTrack(uint8_t n) {
   if (n >= trackCount) return;
   cur = n;
@@ -2199,9 +1969,8 @@ static void waehleTrack(uint8_t n) {
   zeigePlayer();
 }
 
-// ---------------------------------------------------------------- Zeit
-// Die Uhr kommt nur per NTP (keine RTC verbaut). Vor dem ersten Abgleich
-// steht time() auf 1970 - alles vor Ende 2023 gilt deshalb als ungestellt.
+// ---- Time
+// NTP only. Before the first sync, time() is in 1970.
 static bool zeitLokal(struct tm *t) {
   time_t jetzt = time(nullptr);
   if (jetzt < 1700000000) return false;
@@ -2209,14 +1978,14 @@ static bool zeitLokal(struct tm *t) {
   return true;
 }
 
-static uint32_t datumHeute() {           // JJJJMMTT, 0 = keine Uhrzeit
+static uint32_t datumHeute() {           // YYYYMMDD, 0 = no clock
   struct tm t;
   if (!zeitLokal(&t)) return 0;
   return (t.tm_year + 1900) * 10000UL + (t.tm_mon + 1) * 100UL + t.tm_mday;
 }
 
-// ---------------------------------------------------- Einstellungen/NVS
-// Liefert einen Fehlertext oder nullptr, wenn alle Werte im Rahmen sind.
+// ---- Settings (NVS)
+// Error text, or nullptr if all values are valid
 static const char *cfgPruefen(Konfig &k) {
   k.ort[sizeof(k.ort) - 1] = 0;
   if (k.ver != KONFIG_VER)                          return "Version";
@@ -2240,8 +2009,7 @@ static void statSchreiben() {
   statGespeichert = millis();
 }
 
-// Statistik ins NVS: im Lauf alle 5 Minuten, bei Pause/Stopp sofort - aber
-// nie oefter als alle 20 Sekunden, damit Tastenhaemmern den Flash schont.
+// Statistics to NVS: every 5 min, on pause at once, at most every 20 s
 static void statSpeichern(bool sofort) {
   if (!statDirty) return;
   uint32_t seit = millis() - statGespeichert;
@@ -2269,7 +2037,7 @@ static void nvsLaden() {
       l.maxSpielMin <= 1440 && l.maxGesamtMin <= 1440) limits = l;
   ruheModus = nvs.getUChar("ruhe", 0) == 1;
   feuerTon = nvs.getUChar("feuerTon", 1) == 1;
-  uint8_t la[6];                     // Lampe: Farbe, Effekt, Ring, Kuppel (do=lampe)
+  uint8_t la[6];                     // Lamp: color, effect, ring, dome
   if (nvs.isKey("lampe") && nvs.getBytes("lampe", la, sizeof(la)) == sizeof(la) && la[3] < LAMPE_EFFEKTE && (la[4] || la[5])) {
     for (int c = 0; c < 3; c++) lampeRgb[c] = la[c];
     lampeEffekt = la[3]; lampeRing = la[4]; lampeKuppel = la[5];
@@ -2284,9 +2052,8 @@ static void nvsLaden() {
     memset(&stellen, 0, sizeof(stellen));
 }
 
-// ------------------------------------------------------------ Statistik
-// Platz fuer ein Album finden oder anlegen; ist alles belegt, weicht das
-// am wenigsten gehoerte.
+// ---- Statistics
+// Find or create the slot of an album; if full, the least played one goes
 static int statAlbumSlot(const char *name) {
   int frei = -1, klein = 0;
   for (int i = 0; i < ALBUM_MAX; i++) {
@@ -2302,11 +2069,11 @@ static int statAlbumSlot(const char *name) {
   return s;
 }
 
-// Einmal je Sekunde waehrend der Wiedergabe
+// Once per second while playing
 static void statTick() {
   uint32_t d = datumHeute();
   if (!d) { sekOhneZeit++; return; }
-  if (statistik.tag[0].datum != d) {            // neuer Tag: Ring weiterschieben
+  if (statistik.tag[0].datum != d) {            // new day
     memmove(&statistik.tag[1], &statistik.tag[0], sizeof(StatTag) * (STAT_TAGE - 1));
     statistik.tag[0].datum = d;
     statistik.tag[0].sek = 0;
@@ -2326,19 +2093,19 @@ static uint32_t heuteSek() {
   return statistik.tag[0].datum == d ? statistik.tag[0].sek : 0;
 }
 
-// Einmal je Sekunde, solange ein Spiel auf dem Bild ist
+// Once per second while a game is open
 static void spielTick() {
   spielZeit.gesamtSek++;
   uint32_t d = datumHeute();
   if (!d) { spielSekOhneZeit++; return; }
-  if (spielZeit.tag[0].datum != d) {            // neuer Tag: Ring weiterschieben
+  if (spielZeit.tag[0].datum != d) {            // new day
     memmove(&spielZeit.tag[1], &spielZeit.tag[0], sizeof(StatTag) * (STAT_TAGE - 1));
     spielZeit.tag[0].datum = d;
     spielZeit.tag[0].sek = 0;
   }
   spielZeit.tag[0].sek++;
   spielDirty = true;
-  statDirty = true;                        // geht mit der Statistik ins NVS
+  statDirty = true;
 }
 
 static uint32_t spielHeuteSek() {
@@ -2347,13 +2114,12 @@ static uint32_t spielHeuteSek() {
   return spielZeit.tag[0].datum == d ? spielZeit.tag[0].sek : 0;
 }
 
-// --------------------------------------------------------------- Sperre
+// ---- Limits
 static bool gesamtLimitErreicht() {
   return limits.maxGesamtMin && heuteSek() + spielHeuteSek() >= (uint32_t)limits.maxGesamtMin * 60;
 }
 
-// Spiele haben ihr eigenes Tageslimit; das gemeinsame gilt fuer beides.
-// Die Ruhezeit haelt wie bisher nur die Wiedergabe an.
+// Games have their own daily limit. Quiet hours only stop playback.
 static bool spielGesperrt() {
   return (limits.maxSpielMin && spielHeuteSek() >= (uint32_t)limits.maxSpielMin * 60) || gesamtLimitErreicht();
 }
@@ -2363,18 +2129,18 @@ static uint8_t sperrGrund() {
   if (gesamtLimitErreicht()) return SPERRE_TAG;
   if (cfg.ruheVon != cfg.ruheBis) {
     struct tm t;
-    if (zeitLokal(&t)) {                   // ohne Uhr keine Ruhezeit
+    if (zeitLokal(&t)) {                   // no clock, no quiet hours
       int m = t.tm_hour * 60 + t.tm_min;
       bool drin = cfg.ruheVon < cfg.ruheBis
                     ? (m >= cfg.ruheVon && m < cfg.ruheBis)
-                    : (m >= cfg.ruheVon || m < cfg.ruheBis);   // ueber Mitternacht
+                    : (m >= cfg.ruheVon || m < cfg.ruheBis);   // past midnight
       if (drin) return SPERRE_RUHE;
     }
   }
   return FREI;
 }
 
-// Je Sekunde: Sperre neu bewerten, laufende Wiedergabe freundlich anhalten
+// Every second: check the limits
 static void sperrePruefen() {
   if (imSpiel() && spielGesperrt()) {
     logbuch.println("Game time: limit reached, back to the player");
@@ -2388,11 +2154,11 @@ static void sperrePruefen() {
   if (anzeige == ANZ_PLAYER) { drawCover(); drawPlayIcon(); drawFoot(); }
 }
 
-// --------------------------------------------------------------- Wetter
+// ---- Weather
 static Wetter wetterKopie(uint32_t *ver = nullptr) {
   Wetter w = {};
   if (ver) *ver = 0;
-  if (!wetterMux) return w;                // Netz nie gestartet
+  if (!wetterMux) return w;
   xSemaphoreTake(wetterMux, portMAX_DELAY);
   w = wetter;
   if (ver) *ver = wetterVersion;
@@ -2409,8 +2175,7 @@ static void wetterFehler(const char *txt) {
   xSemaphoreGive(wetterMux);
 }
 
-// Open-Meteo: kein Schluessel, schlichtes HTTP, eine Antwort von ~400 Byte
-// mit aktueller Temperatur, WMO-Code, Tag/Nacht und Tages-Min/Max.
+// Open-Meteo: no key, plain HTTP
 static bool wetterHolen() {
   float lat, lon;
   xSemaphoreTake(wetterMux, portMAX_DELAY);
@@ -2464,8 +2229,7 @@ static bool wetterHolen() {
   return true;
 }
 
-// Eigener Task auf dem WLAN-Kern: holt, wartet, holt. Ein Notify (WLAN
-// verbunden, Ort geaendert) bricht das Warten ab und holt sofort.
+// Own task: fetch, wait, fetch. A notify ends the wait.
 static void wetterTask(void *) {
   for (;;) {
     uint32_t warte = 10000;
@@ -2475,15 +2239,13 @@ static void wetterTask(void *) {
   }
 }
 
-// ------------------------------------------------------ Langweil-Anzeige
-// Uhr gross oben, Wettersymbol in der Mitte, Temperatur darunter, Tages-
-// Min/Max klein am Fuss. Kindgerecht: Symbole und Zahlen, kein Text.
-#define IDLE_ZEIT_Y    68      // Grundlinien der Schrift
+// ---- Clock and weather screen
+// Symbols and numbers only, no text
+#define IDLE_ZEIT_Y    68
 #define IDLE_ICON_CY   132
 #define IDLE_TEMP_Y    228
 #define IDLE_MINMAX_Y  264
 
-// wetter_icons.h zeichnet rund 60 x 56 Punkte, hier in doppelter Groesse
 struct WiDoppelt {
   Schirm &g;
   int cx, cy;
@@ -2523,7 +2285,7 @@ static void idleZeichne(bool alles) {
   idleVerfallen = verfallen;
 
   tft.fillRect(0, IDLE_ZEIT_Y + 4, LCD_B, LCD_H - IDLE_ZEIT_Y - 4, ST77XX_BLACK);
-  if (verfallen) {                         // ohne Wetter bleibt es eine Uhr
+  if (verfallen) {
     textMitte("--", MITTE_X, IDLE_TEMP_Y, &FreeSansBold24pt7b, C_MUTED);
     return;
   }
@@ -2531,7 +2293,6 @@ static void idleZeichne(bool alles) {
   WiDoppelt gross = { tft, MITTE_X, IDLE_ICON_CY };
   wiSymbol(gross, 0, 0, w.code, w.tag);
 
-  // Temperatur gross, Gradzeichen als kleiner Kreis
   char g[6];
   int16_t x1, y1;
   uint16_t wg, hg;
@@ -2542,7 +2303,7 @@ static void idleZeichne(bool alles) {
   tft.setFont(nullptr);
   for (int r = 4; r <= 6; r++) tft.drawCircle(MITTE_X + wg / 2 + 5, IDLE_TEMP_Y - 28, r, ST77XX_WHITE);
 
-  // Min (blau, Pfeil runter) und Max (orange, Pfeil rauf)
+  // min (blue, down) and max (orange, up)
   char mn[6], mx[6];
   snprintf(mn, sizeof(mn), "%d", (int)lroundf(w.tmin));
   snprintf(mx, sizeof(mx), "%d", (int)lroundf(w.tmax));
@@ -2555,12 +2316,12 @@ static void idleZeichne(bool alles) {
 
 static void zeigeIdle() {
   anzeige = ANZ_IDLE;
-  nfcEin  = false;                        // aus der Uhr weckt die Karte wieder
+  nfcEin  = false;
   tft.fillScreen(ST77XX_BLACK);
   idleZeichne(true);
 }
 
-// Wetterkarte: dasselbe Bild, auch aus dem Dunkeln heraus
+// Weather card: the same picture
 static void zeigeWetter() {
   animStop();
   bool wecken = (anzeige == ANZ_AUS);
@@ -2570,32 +2331,30 @@ static void zeigeWetter() {
   if (wecken) blkBlende(BLK_HELL);
 }
 
-// Je Schleifendurchlauf: in die Langweil-Anzeige wechseln oder sie
-// nachfuehren. Ohne gestellte Uhr bleibt der Player stehen - eine leere
-// Uhr waere kein Gewinn.
-#define SPIEL_PAUSE_MS  120000     // so lange nichts gedrueckt: Spiel zu Ende
+// Switch to the idle screen or update it. Needs a valid clock.
+#define SPIEL_PAUSE_MS  120000     // no input for this long: game over
 static void idleUpdate() {
   static uint32_t tick = 0;
-  if (anzeige == ANZ_AUS || animLaeuft()) return;   // dunkel bleibt dunkel
+  if (anzeige == ANZ_AUS || animLaeuft()) return;
   if (imSpiel()) {
     if (millis() - aktivSeit >= SPIEL_PAUSE_MS) spielPause();
     return;
   }
-  if (stimmung()) return;                  // bleibt, solange die Karte liegt
-  if (anzeige == ANZ_NEU) {                // Meldung bleibt eine Minute, dann wieder Player und Uhr
+  if (stimmung()) return;
+  if (anzeige == ANZ_NEU) {
     if (millis() - aktivSeit >= 60000) zeigePlayer();
     return;
   }
-  if (anzeige == ANZ_ALBEN) {              // Albumauswahl ohne Wahl: zurueck
+  if (anzeige == ANZ_ALBEN) {
     if (millis() - aktivSeit >= ALBEN_ZEIT_MS) zeigePlayer();
     return;
   }
   if (anzeige == ANZ_PLAYER) {
-    if (cfg.idleSek && !ruheModus && zustand != LAEUFT &&   // im Ruhemodus keine Uhr
+    if (cfg.idleSek && !ruheModus && zustand != LAEUFT &&
         millis() - aktivSeit >= (uint32_t)cfg.idleSek * 1000UL) {
       struct tm t;
       if (zeitLokal(&t)) zeigeIdle();
-      else aktivSeit = millis();          // spaeter noch einmal pruefen
+      else aktivSeit = millis();
     }
     return;
   }
@@ -2605,9 +2364,7 @@ static void idleUpdate() {
   }
 }
 
-// Ruhemodus: RUHE_WACH_MS nach der letzten Bedienung an der Box wird sie
-// wieder dunkel, auch wenn eine Folge laeuft. Spiel und Rennen bleiben hell;
-// sie enden ohne Taste von selbst (SPIEL_PAUSE_MS), danach wird es dunkel.
+// Quiet mode: dark again RUHE_WACH_MS after the last input
 static void ruheUpdate() {
   if (!ruheModus || anzeige == ANZ_AUS || animLaeuft() || debugAn || justierung || lampeAn || stimmung()) return;
   if (imSpiel()) return;
@@ -2615,8 +2372,7 @@ static void ruheUpdate() {
   displayAus(true);
 }
 
-// Schalter der Webseite. An: sofort dunkel. Aus: war die Box des Ruhemodus
-// wegen dunkel, kommt das Bild zurueck.
+// Quiet mode switch from the web page
 static void ruheSetzen(bool an) {
   if (an == ruheModus) return;
   ruheModus = an;
@@ -2626,10 +2382,7 @@ static void ruheSetzen(bool an) {
   else if (ruheDunkel && anzeige == ANZ_AUS) zeigePlayer();
 }
 
-// ---------------------------------------------------------- Debugbild NFC
-// Zeigt statt des Players die letzten Kartenlesungen mit Zeitstempel, dazu
-// eine Kopfzeile mit den Zaehlern. Gedacht zum Mitsehen am Geraet, waehrend
-// per /api/nfclog dasselbe Protokoll aus dem Netz abgeholt wird.
+// ---- NFC debug view
 static uint32_t debugVersion = 0xFFFFFFFF;
 static uint32_t debugKopfZeit = 0;
 
@@ -2685,30 +2438,20 @@ static void debugUpdate() {
   if (debugVersion != nfcLogVersion) { debugVersion = nfcLogVersion; debugListe(); }
 }
 
-// -------------------------------------------------------------- Spielerei
-// Einschalten (Metalltaster nach "ganz aus"): fuenf Sekunden Countdown an
-// der Startrampe, Zuendung mit Rauch und Wackeln, die Rakete steigt, die
-// Kamera fliegt mit, Sterne ziehen als Striche vorbei, oben hinaus, Blitz.
-// Dazu Feuer am Ring (licht.h) und der Startton von der Karte.
-// Ausschalten: zehn Sekunden Countdown, dann faellt ein Schloss zu und das
-// Bild klappt zusammen wie bei einer alten Bildroehre.
-//
-// Alles laeuft als Zustandsmaschine in der Hauptschleife. Ein blockierender
-// Ablauf wuerde Web, Uhr und Kartenleser fuer eine Viertelminute totlegen.
+// ---- Rocket launch and shutdown
+// A state machine in loop(), so web, clock and card reader keep running.
 static bool animLaeuft() { return animModus != ANIM_KEINE; }
 
-// Spielerei fallen lassen, ohne ihr Ende auszufuehren - fuer Bedienwege, die
-// selbst wissen, welches Bild danach kommt (Web, Tastenweiterschaltung).
+// Drop the animation without running its end
 static void animStop() { animModus = ANIM_KEINE; animPhase = 0; }
 
 static inline uint16_t rgb565(int r, int g, int b) {
   return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xFF) >> 3));
 }
 
-// Rakete mit der Spitze bei y, x ist die Mittelachse, 76 breit, RAK_H bis
-// unter die Duese, darunter die Flamme (Laenge flamme, 0 = aus).
+// Rocket with its tip at y, x is the center, flamme = flame length
 #define RAK_H    104
-#define BODEN_Y  250                       // Oberkante der Startrampe
+#define BODEN_Y  250                       // top edge of the launch pad
 static void animRakete(int x, int y, int flamme) {
   const uint16_t ROT = rgb565(230, 30, 35), DROT = rgb565(150, 15, 25);
   const uint16_t GRAU = rgb565(120, 122, 135), HELL = rgb565(200, 205, 218);
@@ -2718,22 +2461,22 @@ static void animRakete(int x, int y, int flamme) {
     tft.fillTriangle(x - 11, u, x + 11, u, x, u + flamme * 7 / 10, rgb565(255, 190, 0));
     tft.fillTriangle(x - 5, u, x + 5, u, x, u + flamme * 4 / 10, ST77XX_WHITE);
   }
-  tft.fillTriangle(x - 11, y + 94, x + 11, y + 94, x + 15, y + RAK_H, GRAU);       // Duese
+  tft.fillTriangle(x - 11, y + 94, x + 11, y + 94, x + 15, y + RAK_H, GRAU);       // nozzle
   tft.fillTriangle(x - 11, y + 94, x - 15, y + RAK_H, x + 15, y + RAK_H, GRAU);
-  tft.fillTriangle(x - 20, y + 62, x - 20, y + 94, x - 38, y + 102, ROT);          // Flossen
+  tft.fillTriangle(x - 20, y + 62, x - 20, y + 94, x - 38, y + 102, ROT);          // fins
   tft.fillTriangle(x + 20, y + 62, x + 20, y + 94, x + 38, y + 102, DROT);
-  tft.fillRoundRect(x - 20, y + 28, 41, 68, 8, ST77XX_WHITE);                      // Rumpf
-  tft.fillRect(x + 11, y + 34, 7, 58, HELL);                                       // Schatten
+  tft.fillRoundRect(x - 20, y + 28, 41, 68, 8, ST77XX_WHITE);                      // body
+  tft.fillRect(x + 11, y + 34, 7, 58, HELL);
   tft.fillRect(x - 20, y + 78, 41, 7, ROT);
-  tft.fillRect(x - 3, y + 86, 7, 16, DROT);                                        // Flosse vorn
-  tft.fillTriangle(x, y, x - 20, y + 32, x + 20, y + 32, ROT);                     // Spitze
+  tft.fillRect(x - 3, y + 86, 7, 16, DROT);                                        // front fin
+  tft.fillTriangle(x, y, x - 20, y + 32, x + 20, y + 32, ROT);                     // tip
   tft.fillTriangle(x, y, x + 8, y + 32, x + 20, y + 32, DROT);
-  tft.fillCircle(x, y + 52, 11, GRAU);                                             // Fenster
+  tft.fillCircle(x, y + 52, 11, GRAU);                                             // window
   tft.fillCircle(x, y + 52, 8, rgb565(40, 170, 255));
   tft.fillCircle(x - 3, y + 49, 2, ST77XX_WHITE);
 }
 
-// Himmel als Verlauf, wird mit der Hoehe (cam) schwarz
+// Sky, fades to black with the height (cam)
 static void animHimmel(int cam) {
   float d = cam > 700 ? 0.0f : 1.0f - cam / 700.0f;
   for (int b = 0; b < LCD_H; b += 10) {
@@ -2742,7 +2485,7 @@ static void animHimmel(int cam) {
   }
 }
 
-// Sterne in drei Tiefen; je schneller, desto laenger die Striche
+// Stars in three depths
 static void animSterne(int cam, int strich, uint32_t t) {
   for (int i = 0; i < 48; i++) {
     uint32_t h = (uint32_t)(i + 1) * 2654435761u;
@@ -2750,13 +2493,13 @@ static void animSterne(int cam, int strich, uint32_t t) {
     int y = (int)(((h >> 4) % 640) + (uint32_t)cam * tiefe / 3) % 640 - 180;
     if (y < 0 || y >= LCD_H) continue;
     uint8_t g = 110 + 45 * tiefe;
-    if ((t / 120 + i) % 9 == 0) g /= 2;    // funkeln
+    if ((t / 120 + i) % 9 == 0) g /= 2;
     int l = 1 + strich * tiefe / 3;
     tft.fillRect(x, y - l + 1, tiefe == 3 ? 2 : 1, l, rgb565(g, g, g));
   }
 }
 
-// Startrampe mit Turm und Arm (arm = Laenge, 0 = weggeschwenkt), cam schiebt nach unten
+// Launch pad with tower, arm = arm length
 static void animRampe(int cam, int arm) {
   int y0 = BODEN_Y + cam;
   if (y0 - 150 >= LCD_H) return;
@@ -2770,12 +2513,12 @@ static void animRampe(int cam, int arm) {
     tft.fillRect(tx, y, 17, 2, T);
   }
   if (arm > 0) tft.fillRect(tx + 17, y0 - 66, arm, 4, T);
-  tft.fillRect(0, y0 + 8, LCD_B, LCD_H, rgb565(30, 60, 35));                   // Boden
-  tft.fillRect(MITTE_X - 46, y0, 93, 10, D);                                       // Rampe
+  tft.fillRect(0, y0 + 8, LCD_B, LCD_H, rgb565(30, 60, 35));
+  tft.fillRect(MITTE_X - 46, y0, 93, 10, D);
   tft.fillRect(MITTE_X - 30, y0 - 4, 61, 5, T);
 }
 
-// Rauch: Wolken in Weltkoordinaten (cam = 0), wachsen und werden blasser
+// Smoke clouds that grow and fade
 struct Rauch { float x, y, r, vx, vy; bool an; };
 static Rauch    rauch[40];
 static uint32_t animFrame = 0, animZufall = 1;
@@ -2794,17 +2537,17 @@ static void rauchZeichnen(int cam, float dt) {
   }
 }
 
-// Ein Bild des Raketenstarts, t = Zeit seit dem Start der Spielerei
+// One frame of the launch, t = time since the start
 static void animStartBild(uint32_t t) {
   float dt = animFrame && t > animFrame ? min(0.1f, (t - animFrame) / 1000.0f) : 0.03f;
   animFrame = t;
-  const int TIP0 = BODEN_Y - 4 - RAK_H;    // Spitze, solange sie auf der Rampe steht
-  if (t < ANIM_EIN_COUNT_MS) {             // Countdown 5 .. 1
+  const int TIP0 = BODEN_Y - 4 - RAK_H;
+  if (t < ANIM_EIN_COUNT_MS) {
     int n = 5 - (int)(t / 1000);
     uint32_t s = t % 1000;
     int arm = t < 3500 ? 37 : max(0, 37 - (int)(t - 3500) / 30);
     int flamme = 0;
-    if (n == 1) {                          // Triebwerk kommt
+    if (n == 1) {
       flamme = 6 + (int)s / 35 + animZ(10);
       if (animZ(2)) rauchNeu(MITTE_X + animZ(30) - 15, BODEN_Y - 2, (animZ(2) ? 1 : -1) * (25 + animZ(40)), -6, 5);
     }
@@ -2814,7 +2557,7 @@ static void animStartBild(uint32_t t) {
     animRampe(0, arm);
     animRakete(MITTE_X, TIP0 + (n == 1 ? animZ(3) - 1 : 0), flamme);
     uint16_t farbe = n <= 2 ? ST77XX_RED : n == 3 ? ST77XX_YELLOW : ST77XX_GREEN;
-    uint8_t g = 200 - s / 5;               // Ring um die Ziffer laeuft auseinander
+    uint8_t g = 200 - s / 5;
     for (int k = 0; k < 3; k++) tft.drawCircle(MITTE_X, 64, 40 + s / 10 + k, rgb565(g, g, g));
     char z[4];
     snprintf(z, sizeof(z), "%d", n);
@@ -2825,21 +2568,20 @@ static void animStartBild(uint32_t t) {
   uint32_t f = t - ANIM_EIN_COUNT_MS;
   if (animPhase == 0) { animPhase = 1; lichtStartSeit = millis(); }
   const uint32_t RAUS = ANIM_ZUEND_MS + ANIM_STEIG_MS, BLITZ = RAUS + ANIM_RAUS_MS;
-  if (f >= BLITZ) {                        // weisser Blitz, blendet aus
+  if (f >= BLITZ) {
     uint8_t g = 255 - (uint8_t)min(255UL, (unsigned long)(f - BLITZ) * 255UL / ANIM_BLITZ_MS);
     tft.fillScreen(rgb565(g, g, g));
     return;
   }
   float st = f > ANIM_ZUEND_MS ? (min(f, RAUS) - ANIM_ZUEND_MS) / 1000.0f : 0.0f;
-  float alt = 50.0f * st * st;             // Hoehe ueber der Rampe in Punkten
-  float v = 100.0f * st;                   // Punkte je Sekunde
-  const int FOLGE = TIP0 - 50;             // ab da fliegt die Kamera mit
+  float alt = 50.0f * st * st;
+  float v = 100.0f * st;
+  const int FOLGE = TIP0 - 50;
   int cam = alt > FOLGE ? (int)(alt - FOLGE) : 0;
   int tip = TIP0 - (int)alt + cam;
   if (f > RAUS) { float r = (f - RAUS) / 1000.0f; tip -= (int)(700.0f * r * r + 150.0f * r); }
   int wackel = f < 2400 ? (int)(4 * (1.0f - f / 2400.0f)) : 0;
   int dx = wackel ? animZ(2 * wackel + 1) - wackel : 0;
-  // Rauch an der Duese: am Boden breit, spaeter eine Spur
   float duese = TIP0 - alt + RAK_H;
   if (f < RAUS)
     for (int k = 0; k < 2; k++) {
@@ -2851,46 +2593,42 @@ static void animStartBild(uint32_t t) {
   rauchZeichnen(cam, dt);
   animRampe(cam, 0);
   animRakete(MITTE_X + dx, tip, (f < RAUS ? 40 : 55) + animZ(f < ANIM_ZUEND_MS ? 20 : 35));
-  if (f < 1500 && (f / 150) % 2 == 0)      // START! blinkt
+  if (f < 1500 && (f / 150) % 2 == 0)
     textMitte("START!", MITTE_X, 50, &FreeSansBold24pt7b, ST77XX_YELLOW);
 }
 
-// Schloss; hub sagt, wie weit der Buegel noch offen steht (0 = zu). Der
-// Buegel entsteht aus zwei Kreisen (Ring), von dem die untere Haelfte
-// weggeschnitten wird - gezeichnete Boegen reissen bei diesem Radius auf.
-#define SCHLOSS_BY   198                   // Oberkante des Koerpers
-#define SCHLOSS_AUF  28                    // Hub des offenen Buegels
+// Padlock; hub = how far the shackle is open (0 = closed)
+#define SCHLOSS_BY   198
+#define SCHLOSS_AUF  28
 static void animSchloss(int hub) {
   const int cx = MITTE_X, by = SCHLOSS_BY;
-  tft.fillRect(cx - 38, by - 80, 76, 80, ST77XX_BLACK);   // alten Buegel weg
-  int oy = by - 16 - hub;                                 // Mitte des Bogens
+  tft.fillRect(cx - 38, by - 80, 76, 80, ST77XX_BLACK);
+  int oy = by - 16 - hub;
   tft.fillCircle(cx, oy, 34, C_MUTED);
   tft.fillCircle(cx, oy, 26, ST77XX_BLACK);
-  tft.fillRect(cx - 36, oy, 73, 40, ST77XX_BLACK);        // untere Haelfte weg
+  tft.fillRect(cx - 36, oy, 73, 40, ST77XX_BLACK);
   int lang = by - oy + 4;
-  tft.fillRect(cx - 34, oy, 8, lang, C_MUTED);            // links sitzt der Buegel fest
-  // Rechts endet er frueher, solange offen: genau dort sieht man, dass das
-  // Schloss offen steht. Erst beim Zufahren waechst das Bein in den Koerper.
+  tft.fillRect(cx - 34, oy, 8, lang, C_MUTED);
   if (lang - hub > 0) tft.fillRect(cx + 27, oy, 8, lang - hub, C_MUTED);
   tft.fillRoundRect(cx - 48, by, 97, 72, 12, C_VOL_FG);
   tft.fillCircle(cx, by + 28, 8, ST77XX_BLACK);
   tft.fillRect(cx - 4, by + 28, 9, 20, ST77XX_BLACK);
 }
 
-// Countdown beim Ausschalten: Ueberschrift, grosse Ziffer, darunter das Schloss.
-#define ZIFFER_Y      112                  // Grundlinie der Ziffer
+// Shutdown countdown
+#define ZIFFER_Y      112
 static void animCountdown(int n, bool ein) {
-  tft.fillRect(0, 0, LCD_B, ZIFFER_Y + 4, ST77XX_BLACK);   // nur Kopf und Ziffer
+  tft.fillRect(0, 0, LCD_B, ZIFFER_Y + 4, ST77XX_BLACK);
   textMitte(ein ? "START IN" : "OFF IN", MITTE_X, 32, &FreeSansBold12pt7b, C_MUTED);
   char z[4];
   snprintf(z, sizeof(z), "%d", n);
   textMitte(z, MITTE_X, ZIFFER_Y, &FreeSansBold24pt7b, n <= 3 ? ST77XX_RED : ST77XX_GREEN, 2);
   lichtWert = n;
 
-  if (!ein) animSchloss(SCHLOSS_AUF);      // steht offen, bis der Countdown endet
+  if (!ein) animSchloss(SCHLOSS_AUF);
 }
 
-// Bild klappt zusammen: erst auf einen hellen Strich, dann auf einen Punkt.
+// Picture collapses to a line, then to a dot
 static void animRoehre(uint32_t f) {
   const int my = LCD_H / 2;
   float p = (float)f / (float)ANIM_ROEHRE_MS;
@@ -2910,23 +2648,22 @@ static void animRoehre(uint32_t f) {
   }
 }
 
-// Ende der Spielerei: einschalten laesst den Player kommen, ausschalten
-// macht dunkel. Wird auch beim Abkuerzen (Taste, Touch) benutzt.
+// End of the animation, also when skipped
 static void animSofortEnde() {
   if (animModus == ANIM_KEINE) return;
   bool ein = (animModus == ANIM_EIN);
   animModus = ANIM_KEINE;
   animPhase = 0;
   if (ein) {
-    if (audioTrack == TON_START) audioStop();   // abgekuerzt: Ton mit weg
-    anzeige = ANZ_IDLE;                    // erzwingt vollen Neuaufbau
+    if (audioTrack == TON_START) audioStop();
+    anzeige = ANZ_IDLE;
     zeigePlayer();
-    // Liegt schon eine Karte auf, gilt sie jetzt (waehrend des Starts zaehlt keine)
+    // a card that is already there counts now
     if (nfcLiegtAuf && !debugAn) nfcKarte();
-    else spielWieder(true);                // sonst die letzte Taetigkeit
+    else spielWieder(true);
   } else {
     if (zustand == LAEUFT) { zustand = PAUSE; statSpeichern(true); }
-    anzeige = ANZ_PLAYER;                  // damit displayAus wirklich abschaltet
+    anzeige = ANZ_PLAYER;
     displayAus();
   }
 }
@@ -2953,13 +2690,13 @@ static void animUpdate() {
   uint32_t t   = millis() - animSeit;
   bool     ein = (animModus == ANIM_EIN);
 
-  if (ein) {                               // Raketenstart, jedes Bild neu
+  if (ein) {
     if (t >= ANIM_EIN_COUNT_MS + ANIM_RAKETE_MS) { animSofortEnde(); return; }
     animStartBild(t);
     return;
   }
 
-  if (t < ANIM_COUNT_MS) {                 // Countdown, eine Ziffer je Sekunde
+  if (t < ANIM_COUNT_MS) {
     int n = 10 - (int)(t / 1000);
     if (n != animZahl) { animZahl = n; animCountdown(n, ein); }
     return;
@@ -2967,7 +2704,7 @@ static void animUpdate() {
 
   uint32_t f = t - ANIM_COUNT_MS;
 
-  if (animPhase < 2 && f < ANIM_SCHLOSS_MS) {   // Buegel faellt zu und rastet ein
+  if (animPhase < 2 && f < ANIM_SCHLOSS_MS) {
     if (animPhase == 0) { animPhase = 1; tft.fillRect(0, 0, LCD_B, ZIFFER_Y + 4, ST77XX_BLACK); }
     int hub = SCHLOSS_AUF - (int)((float)SCHLOSS_AUF * f / (float)(ANIM_SCHLOSS_MS - 600));
     if (hub < 0) hub = 0;
@@ -2980,14 +2717,10 @@ static void animUpdate() {
   animRoehre(f);
 }
 
-// ---------------------------------------------------------------- Spiele
-// Das Bild zu den Tastenspielen aus licht.h: drei Kreise zeigen dieselben
-// Farben wie der Ring, darueber steht die Laenge der Folge. Ohne Start macht
-// der Ring alles nach, was man drueckt; das Dreieck startet das Merkspiel.
-// Die Musik macht solange Pause, weil Gruen und Rot gerade nicht laut und
-// leise sind.
+// ---- Games
+// Screen for the button games in licht.h
 #define SPIEL_KREIS_Y  142
-static const int16_t SPIEL_X[3] = { 56, MITTE_X, 184 };          // Gruen, Weiss, Rot
+static const int16_t SPIEL_X[3] = { 56, MITTE_X, 184 };
 
 static void spielKreise(uint8_t bits) {
   static const uint16_t hell[3]   = { ST77XX_GREEN, ST77XX_WHITE, ST77XX_RED };
@@ -3019,7 +2752,7 @@ static void spielFuss() {
   tft.fillRect(0, SPIEL_KREIS_Y + 30, LCD_B, KACHEL_Y - SPIEL_KREIS_Y - 30, ST77XX_BLACK);
   textMitte(t, MITTE_X, 204, &FreeSansBold12pt7b, C_MUTED);
 
-  // rechts: starten oder abbrechen
+  // right: start or stop
   const int cx = 170, cy = KACHEL_MY;
   kachelLeer(113, 115);
   if (spielPhase == Merkspiel::AUS) tft.fillTriangle(cx - 10, cy - 16, cx - 10, cy + 16, cx + 16, cy, ST77XX_GREEN);
@@ -3039,7 +2772,7 @@ static void zeigeSpiel() {
   spielKopf();
   spielKreise(0);
   spielFuss();
-  // links: zurueck zur Musik
+  // left: back to the music
   const int cx = 60, cy = KACHEL_MY;
   kachelLeer(12, 96);
   tft.fillTriangle(cx - 20, cy, cx - 4, cy - 14, cx - 4, cy + 14, C_ICON_NEXT);
@@ -3063,110 +2796,71 @@ static void spielTipp(int x, int y) {
   else                                   merkStopp = true;
 }
 
-// ------------------------------------------------------------ Autorennen
-// Zwei bis vier Spuren, das rote Auto unten faehrt nur hin und her: Gruen =
-// links, Rot = rechts, Bild links oder rechts antippen geht auch. Von oben
-// kommen langsamere Autos, mit der Zeit wird alles schneller. Jedes ueberholte
-// Auto zaehlt, der Rekord bleibt im NVS. Die Rennkarte startet und beendet
-// das Rennen, abnehmen oder der Metalltaster kurz fuehren auch zur Musik zurueck.
-// Draengeln: wer beim Spurwechsel ein Auto von der Seite erwischt, schiebt es
-// eine Spur weiter, aus der aeusseren Spur ins Gras (zaehlt doppelt). Steht
-// dort schon eins, wird es mitgeschoben. Wer von hinten auffaehrt, verliert
-// eins seiner drei Autos, das andere rauscht zur Seite weg; danach blinkt das
-// eigene Auto kurz und raeumt in der Zeit nur ab. Nach dem dritten ist Schluss.
-// Bei jedem Unfall steht kurz der Stern, beim letzten bleibt er stehen.
-// Liegt ein Auto im Gras oder ist man aufgefahren, kommt fuer 5 s die Polizei
-// (nach dem Auffahren erst, wenn der Rums verklungen ist): man faehrt weiter vorn,
-// sie lenkt hinterher und rueckt auf, solange sie in derselben Spur ist.
-// Holt sie einen ein, kostet das auch ein Auto. Also Spur wechseln.
-//
-// Strecke: die Strasse liegt auf vier festen Plaetzen (rnSpurX), benutzt sind
-// davon zwei bis vier nebeneinander. Alle paar Sekunden kommt von oben ein
-// neues Stueck Strasse (rnNeu), je Seite faellt hoechstens eine Spur weg oder
-// kommt eine dazu. Dazwischen liegt der Keil: unten an rnKeilY hat die Strasse
-// noch die alte Breite, RN_KEIL weiter oben die neue. Faellt eine Spur weg,
-// kommen vorher Schilder und gelbe Pfeile, und auf ihr kommt kein Auto mehr.
-// Wer trotzdem dort bleibt, wird kurz vor dem Ende von selbst hinueber gelenkt;
-// daneben ist dann Platz (rnGegnerDarf), und kosten kann ihn das nichts.
-// Alle RN_UMG_PUNKTE Punkte wechselt mit dem Stueck auch die Umgebung.
-// Blinker: das eigene Auto blinkt bei jedem Spurwechsel. Nach RN_WECHSLER_AB
-// blinken auch andere und wechseln dann selbst. Vor die eigene Nase zieht nur
-// eins, wenn danach noch Zeit zum Ausweichen bleibt.
-//
-// Einsammeln: Stern = Punkte, kleines Auto = eins mehr, Schild wandert neben
-// die Zahl. Weiss zuendet den Schild (RN_SCHUTZ_MS lang kostet nichts); ohne
-// Schild hupt Weiss, dann macht das Auto davor Platz, wenn neben ihm frei ist.
-// Gruen und Rot zusammen: Sprung ueber alles, was da faehrt, danach laedt er
-// RN_SPRUNG_PAUSE lang (Pfeil neben der Zahl). Rampen werfen einen auch so hoch,
-// Pfuetzen spritzen. Knapp vor einem Auto ausgeschert bringt einen Punkt extra.
-// Laster und Bus sind laenger. Fehlt ein Auto, raucht das eigene, fehlen zwei,
-// raucht es stark.
-// Wetter: klar, Regen, Schnee oder Nebel, je nach Umgebung. Im Nebel ist oben
-// ein fester Streifen zu, darunter wird gar nicht erst gemalt (tft.kappe). Jede
-// Umgebung gibt es auch bei Nacht, dann mit Scheinwerfern.
-//
-// Gezeichnet wird nur, was sich bewegt (Mittelstreifen, Randsteine, Keil,
-// Dinge am Rand, Autos, die Zahl oben), sonst schafft das Display keine 30
-// Bilder je Sekunde.
-#define RN_SPUREN      4             // Plaetze nebeneinander
-#define RN_SPUR_A      28            // linker Rand des ersten Platzes
-#define RN_SPUR_B      46            // Breite einer Spur
-#define RN_STEIN_B     6             // Randstein, liegt aussen neben dem Asphalt
+// ---- Racing
+// Green = left, red = right, both = jump, white = shield or horn.
+// Overtaking gives points. Push cars from the side into the grass, but do not hit them from behind.
+// Three cars, then it is over. Only moving parts are redrawn, to reach 30 frames per second.
+// The road has four slots (rnSpurX), two to four of them in use; the wedge at rnKeilY joins
+// the old and the new width.
+#define RN_SPUREN      4             // slots side by side
+#define RN_SPUR_A      28            // left edge of the first slot
+#define RN_SPUR_B      46            // lane width
+#define RN_STEIN_B     6             // curb
 #define RN_AUTO_B      30
 #define RN_AUTO_H      48
-#define RN_ICH_Y       212           // Oberkante des eigenen Autos
-#define RN_STRICH_L    26            // Mittelstreifen: Strich und Luecke
-#define RN_STEIN_L     14            // Randstein: Laenge einer Farbe
-#define RN_MUSTER      364           // kleinstes gemeinsames Vielfaches beider Perioden
+#define RN_ICH_Y       212           // top edge of your own car
+#define RN_STRICH_L    26            // center line: dash and gap
+#define RN_STEIN_L     14
+#define RN_MUSTER      364           // least common multiple of both periods
 #define RN_GEGNER_N    8
-#define RN_DING_N      8             // Baeume, Haeuser, Schilder ... am Rand
-#define RN_TEMPO0      90.0f         // Punkte je Sekunde am Anfang ...
-#define RN_TEMPO_PLUS  3.0f          // ... je Sekunde schneller ...
-#define RN_TEMPO_MAX   360.0f        // ... bis hierhin
-#define RN_GEGNER_V    0.7f          // die anderen kommen so schnell entgegen
-#define RN_LENK_V      520.0f        // seitlich, Punkte je Sekunde
+#define RN_DING_N      8             // trees, houses, signs ...
+#define RN_TEMPO0      90.0f         // pixels per second at the start ...
+#define RN_TEMPO_PLUS  3.0f          // ... faster every second ...
+#define RN_TEMPO_MAX   360.0f        // ... up to this
+#define RN_GEGNER_V    0.7f
+#define RN_LENK_V      520.0f
 #define RN_BILD_MS     25
 #define RN_ZAEHL_MS    3000
-#define RN_BUMM_MS     1100          // so lange nach dem Unfall nichts annehmen
-#define RN_LEBEN       3             // so viele Autos hat man
-#define RN_SCHUB_V     420.0f        // weggeschobenes Auto, seitlich, Punkte je Sekunde
-#define RN_RAUSCH_V    640.0f        // aufgefahren: es rauscht zur Seite weg
-#define RN_GRAS_X      20            // so weit neben der Strasse bleibt ein Auto im Gras liegen
-#define RN_BLINK_MS    1200          // nach dem Auffahren blinken, so lange kostet nichts
-#define RN_BLITZ_MS    500           // so lange steht der Stern nach einem Unfall, der nicht der letzte war
-#define RN_POL_WARTE   900           // nach einem Unfall kommt die Polizei erst nach dem Rums
-#define RN_POL_MS      5000          // so lange verfolgt einen die Polizei
-#define RN_POL_VOR     76            // dabei faehrt man so viel weiter vorn
-#define RN_POL_Y       220           // dort faehrt die Polizei hinterher
-#define RN_POL_LENK_V  110.0f        // sie lenkt langsamer als man selbst ...
-#define RN_POL_NAH_V   22.0f         // ... und rueckt in derselben Spur so schnell auf
-#define RN_KEIL        60            // so lang ist der Uebergang zur neuen Breite
-#define RN_ANSAGE      480           // so weit vorher steht ein neues Stueck fest
-#define RN_FREI        70            // so weit vor dem Keil muss man die Spur verlassen haben
-#define RN_SCHON_MS    500           // nach dem Hinueberlenken kostet nichts
-#define RN_STUECK_MS   7000          // ein Stueck Strasse dauert so lange, dazu bis zu 5 s
-#define RN_UMG_PUNKTE  15            // so viele Punkte je Umgebung (Tunnel und Bruecke kuerzer)
+#define RN_BUMM_MS     1100
+#define RN_LEBEN       3             // number of cars
+#define RN_SCHUB_V     420.0f
+#define RN_RAUSCH_V    640.0f
+#define RN_GRAS_X      20
+#define RN_BLINK_MS    1200
+#define RN_BLITZ_MS    500
+#define RN_POL_WARTE   900
+#define RN_POL_MS      5000          // how long the police chases you
+#define RN_POL_VOR     76
+#define RN_POL_Y       220
+#define RN_POL_LENK_V  110.0f
+#define RN_POL_NAH_V   22.0f
+#define RN_KEIL        60            // length of the wedge
+#define RN_ANSAGE      480
+#define RN_FREI        70
+#define RN_SCHON_MS    500
+#define RN_STUECK_MS   7000
+#define RN_UMG_PUNKTE  15            // points per scenery
 #define RN_PFEIL_B     26
 #define RN_PFEIL_H     30
-#define RN_BLINKER_MS  840           // eigener Blinker: dreimal an
+#define RN_BLINKER_MS  840
 #define RN_BLINKER_T   140
-#define RN_WECHSLER_AB 20.0f         // ab dieser Sekunde wechseln auch andere die Spur
-#define RN_WARN_MS     800           // so lange blinken sie vorher
-#define RN_WECHSEL_V   200.0f        // so schnell ziehen sie hinueber
-#define RN_KEGEL_L     56            // Scheinwerfer bei Nacht und im Tunnel
-#define RN_LASTER_H    76            // Laster und Bus
-#define RN_LASTER_AB   10.0f         // ab dieser Sekunde kommen welche
-#define RN_PAAR_MS     150           // Gruen und Rot so kurz nacheinander = zusammen
-#define RN_SPRUNG_MS   700           // so lange in der Luft (laenger, solange unten ein Auto ist)
+#define RN_WECHSLER_AB 20.0f         // from this second on, others change lanes too
+#define RN_WARN_MS     800
+#define RN_WECHSEL_V   200.0f
+#define RN_KEGEL_L     56
+#define RN_LASTER_H    76
+#define RN_LASTER_AB   10.0f         // trucks and buses from this second on
+#define RN_PAAR_MS     150           // green and red this close together = both
+#define RN_SPRUNG_MS   700           // time in the air
 #define RN_RAMPE_MS    1000
 #define RN_SPRUNG_MAX  2600
-#define RN_SPRUNG_PAUSE 4000         // danach laden
-#define RN_SPRUNG_H    12            // so hoch, in Punkten
-#define RN_KNAPP       30            // so nah am Vordermann ausgeschert gibt einen Punkt
-#define RN_TEIL_N      24            // Rauch, Spritzer, Regen, Schneeflocken
+#define RN_SPRUNG_PAUSE 4000         // then recharge
+#define RN_SPRUNG_H    12
+#define RN_KNAPP       30
+#define RN_TEIL_N      24            // smoke, splashes, rain, snow
 #define RN_REGEN_N     8
 #define RN_FLOCKEN_N   9
-#define RN_NEBEL_H     36            // so weit herunter reicht der Nebel, dazu die Wolkenkante
+#define RN_NEBEL_H     36
 #define RN_NEBEL_K     9
 
 enum RennPhase : uint8_t { RN_BEREIT, RN_ZAEHLEN, RN_FAHREN, RN_UNFALL };
@@ -3174,58 +2868,57 @@ enum RnUmgebung : uint8_t { RN_WIESE, RN_STADT, RN_WUESTE, RN_SCHNEE, RN_STRAND,
 enum RnDingArt : uint8_t { RD_BAUM, RD_KUH, RD_HAUS, RD_HOCHHAUS, RD_VILLA, RD_KAKTUS, RD_FELS, RD_TANNE, RD_SCHNEEMANN,
                            RD_PALME, RD_SCHIRM, RD_BOOT, RD_WELLE, RD_LAMPE, RD_SCHILD, RD_N };
 struct RnFarben { uint16_t links, rechts, asphalt, strich, stein1, stein2; bool dunkel; };
-// eine Strecke: benutzte Plaetze von ... bis (beide mit), Umgebung, Tag oder Nacht
+// a stretch of road: slots from ... to, scenery, day or night
 struct RnStrecke { uint8_t von, bis, umg; bool nacht; };
-// schub: rutscht gerade seitlich nach zielX; raus: verlaesst die Strasse oder liegt im Gras;
-// will: moechte die Spur wechseln (-1, 1); blink: blinkt dorthin; zieht: faehrt gerade hinueber;
-// extra: Punkt fuer knapp oder Sprung schon bekommen; lang: Laenge
+// schub: slides to zielX; raus: leaves the road; will: wants to change lanes (-1, 1);
+// blink: indicator; zieht: changing lanes; extra: bonus point already given; lang: length
 struct RnAuto  { bool da, gezaehlt, schub, raus, zieht, extra; int8_t will, blink; uint8_t farbe, lang; float x, y, zielX, vs;
                  uint32_t blinkSeit; int16_t gx, gy; bool gemalt; };
-struct RnDing  { bool da, gemalt, nacht; uint8_t art, bunt, umg; int16_t x, y, gy; };   // x, y = Mitte
+struct RnDing  { bool da, gemalt, nacht; uint8_t art, bunt, umg; int16_t x, y, gy; };   // x, y = center
 static RnAuto    rnGegner[RN_GEGNER_N];
 static RnDing    rnDing[RN_DING_N];
 static RnStrecke rnAlt = { 0, 2, RN_WIESE, false }, rnNeu = { 0, 2, RN_WIESE, false };
-static bool      rnWechsel = false;              // das neue Stueck steht fest oder ist im Bild
-static int16_t   rnKeilY = 0, rnBisDing = 0;     // Unterkante des Keils; Weg bis zum naechsten Ding
+static bool      rnWechsel = false;
+static int16_t   rnKeilY = 0, rnBisDing = 0;
 static uint32_t  rnStueckAb = 0, rnSchonBis = 0;
-static uint16_t  rnUmgPunkte = 0;                // Punkte beim letzten Umgebungswechsel
-static uint8_t   rnUmgVor = RN_WIESE;            // die Umgebung davor, kommt nicht gleich wieder
+static uint16_t  rnUmgPunkte = 0;
+static uint8_t   rnUmgVor = RN_WIESE;
 static uint8_t   rnPhase = RN_BEREIT, rnSpur = 1, rnZahl = 0, rnLeben = RN_LEBEN;
 static float     rnIchX = 97, rnIchY = RN_ICH_Y, rnWeg = 0, rnTempo = RN_TEMPO0, rnBisNeu = 0;
 static float     rnPolX = 120, rnPolY = LCD_H;
 static int16_t   rnIchGx = -1, rnIchGy = RN_ICH_Y, rnPolGx = 0, rnPolGy = 0, rnKegelGx = 0, rnKegelGy = 0;
 static uint16_t  rnPunkte = 0, rnRekord = 0;
 static uint32_t  rnSeit = 0, rnBild = 0, rnFahrSeit = 0, rnBlinkBis = 0, rnPolBis = 0;
-static uint32_t  rnBlitzBis = 0, rnPolAb = 0;    // Stern am Unfallort bis ..., Polizei kommt ab ... (0 = nicht)
+static uint32_t  rnBlitzBis = 0, rnPolAb = 0;
 static int16_t   rnBlitzX = 0, rnBlitzY = 0;
 static bool      rnTafelDa = false, rnNeuRekord = false, rnIchGemalt = false, rnPolDa = false, rnPolGemalt = false;
-static int16_t   rnBlitzGx = 0, rnBlitzGy = 0;   // dort ist der Stern gerade gemalt
-static bool      rnBlitzGemalt = false, rnKegelGemalt = false, rnZwang = false;   // Zwang: wird hinueber gelenkt
-static int8_t    rnBlinker = 0;                  // eigener Blinker: Seite, 0 = aus
+static int16_t   rnBlitzGx = 0, rnBlitzGy = 0;
+static bool      rnBlitzGemalt = false, rnKegelGemalt = false, rnZwang = false;
+static int8_t    rnBlinker = 0;
 static uint32_t  rnBlinkerSeit = 0;
-// Sprung: in der Luft bis rnSprungBis (0 = am Boden), der naechste geht ab rnSprungAb
+// jump: in the air until rnSprungBis (0 = on the ground), next one from rnSprungAb
 static uint32_t  rnSprungSeit = 0, rnSprungBis = 0, rnSprungAb = 0, rnLenkSeit = 0, rnGelbBis = 0;
-static int8_t    rnLenkWohin = 0;                // letzter Tastendruck: Seite
-static bool      rnKnapp = false;                // knapp ausgeschert, der Punkt kommt nach dem Spurwechsel
-static struct { int16_t x, y, b, h; } rnKasten;  // so gross ist das eigene Auto gerade gemalt
+static int8_t    rnLenkWohin = 0;
+static bool      rnKnapp = false;
+static struct { int16_t x, y, b, h; } rnKasten;
 enum RnWetter : uint8_t { RW_KLAR, RW_REGEN, RW_SCHNEE, RW_NEBEL };
 static uint8_t   rnWetter = RW_KLAR;
-static bool      rnWetterOffen = false, rnNebelDa = false;   // Wetterwechsel faellig; Nebelstreifen ist gemalt
+static bool      rnWetterOffen = false, rnNebelDa = false;
 
 static uint16_t rnFarbe(uint8_t i) {
   static const uint8_t F[][3] = { {40, 110, 235}, {250, 205, 30}, {40, 185, 80}, {250, 135, 20},
                                   {150, 70, 205}, {235, 235, 240}, {80, 200, 240}, {240, 110, 170} };
-  if (i >= sizeof(F) / 3) return rgb565(230, 30, 35);      // das eigene Auto
+  if (i >= sizeof(F) / 3) return rgb565(230, 30, 35);
   return rgb565(F[i][0], F[i][1], F[i][2]);
 }
 
-// Farbe bei Nacht: dunkler und blaeulich
+// night colors
 static uint16_t rnNachtFarbe(int r, int g, int b) { return rgb565(r * 34 / 100, g * 38 / 100, b * 48 / 100 + 14); }
 static uint16_t rnNachtFarbe(uint16_t c) { return rnNachtFarbe((c >> 11) << 3, (c >> 5 & 63) << 2, (c & 31) << 3); }
 
 static const RnFarben &rnFarben(uint8_t umg, bool nacht) {
   static const RnFarben F[RN_UMG_N] = {
-    // links, rechts, Asphalt, Strich, Randstein zweifarbig, dunkel
+    // left, right, asphalt, line, two curb colors, dark
     { rgb565(52, 150, 58),   rgb565(52, 150, 58),   rgb565(70, 72, 80),    0xFFFF, rgb565(220, 30, 30),  0xFFFF, false },
     { rgb565(172, 168, 160), rgb565(172, 168, 160), rgb565(58, 60, 68),    0xFFFF, rgb565(225, 225, 225), rgb565(120, 120, 125), false },
     { rgb565(235, 190, 105), rgb565(235, 190, 105), rgb565(122, 98, 82),   rgb565(255, 235, 170), rgb565(205, 95, 40), rgb565(250, 225, 170), false },
@@ -3248,13 +2941,13 @@ static const RnFarben &rnFarben(uint8_t umg, bool nacht) {
   return nacht && !F[umg].dunkel ? N[umg] : F[umg];
 }
 
-// ---- Strecke: welche Spur gibt es wo
+// ---- Road
 static int  rnSpurX(int k) { return RN_SPUR_A + RN_SPUR_B / 2 + k * RN_SPUR_B; }
 static int  rnSpurVon(float x) { return constrain(((int)x - RN_SPUR_A) / RN_SPUR_B, 0, RN_SPUREN - 1); }
 static bool rnDrin(const RnStrecke &s, int k) { return k >= s.von && k <= s.bis; }
 static int  rnRand(const RnStrecke &s, bool rechts) { return RN_SPUR_A + RN_SPUR_B * (rechts ? s.bis + 1 : s.von); }
 
-// Asphaltkante in Bildzeile y, im Keil schraeg (in Stufen von 2 Zeilen)
+// Asphalt edge in row y, slanted in the wedge
 static int rnKante(bool rechts, int y) {
   int a = rnRand(rnAlt, rechts), oben = rnKeilY - RN_KEIL;
   if (!rnWechsel || y >= rnKeilY) return a;
@@ -3263,7 +2956,7 @@ static int rnKante(bool rechts, int y) {
   return n + (a - n) * ((y - oben) / 2 * 2) / RN_KEIL;
 }
 
-// Gibt es Spur k fuer ein Auto mit der Oberkante y? vor: so viel Platz braucht es bis zum Keil
+// Is there a lane k for a car with its top edge at y?
 static bool rnGibt(int k, float y, int vor = 0, int lang = RN_AUTO_H) {
   if (!rnWechsel) return rnDrin(rnAlt, k);
   bool a = rnDrin(rnAlt, k), n = rnDrin(rnNeu, k);
@@ -3272,24 +2965,22 @@ static bool rnGibt(int k, float y, int vor = 0, int lang = RN_AUTO_H) {
   return n && y + lang <= rnKeilY - RN_KEIL;
 }
 
-// Darf ein anderes Auto bei y auf Spur k (weiter)fahren? Auf einer wegfallenden Spur
-// nur, wenn es aus dem Bild ist, bevor der Keil es einholt. Auf der Spur daneben
-// bleibt frei, wo man hinueber gelenkt wird: neben einem und ein Stueck davor.
+// May another car be on lane k at y?
 static bool rnGegnerDarf(int k, float y, int lang) {
   if (!rnGibt(k, y, 0, lang)) return false;
   if (!rnWechsel) return true;
   if (!rnDrin(rnNeu, k)) return rnKeilY + (LCD_H - y) / RN_GEGNER_V < LCD_H - 60;
   bool daneben = (k == rnNeu.von && rnAlt.von < rnNeu.von) || (k == rnNeu.bis && rnAlt.bis > rnNeu.bis);
   if (!daneben) return true;
-  for (int ich = RN_ICH_Y; ich >= RN_ICH_Y - RN_POL_VOR; ich -= RN_POL_VOR) {   // auch weiter vorn, vor der Polizei
-    float dann = y + RN_GEGNER_V * (ich - RN_FREI - rnKeilY);                   // dort ist es beim Hinueberlenken
+  for (int ich = RN_ICH_Y; ich >= RN_ICH_Y - RN_POL_VOR; ich -= RN_POL_VOR) {
+    float dann = y + RN_GEGNER_V * (ich - RN_FREI - rnKeilY);
     if (dann > ich - lang - 10 - 0.7f * RN_GEGNER_V * rnTempo && dann < ich + RN_AUTO_H + 12) return false;
   }
   return true;
 }
 
-// ---- Strasse malen
-// Zeilen y bis y1 (ohne), alle mit derselben Kante, zwischen x und x1
+// ---- Draw the road
+// Rows y to y1 with the same edge, between x and x1
 static void rnZeilen(int x, int x1, int y, int y1) {
   bool neu = rnWechsel && y < rnKeilY - RN_KEIL, keil = rnWechsel && !neu && y < rnKeilY;
   uint8_t umg = neu ? rnNeu.umg : rnAlt.umg;
@@ -3300,7 +2991,7 @@ static void rnZeilen(int x, int x1, int y, int y1) {
     e = min(e, x1);
     if (a < e) tft.fillRect(a, y, e - a, y1 - y, c);
   };
-  auto muster = [&](int a, int e, int L, uint16_t c1, uint16_t c2) {   // laeuft mit nach unten
+  auto muster = [&](int a, int e, int L, uint16_t c1, uint16_t c2) {
     a = max(a, x);
     e = min(e, x1);
     if (a >= e) return;
@@ -3315,7 +3006,7 @@ static void rnZeilen(int x, int x1, int y, int y1) {
   };
   flaeche(0, l - RN_STEIN_B, f.links);
   muster(l - RN_STEIN_B, l, RN_STEIN_L, f.stein1, f.stein2);
-  int a = l;                                               // Asphalt und Mittelstreifen
+  int a = l;
   for (int k = 1; k < RN_SPUREN; k++) {
     bool alt = rnDrin(rnAlt, k - 1) && rnDrin(rnAlt, k), nn = rnDrin(rnNeu, k - 1) && rnDrin(rnNeu, k);
     if (!(neu ? nn : keil ? alt && nn : alt)) continue;
@@ -3326,14 +3017,14 @@ static void rnZeilen(int x, int x1, int y, int y1) {
   }
   flaeche(a, r, f.asphalt);
   muster(r, r + RN_STEIN_B, RN_STEIN_L, f.stein1, f.stein2);
-  if (umg == RN_STRAND) {                                  // rechts Sand, Gischt, Meer
+  if (umg == RN_STRAND) {
     flaeche(r + RN_STEIN_B, r + RN_STEIN_B + 6, f.links);
     flaeche(r + RN_STEIN_B + 6, r + RN_STEIN_B + 9, f.strich);
     flaeche(r + RN_STEIN_B + 9, LCD_B, f.rechts);
   } else flaeche(r + RN_STEIN_B, LCD_B, f.rechts);
 }
 
-// Hintergrund (Landschaft, Randsteine, Asphalt, Mittelstreifen) im Rechteck neu malen
+// Redraw the background in this rectangle
 static void rnGrund(int x, int y, int w, int h) {
   int x1 = min(x + w, (int)LCD_B), y1 = min(y + h, (int)LCD_H);
   x = max(x, 0);
@@ -3349,7 +3040,7 @@ static void rnGrund(int x, int y, int w, int h) {
   }
 }
 
-// Alles, was auf der Strasse laeuft: Randsteine und Mittelstreifen eines Stuecks ...
+// Moving parts of the road ...
 static void rnStreifen(const RnStrecke &s, int y, int y1) {
   y = max(y, 0);
   if (y >= y1) return;
@@ -3358,7 +3049,7 @@ static void rnStreifen(const RnStrecke &s, int y, int y1) {
   for (int k = s.von + 1; k <= s.bis; k++) rnGrund(RN_SPUR_A + k * RN_SPUR_B - 2, y, 4, y1 - y);
 }
 
-// ... und der Keil dazwischen, der gerade d Zeilen tiefer gerutscht ist
+// ... and the wedge, d rows further down
 static void rnStrasse(int d) {
   if (!rnWechsel) { rnStreifen(rnAlt, 0, LCD_H); return; }
   const int oben = rnKeilY - RN_KEIL, y = max(0, oben - d), h = min((int)LCD_H, (int)rnKeilY) - y;
@@ -3368,22 +3059,22 @@ static void rnStrasse(int d) {
   if ((rnNeu.umg != rnAlt.umg || rnNeu.nacht != rnAlt.nacht) && oben > 0) rnGrund(0, y, LCD_B, oben - y);
   int la = rnRand(rnAlt, false), ln = rnRand(rnNeu, false), ra = rnRand(rnAlt, true), rn = rnRand(rnNeu, true);
   rnGrund(min(la, ln) - RN_STEIN_B, y, abs(la - ln) + RN_STEIN_B + 2, h);
-  const int gischt = rnAlt.umg == RN_STRAND || rnNeu.umg == RN_STRAND ? 9 : 0;   // laeuft am Strand schraeg mit
+  const int gischt = rnAlt.umg == RN_STRAND || rnNeu.umg == RN_STRAND ? 9 : 0;
   rnGrund(min(ra, rn) - 2, y, abs(ra - rn) + RN_STEIN_B + 2 + gischt, h);
   for (int k = 1; k < RN_SPUREN; k++)
     if (rnDrin(rnAlt, k - 1) && rnDrin(rnAlt, k) && rnDrin(rnNeu, k - 1) && rnDrin(rnNeu, k))
       rnGrund(RN_SPUR_A + k * RN_SPUR_B - 2, y, 4, h);
 }
 
-// Gelbe Pfeile auf der Spur, die wegfaellt: hier entlang (r = -1 nach links, 1 nach rechts)
+// Yellow arrows on a lane that ends (r = -1 left, 1 right)
 static void rnPfeil(int x, int y, int r) {
   const uint16_t C = rgb565(255, 210, 0);
-  int s = x - r * 7;                                       // Schaft, dann quer, dann die Spitze
+  int s = x - r * 7;
   tft.fillRect(s - 3, y + 9, 6, 21, C);
   tft.fillRect(min(s - 3, s + r * 9), y + 9, 12, 6, C);
   tft.fillTriangle(x + r * 2, y + 1, x + r * 2, y + 23, x + r * 12, y + 12, C);
 }
-static void rnPfeile(int d, bool weg) {    // weg: die alten Stellen loeschen, sonst malen
+static void rnPfeile(int d, bool weg) {
   if (!rnWechsel) return;
   for (int s = 0; s < 2; s++) {
     if (s ? rnNeu.bis >= rnAlt.bis : rnNeu.von <= rnAlt.von) continue;
@@ -3396,7 +3087,7 @@ static void rnPfeile(int d, bool weg) {    // weg: die alten Stellen loeschen, s
   }
 }
 
-// ---- Autos
+// ---- Cars
 static void rnBlinkerMalen(int l, int y, int lang, int blink) {
   const uint16_t OR = rgb565(255, 150, 0), HELL = rgb565(255, 235, 130);
   int b = blink < 0 ? l : l + RN_AUTO_B - 9;
@@ -3406,7 +3097,7 @@ static void rnBlinkerMalen(int l, int y, int lang, int blink) {
     tft.fillRect(b + 3, by + 3, 3, 3, HELL);
   }
 }
-// Auto von oben, x = Mitte, y = Oberkante, vorn ist oben; blink: -1 links, 1 rechts, 0 aus
+// Car from above, x = center, y = top edge; blink: -1 left, 1 right
 static void rnAuto(int x, int y, uint16_t farbe, bool ich, int blink = 0) {
   const uint16_t RAD = 0x18E3, SCHEIBE = rgb565(40, 60, 90), LICHT = rgb565(255, 235, 120), RUECK = rgb565(170, 0, 0);
   const int l = x - RN_AUTO_B / 2, r = l + RN_AUTO_B - 5;
@@ -3415,13 +3106,13 @@ static void rnAuto(int x, int y, uint16_t farbe, bool ich, int blink = 0) {
   tft.fillRoundRect(l, y + RN_AUTO_H - 17, 5, 11, 2, RAD);
   tft.fillRoundRect(r, y + RN_AUTO_H - 17, 5, 11, 2, RAD);
   tft.fillRoundRect(l + 2, y, RN_AUTO_B - 4, RN_AUTO_H, 8, farbe);
-  tft.fillRoundRect(l + 6, y + 12, RN_AUTO_B - 12, 9, 3, SCHEIBE);              // vorn
-  tft.fillRoundRect(l + 7, y + RN_AUTO_H - 13, RN_AUTO_B - 14, 6, 2, SCHEIBE);  // hinten
+  tft.fillRoundRect(l + 6, y + 12, RN_AUTO_B - 12, 9, 3, SCHEIBE);
+  tft.fillRoundRect(l + 7, y + RN_AUTO_H - 13, RN_AUTO_B - 14, 6, 2, SCHEIBE);
   tft.fillRect(l + 5, y + 1, 5, 3, LICHT);
   tft.fillRect(r - 5, y + 1, 5, 3, LICHT);
   tft.fillRect(l + 6, y + RN_AUTO_H - 4, 5, 3, RUECK);
   tft.fillRect(r - 6, y + RN_AUTO_H - 4, 5, 3, RUECK);
-  if (ich) {                                               // Rennstreifen
+  if (ich) {
     tft.fillRect(x - 2, y + 3, 4, 8, ST77XX_WHITE);
     tft.fillRect(x - 2, y + 22, 4, 12, ST77XX_WHITE);
   }
@@ -3429,12 +3120,12 @@ static void rnAuto(int x, int y, uint16_t farbe, bool ich, int blink = 0) {
 }
 static void rnGegnerAuto(int x, int y, uint8_t farbe, int blink) { rnAuto(x, y, rnFarbe(farbe), false, blink); }
 
-// Laster (Fahrerhaus und Kasten) oder Bus, je nach Farbe
+// Truck or bus, depending on the color
 static void rnLaster(int x, int y, uint8_t farbe, int blink) {
   const uint16_t RAD = 0x18E3, SCHEIBE = rgb565(40, 60, 90), LICHT = rgb565(255, 235, 120), RUECK = rgb565(170, 0, 0);
   const int l = x - RN_AUTO_B / 2, H = RN_LASTER_H;
   for (int k = 0; k < 3; k++) tft.fillRoundRect(l, y + (k ? 28 + k * 15 : 9), RN_AUTO_B, 11, 2, RAD);
-  if (farbe % 2) {                                         // Bus
+  if (farbe % 2) {
     tft.fillRoundRect(l + 1, y, RN_AUTO_B - 2, H, 6, rgb565(250, 195, 20));
     tft.fillRoundRect(l + 4, y + 5, RN_AUTO_B - 8, 8, 3, SCHEIBE);
     for (int k = 0; k < 3; k++) tft.fillRoundRect(l + 7, y + 20 + k * 16, RN_AUTO_B - 14, 11, 3, rgb565(255, 235, 150));
@@ -3451,7 +3142,7 @@ static void rnLaster(int x, int y, uint8_t farbe, int blink) {
   if (blink) rnBlinkerMalen(l, y, H, blink);
 }
 
-// Polizei: weiss mit blauen Streifen, auf dem Dach blinkt es links und rechts im Wechsel
+// Police
 static void rnPolizeiMalen(int x, int y, bool links) {
   const uint16_t BLAU = rgb565(30, 90, 230), AN = rgb565(130, 200, 255), AUS = rgb565(15, 35, 110);
   rnAuto(x, y, rgb565(235, 235, 240), false);
@@ -3472,18 +3163,18 @@ static void rnBumm(int cx, int cy) {
   tft.fillCircle(cx, cy, 9, ORANGE);
 }
 
-// Scheinwerfer des eigenen Autos, wo es dunkel ist
+// Headlights
 static bool rnDunkel() {
   const RnStrecke &s = rnWechsel && rnIchY < rnKeilY - RN_KEIL ? rnNeu : rnAlt;
   return rnFarben(s.umg, s.nacht).dunkel;
 }
-static void rnKegel(int x, int y) {        // y = Oberkante des Autos
+static void rnKegel(int x, int y) {
   const uint16_t C = rgb565(120, 116, 84);
   tft.fillTriangle(x - 8, y - 1, x + 8, y - 1, x - 17, y - RN_KEGEL_L, C);
   tft.fillTriangle(x + 8, y - 1, x - 17, y - RN_KEGEL_L, x + 17, y - RN_KEGEL_L, C);
 }
 
-// ---- Dinge am Strassenrand, Mitte x, y; so gross sind sie (halbe Breite, halbe Hoehe)
+// ---- Roadside, center x, y
 static const uint8_t RN_DING_MASS[RD_N][2] = {
   { 11, 11 }, { 11, 9 }, { 10, 13 }, { 10, 19 }, { 18, 16 }, { 9, 14 }, { 10, 8 }, { 11, 15 }, { 9, 15 },
   { 11, 14 }, { 10, 10 }, { 10, 12 }, { 9, 3 }, { 7, 7 }, { 11, 11 } };
@@ -3491,7 +3182,6 @@ static const uint8_t RN_DING_MASS[RD_N][2] = {
 static void rnDingMalen(const RnDing &g) {
   const int x = g.x, y = g.y;
   const bool nacht = g.nacht || g.umg == RN_NACHT, dunkler = g.nacht && g.art != RD_SCHILD;
-  // bei Nacht alles dunkler, ausser Schildern, Lampen und Fenstern (hell)
   auto rgb565 = [dunkler](int rot, int gruen, int blau) { return dunkler ? rnNachtFarbe(rot, gruen, blau) : ::rgb565(rot, gruen, blau); };
   const uint16_t FENSTER = ::rgb565(255, 225, 90);
   const uint16_t W = rgb565(255, 255, 255), S = ST77XX_BLACK, BRAUN = rgb565(120, 75, 35);
@@ -3607,7 +3297,7 @@ static void rnDingMalen(const RnDing &g) {
       tft.fillCircle(x, y, 7, rgb565(130, 105, 50));
       tft.fillCircle(x, y, 4, rgb565(255, 225, 120));
       break;
-    case RD_SCHILD:                                        // Achtung: hier wird es eng
+    case RD_SCHILD:
       tft.fillTriangle(x - 11, y + 10, x + 11, y + 10, x, y - 11, rgb565(220, 30, 30));
       tft.fillTriangle(x - 7, y + 7, x + 7, y + 7, x, y - 5, W);
       tft.fillRect(x - 1, y - 2, 3, 5, S);
@@ -3616,7 +3306,7 @@ static void rnDingMalen(const RnDing &g) {
   }
 }
 
-// Was in der Umgebung am Rand steht; RD_N = Platz zu schmal, nichts
+// What stands beside the road; RD_N = nothing
 static uint8_t rnDingWahl(uint8_t umg, bool rechts, bool breit) {
   uint8_t z = esp_random() % 100;
   switch (umg) {
@@ -3631,20 +3321,19 @@ static uint8_t rnDingWahl(uint8_t umg, bool rechts, bool breit) {
   }
 }
 
-// Ein Ding bei y neben die Strasse stellen, art RD_N = was zur Umgebung passt.
-// Geht nicht im Keil und nicht auf ein anderes, dann false.
+// Place something at y, false if there is no room
 static bool rnDingSetzen(int y, bool rechts, uint8_t art = RD_N) {
   const int oben = rnKeilY - RN_KEIL;
   if (rnWechsel && y + 20 >= oben && y - 20 < rnKeilY) return false;
   const RnStrecke &hier = rnWechsel && y < oben ? rnNeu : rnAlt;
   const uint8_t umg = hier.umg;
   int a = rechts ? rnKante(true, y) + RN_STEIN_B : 0, e = rechts ? LCD_B : rnKante(false, y) - RN_STEIN_B;
-  if (rechts && umg == RN_STRAND && art == RD_N) a += 9;   // erst hinter der Gischt
+  if (rechts && umg == RN_STRAND && art == RD_N) a += 9;
   if (art == RD_N) art = rnDingWahl(umg, rechts, e - a >= 42);
   const int hb = RN_DING_MASS[art][0], hh = RN_DING_MASS[art][1];
   int x = (a + e) / 2 - (rechts ? 0 : 1);
   if (e - a > 2 * hb + 5 && art != RD_SCHILD) x = a + hb + 1 + esp_random() % (e - a - 2 * hb - 2);
-  if (art == RD_SCHILD) x = rechts ? a + hb : e - hb - 1;  // Schilder stehen direkt an der Strasse
+  if (art == RD_SCHILD) x = rechts ? a + hb : e - hb - 1;
   RnDing *frei = nullptr;
   for (auto &o : rnDing) {
     if (!o.da) { if (!o.gemalt) frei = &o; continue; }
@@ -3662,19 +3351,18 @@ static bool rnDingSetzen(int y, bool rechts, uint8_t art = RD_N) {
   return true;
 }
 
-// Die breitere Seite bekommt mehr Dinge
 static bool rnDingSeite(int y) {
   int l = rnKante(false, y), r = LCD_B - rnKante(true, y);
   return (int)(esp_random() % (l + r)) >= l;
 }
 
-static void rnDingWeg(RnDing &g, int y) {  // Hintergrund dort, wo es stand
+static void rnDingWeg(RnDing &g, int y) {
   const int hb = RN_DING_MASS[g.art][0], hh = RN_DING_MASS[g.art][1];
   rnGrund(g.x - hb, y - hh, 2 * hb + 1, 2 * hh + 1);
   g.gemalt = false;
 }
 
-// ---- Rauch, Spritzer, Regen, Flocken
+// ---- Smoke, splashes, rain, snow
 enum RnTeilArt : uint8_t { RT_RAUCH, RT_SPRITZER, RT_REGEN, RT_FLOCKE };
 struct RnTeil { bool da, gemalt; uint8_t art; float x, y, vx, vy, r; uint16_t farbe; uint32_t bis; int16_t gx, gy; uint8_t gr; };
 static RnTeil   rnTeil[RN_TEIL_N];
@@ -3687,7 +3375,7 @@ static RnTeil *rnTeilNeu(uint8_t art, float x, float y, float vx, float vy, floa
 }
 
 static void rnTeileWeiter(uint32_t jetzt, float dt) {
-  // Rauch aus der Haube, je weniger Autos uebrig sind, desto mehr
+  // Smoke: the fewer cars left, the more
   if (rnLeben < RN_LEBEN && (int32_t)(jetzt - rnRauchAb) >= 0) {
     bool stark = rnLeben == 1;
     rnRauchAb = jetzt + (stark ? 110 : 320);
@@ -3704,7 +3392,7 @@ static void rnTeileWeiter(uint32_t jetzt, float dt) {
     if (p.art == RT_SPRITZER) p.vy += 500 * dt;
     if (p.art <= RT_SPRITZER) { if ((int32_t)(jetzt - p.bis) >= 0 || p.y > LCD_H) p.da = false; continue; }
     if (p.art != (rnWetter == RW_REGEN ? RT_REGEN : RT_FLOCKE) || rnWetter == RW_KLAR || rnWetter == RW_NEBEL) { p.da = false; continue; }
-    if (p.y > LCD_H) { p.x = esp_random() % LCD_B; p.y = -10; }   // oben wieder herein
+    if (p.y > LCD_H) { p.x = esp_random() % LCD_B; p.y = -10; }
     if (p.art == RT_REGEN) nass++; else flocken++;
   }
   if (rnWetter == RW_REGEN && nass < RN_REGEN_N)
@@ -3722,7 +3410,7 @@ static void rnTeileWeg() {
     p.gemalt = false;
   }
 }
-static void rnTeileMalen(bool neu) {       // neu = false: noch einmal an derselben Stelle
+static void rnTeileMalen(bool neu) {
   for (auto &p : rnTeil) {
     if (!p.da) continue;
     if (neu) { p.gx = (int)p.x; p.gy = (int)p.y; p.gr = (int)p.r; p.gemalt = true; }
@@ -3731,34 +3419,32 @@ static void rnTeileMalen(bool neu) {       // neu = false: noch einmal an dersel
   }
 }
 
-// ---- Wetter
+// ---- Weather
 static void rnWetterWahl() {
-  static const uint8_t W[RN_UMG_N][3] = {  // von hundert: Regen, Schnee, Nebel; der Rest ist klar
+  static const uint8_t W[RN_UMG_N][3] = {  // percent: rain, snow, fog; the rest is clear
     { 30, 0, 20 }, { 35, 0, 20 }, { 0, 0, 0 }, { 0, 60, 15 }, { 35, 0, 0 }, { 25, 0, 25 }, { 35, 0, 25 }, { 0, 0, 0 } };
   const uint8_t *w = W[rnAlt.umg];
   int z = esp_random() % 100;
   rnWetter = z < w[0] ? RW_REGEN : z < w[0] + w[1] ? RW_SCHNEE : z < w[0] + w[1] + w[2] ? RW_NEBEL : RW_KLAR;
-  if (rnWetter == RW_NEBEL && rnTempo > 230) rnWetter = RW_KLAR;   // sonst sieht man die anderen zu spaet
+  if (rnWetter == RW_NEBEL && rnTempo > 230) rnWetter = RW_KLAR;
 }
 static uint16_t rnNebelFarbe() { return rnDunkel() ? rgb565(72, 78, 92) : rgb565(205, 210, 216); }
-static void rnNebelKante() {               // Wolken unten am Streifen
+static void rnNebelKante() {
   for (int x = 6; x < LCD_B; x += 19) tft.fillCircle(x, RN_NEBEL_H - 3, 8 + (x / 19) % 3, rnNebelFarbe());
 }
 
-// ---- Sachen auf der Strasse, mitten auf einer Spur: Stern = Punkte,
-// Schild = zum Zuenden mit Weiss, kleines Auto = eins mehr (nur, wenn eins fehlt),
-// Rampe = Sprung, Pfuetze = spritzt; die beiden bleiben liegen
-#define RN_FUND_STERN  3             // so viele Punkte bringt ein Stern
-#define RN_SCHUTZ_MS   6000          // so lange haelt der Schild
-#define RN_HUPE_MS     2500          // so lange Pause zwischen zwei Mal hupen
-#define RN_HUPE_WARN   300           // angehupt blinkt es nur kurz, dann macht es Platz
+// ---- Items: star = points, shield, small car = one more, ramp = jump, puddle = splash
+#define RN_FUND_STERN  3             // points per star
+#define RN_SCHUTZ_MS   6000          // shield time
+#define RN_HUPE_MS     2500
+#define RN_HUPE_WARN   300
 enum RnFundArt : uint8_t { RF_STERN, RF_SCHUTZ, RF_AUTO, RF_RAMPE, RF_PFUETZE, RF_N };
-static const uint8_t RN_FUND_MASS[RF_N][2] = { { 11, 11 }, { 11, 11 }, { 11, 11 }, { 15, 13 }, { 16, 9 } };   // halbe Breite, halbe Hoehe
-static bool     rnFundDa = false, rnFundGemalt = false, rnFundFertig = false;   // fertig: schon drueber gefahren
+static const uint8_t RN_FUND_MASS[RF_N][2] = { { 11, 11 }, { 11, 11 }, { 11, 11 }, { 15, 13 }, { 16, 9 } };
+static bool     rnFundDa = false, rnFundGemalt = false, rnFundFertig = false;
 static uint8_t  rnFundArt = RF_STERN;
 static int16_t  rnFundX = 0, rnFundY = 0, rnFundGy = 0;
 static uint32_t rnFundAb = 0, rnSchutzBis = 0, rnHupeSeit = 0;
-static bool     rnSchildHat = false, rnSchildGemalt = false;   // einer liegt bereit
+static bool     rnSchildHat = false, rnSchildGemalt = false;
 
 static void rnFundMalen(uint8_t art, int x, int y) {
   if (art == RF_STERN) {
@@ -3778,7 +3464,7 @@ static void rnFundMalen(uint8_t art, int x, int y) {
   } else if (art == RF_RAMPE) {
     tft.fillRect(x - 15, y - 13, 31, 27, rgb565(250, 130, 20));
     tft.fillRect(x - 15, y - 13, 31, 4, ST77XX_WHITE);
-    for (int k = 0; k < 2; k++)                            // zwei Pfeile nach vorn
+    for (int k = 0; k < 2; k++)
       tft.fillTriangle(x - 10, y + 1 + k * 11, x + 10, y + 1 + k * 11, x, y - 7 + k * 11, ST77XX_WHITE);
   } else if (art == RF_PFUETZE) {
     tft.fillRoundRect(x - 16, y - 6, 33, 14, 7, rgb565(90, 165, 225));
@@ -3791,7 +3477,7 @@ static void rnFundMalen(uint8_t art, int x, int y) {
   }
 }
 
-// Tafel in der Mitte: vor dem Start Dreieck und Rekord, nach dem Unfall die Zahl
+// Panel: record before the start, score after a crash
 static void rnTafel(bool start) {
   char z[20];
   tft.fillRoundRect(44, 70, 152, 120, 18, ST77XX_BLACK);
@@ -3807,7 +3493,7 @@ static void rnTafel(bool start) {
     snprintf(z, sizeof(z), "Best %u", rnRekord);
     textMitte(z, MITTE_X, 172, &FreeSansBold9pt7b, C_VOL_FG);
   }
-  if (start) {                             // Weiss: hinueber zum Abrissspiel (burg.h)
+  if (start) {
     tft.fillRoundRect(74, 196, 92, 32, 12, ST77XX_BLACK);
     bgWechselBild(MITTE_X, 212, SPIEL_BURG);
   }
@@ -3817,18 +3503,17 @@ static void rnTafel(bool start) {
 static void rnHud() {
   char z[8];
   const int16_t kappe = tft.kappe;
-  tft.kappe = 0;                                           // die Zahl steht vor dem Nebel
+  tft.kappe = 0;
   snprintf(z, sizeof(z), "%u", rnPunkte);
   tft.fillRoundRect(95, 6, 50, 44, 9, ST77XX_BLACK);
   textMitte(z, MITTE_X, 29, &FreeSansBold12pt7b, (int32_t)(rnGelbBis - millis()) > 0 ? rgb565(255, 220, 40) : ST77XX_WHITE);
-  // Sprung: gruener Pfeil = bereit, grauer = laedt noch
   tft.fillRoundRect(62, 6, 29, 29, 9, ST77XX_BLACK);
   uint16_t pf = !rnSprungBis && (int32_t)(millis() - rnSprungAb) >= 0 ? ST77XX_GREEN : 0x4208;
   tft.fillTriangle(67, 20, 85, 20, 76, 10, pf);
   tft.fillRect(73, 20, 7, 10, pf);
-  for (int i = 0; i < RN_LEBEN; i++)                       // die Autos, die man noch hat
+  for (int i = 0; i < RN_LEBEN; i++)
     tft.fillRoundRect(MITTE_X - 18 + i * 14, 34, 8, 12, 2, i < rnLeben ? rnFarbe(255) : 0x4208);
-  if (rnSchildHat) {                                       // liegt bereit: Weiss zuendet ihn
+  if (rnSchildHat) {
     tft.fillRoundRect(149, 6, 29, 29, 9, ST77XX_BLACK);
     rnFundMalen(RF_SCHUTZ, 163, 20);
   }
@@ -3836,7 +3521,7 @@ static void rnHud() {
   tft.kappe = kappe;
 }
 
-// ganzes Bild neu: Strasse, Dinge am Rand, eigenes Auto
+// Redraw everything
 static void rnAllesMalen() {
   rnGrund(0, 0, LCD_B, LCD_H);
   for (auto &g : rnDing) if (g.da) { rnDingMalen(g); g.gy = g.y; g.gemalt = true; }
@@ -3850,10 +3535,9 @@ static void rnAllesMalen() {
   rnTafelDa = rnNebelDa = false;
 }
 
-// umg, nacht: Umgebung, in der es losgeht
 static void rnZuruecksetzen(uint8_t umg, bool nacht) {
   for (auto &g : rnGegner) g.da = false;
-  rnAlt.von = esp_random() % 2;            // drei Spuren, links oder rechts
+  rnAlt.von = esp_random() % 2;
   rnAlt.bis = rnAlt.von + 2;
   rnAlt.umg = rnUmgVor = umg;
   rnAlt.nacht = nacht;
@@ -3899,7 +3583,6 @@ static void rnPhaseSetzen(uint8_t p) {
   rennPhase = p;
 }
 
-// eine andere Umgebung als jetzt und davor; der Tunnel kommt nur unterwegs
 static uint8_t rnUmgWahl(bool unterwegs) {
   uint8_t u;
   do u = esp_random() % (unterwegs ? RN_UMG_N : RN_TUNNEL);
@@ -3909,12 +3592,12 @@ static uint8_t rnUmgWahl(bool unterwegs) {
 
 static bool rnNachtWahl() { return esp_random() % 100 < 25; }
 
-static void rnLos() {                      // neues Rennen: zaehlen, dann fahren
+static void rnLos() {                      // New race: count down, then drive
   if (rnPhase == RN_BEREIT) rnZuruecksetzen(rnAlt.umg, rnAlt.nacht);
   else rnZuruecksetzen(rnUmgWahl(false), rnNachtWahl());
   rnAllesMalen();
   rnHud();
-  rnZahl = 0;                              // die 3 kommt im naechsten Bild
+  rnZahl = 0;
   rnPhaseSetzen(RN_ZAEHLEN);
   rennZahl = 3;
   tonSpielen(RENN_TON_START);
@@ -3942,13 +3625,13 @@ static void rnBlinkerAn(int seite) {
   rnBlinkerSeit = millis();
 }
 
-// links (-1) oder rechts (1); vor dem Start und nach dem Unfall startet alles
+// left (-1) or right (1)
 static void rennenLenken(int richtung) {
   if (rnPhase == RN_BEREIT || (rnPhase == RN_UNFALL && millis() - rnSeit >= RN_BUMM_MS)) { rnLos(); return; }
   if (rnPhase != RN_FAHREN || !richtung || rnZwang) return;
   int ziel = rnSpur + richtung;
   if (ziel < 0 || ziel >= RN_SPUREN || !rnGibt(ziel, rnIchY, RN_FREI)) return;
-  for (auto &g : rnGegner) {               // knapp vor einem ausgeschert?
+  for (auto &g : rnGegner) {
     float ab = rnIchY - g.y - g.lang;
     if (g.da && !g.raus && !g.schub && !g.extra && !rnSprungBis && rnSpurVon(g.x) == rnSpur && ab >= 0 && ab < RN_KNAPP + 0.1f * rnTempo)
       g.extra = rnKnapp = true;
@@ -3977,17 +3660,16 @@ static RnAuto *rnNeuerGegner(int spur, int lang = RN_AUTO_H) {
   return nullptr;
 }
 
-// Neue Reihe: oft in der eigenen Spur, spaeter manchmal zwei nebeneinander. Bei
-// zwei Spuren kommt immer nur eins, und mit mehr Abstand: eine Spur bleibt frei.
+// New row of cars, one lane always stays free
 static void rnReihe(float t) {
   const int lang = t > RN_LASTER_AB && esp_random() % 100 < 18 ? RN_LASTER_H : RN_AUTO_H;
   const float y = -lang - 4;
   int darf[RN_SPUREN], n = 0, spuren = 0;
   for (int k = 0; k < RN_SPUREN; k++) {
-    if (rnDrin(rnAlt, k) && rnDrin(rnNeu, k)) spuren++;    // die es vorher und nachher gibt
+    if (rnDrin(rnAlt, k) && rnDrin(rnNeu, k)) spuren++;
     if (rnGegnerDarf(k, y, lang)) darf[n++] = k;
   }
-  if (!n) { rnBisNeu = 30; return; }                       // vor einer Engstelle: gleich noch einmal
+  if (!n) { rnBisNeu = 30; return; }
   int i = esp_random() % n;
   if (esp_random() % 2) for (int j = 0; j < n; j++) if (darf[j] == rnSpur) i = j;
   RnAuto *g = rnNeuerGegner(darf[i], lang);
@@ -3997,14 +3679,13 @@ static void rnReihe(float t) {
   rnBisNeu = 140 + esp_random() % 80 + (paar ? 40 : 0) + (spuren < 3 ? 60 : 0) + lang - RN_AUTO_H;
 }
 
-static void rnPunkt(uint8_t n) {           // alle zehn Punkte ein Pling
+static void rnPunkt(uint8_t n) {           // a chime every ten points
   uint16_t vor = rnPunkte;
   rnPunkte += n;
   if (rnPunkte / 10 != vor / 10) tonSpielen(RENN_TON_PLING);
 }
 
-// von der Seite geschoben: eine Spur weiter in Richtung r (-1 links, 1 rechts),
-// aus der aeusseren Spur ins Gras, dann true
+// Pushed from the side: one lane further, true if it lands in the grass
 static bool rnSchieben(RnAuto &g, int r, float v) {
   int spur = rnSpurVon(g.x) + r;
   g.schub = true;
@@ -4017,8 +3698,7 @@ static bool rnSchieben(RnAuto &g, int r, float v) {
   return true;
 }
 
-// angefahren: rauscht zur Seite aus dem Bild. Aussen nach aussen, sonst weg vom
-// Stoss (r), bei r = 0 nach Zufall
+// Hit: the car flies off sideways
 static void rnRauschen(RnAuto &g, int r) {
   int spur = rnSpurVon(g.x);
   if (!rnGibt(spur - 1, g.y))      r = -1;
@@ -4031,11 +3711,10 @@ static void rnRauschen(RnAuto &g, int r) {
   g.zielX = r < 0 ? -RN_AUTO_B : LCD_B + RN_AUTO_B;
 }
 
-// Ein anderes Auto will die Spur wechseln: erst RN_WARN_MS blinken, dann hinueber.
-// Nur wo dort frei ist, und vor die eigene Nase nur mit Zeit zum Ausweichen.
+// Another car changes lanes: indicate first, only if there is room
 static bool rnWechselGeht(const RnAuto &g, float warten) {
   int ziel = rnSpurVon(g.x) + g.will;
-  const float v = RN_GEGNER_V * rnTempo, y = g.y + v * warten;   // dort faengt es an
+  const float v = RN_GEGNER_V * rnTempo, y = g.y + v * warten;
   if (ziel < 0 || ziel >= RN_SPUREN || !rnGegnerDarf(ziel, g.y, g.lang)) return false;
   if (ziel == rnSpur && (rnWechsel || rnPolDa || rnPolAb)) return false;
   if (y + g.lang > rnIchY - 6) return false;
@@ -4053,7 +3732,7 @@ static void rnWechsler(RnAuto &g, uint32_t jetzt, float dt) {
     g.zieht = false;
     g.will = g.blink = 0;
   } else if (g.will && !g.blink) {
-    if (!rnWechselGeht(g, RN_WARN_MS / 1000.0f)) g.will = -g.will;               // dann vielleicht zur anderen Seite
+    if (!rnWechselGeht(g, RN_WARN_MS / 1000.0f)) g.will = -g.will;
     if (!rnWechselGeht(g, RN_WARN_MS / 1000.0f)) { g.will = 0; return; }
     g.blink = g.will;
     g.blinkSeit = jetzt;
@@ -4064,7 +3743,7 @@ static void rnWechsler(RnAuto &g, uint32_t jetzt, float dt) {
   }
 }
 
-// Weiss beim Fahren: den Schild zuenden oder hupen
+// White: shield or horn
 static void rnSpezial() {
   uint32_t jetzt = millis();
   if (rnSchildHat) {
@@ -4076,7 +3755,7 @@ static void rnSpezial() {
   if (rnHupeSeit && jetzt - rnHupeSeit < RN_HUPE_MS) return;
   rnHupeSeit = jetzt | 1;
   if (!rnPolDa) tonSpielen(RENN_TON_HUPE);
-  RnAuto *vorn = nullptr;                  // das naechste vor einem in derselben Spur
+  RnAuto *vorn = nullptr;
   for (auto &g : rnGegner)
     if (g.da && !g.schub && !g.raus && !g.zieht && g.y > -g.lang / 2 && g.y + g.lang < rnIchY &&
         rnSpurVon(g.x) == rnSpur && (!vorn || g.y > vorn->y)) vorn = &g;
@@ -4098,12 +3777,11 @@ static void rennenTaste(uint8_t neu) {
   uint32_t jetzt = millis();
   if ((neu & beide) && rnPhase == RN_FAHREN && ((neu | tastenJetzt) & beide) == beide &&
       ((neu & beide) == beide || jetzt - rnLenkSeit < RN_PAAR_MS)) {
-    // die erste der beiden hat schon gelenkt: zurueck, dann springen
     if ((neu & beide) != beide && rnLenkWohin && !rnZwang) {
       int zurueck = rnSpur - rnLenkWohin;
       if (rnGibt(zurueck, rnIchY, RN_FREI)) rnSpur = zurueck;
       rnBlinker = 0;
-      if (rnKnapp) for (auto &g : rnGegner) if (rnSpurVon(g.x) == zurueck) g.extra = false;   // war kein Ausscheren
+      if (rnKnapp) for (auto &g : rnGegner) if (rnSpurVon(g.x) == zurueck) g.extra = false;
       rnKnapp = false;
     }
     rnLenkSeit = jetzt - 1000;
@@ -4119,8 +3797,7 @@ static void rennenTaste(uint8_t neu) {
   else if (neu & T_WEISS) { if (rnPhase == RN_FAHREN) rnSpezial(); else rennenLenken(0); }
 }
 
-// Naechstes Stueck Strasse aussuchen: andere Spurzahl, je Seite hoechstens eine
-// Spur anders. Nach genug Punkten auch eine andere Umgebung.
+// Pick the next stretch of road
 static void rnStueckWaehlen() {
   uint8_t v[16], b[16];
   int n = 0;
@@ -4140,7 +3817,7 @@ static void rnStueckWaehlen() {
   rnWechsel = true;
 }
 
-// ein eigenes Auto weniger, danach blinkt das naechste; false = es war das letzte
+// one car less, false = that was the last
 static bool rnAutoWeg(uint32_t jetzt) {
   if (rnLeben) rnLeben--;
   rnKnapp = false;
@@ -4150,7 +3827,7 @@ static bool rnAutoWeg(uint32_t jetzt) {
   return true;
 }
 
-// Unfall, der nicht der letzte war: Stern an der Stelle, der Ring blinkt kurz rot
+// crash, but not the last one
 static void rnBlitzLos(uint32_t jetzt, int x, int y) {
   rnBlitzBis = jetzt + RN_BLITZ_MS;
   rnBlitzX = x;
@@ -4159,7 +3836,7 @@ static void rnBlitzLos(uint32_t jetzt, int x, int y) {
 }
 
 static void rnPolizeiLos(uint32_t jetzt) {
-  rnPolBis = jetzt + RN_POL_MS;            // ist sie schon da, dauert es nur laenger
+  rnPolBis = jetzt + RN_POL_MS;
   rennPolizei = 1;
   tonSpielen(RENN_TON_POLIZEI);
   if (rnPolDa) return;
@@ -4168,19 +3845,19 @@ static void rnPolizeiLos(uint32_t jetzt) {
   rnPolY = LCD_H + 4;
 }
 
-// Strecke, Dinge am Rand und Fund rutschen d Zeilen weiter
+// Move road, roadside and items down by d rows
 static void rnStreckeWeiter(uint32_t jetzt, int d) {
   if (rnWechsel) {
     int vor = rnKeilY;
     rnKeilY += d;
-    for (int s = 0; s < 2; s++) {                          // Schilder, wo eine Spur wegfaellt
+    for (int s = 0; s < 2; s++) {
       if (s ? rnNeu.bis >= rnAlt.bis : rnNeu.von <= rnAlt.von) continue;
       for (int o = 220; o <= 400; o += 180)
         if (vor + o < -12 && rnKeilY + o >= -12) rnDingSetzen(rnKeilY + o, s, RD_SCHILD);
     }
-    if (vor < RN_ICH_Y && rnKeilY >= RN_ICH_Y)             // das Wetter wechselt mit der Umgebung, manchmal auch so
+    if (vor < RN_ICH_Y && rnKeilY >= RN_ICH_Y)
       rnWetterOffen = rnNeu.umg != rnAlt.umg || esp_random() % 100 < 35;
-    if (vor - RN_KEIL >= LCD_H) {                          // unten hinaus und fertig gemalt
+    if (vor - RN_KEIL >= LCD_H) {
       rnAlt = rnNeu;
       rnWechsel = false;
       if (rnWetterOffen) rnWetterWahl();
@@ -4196,7 +3873,7 @@ static void rnStreckeWeiter(uint32_t jetzt, int d) {
   if (rnFundDa) { rnFundY += d; return; }
   if ((int32_t)(jetzt - rnFundAb) < 0 || rnFundGemalt) return;
   int k = esp_random() % RN_SPUREN;
-  if (!rnDrin(rnAlt, k) || !rnDrin(rnNeu, k)) return;      // im naechsten Bild noch einmal
+  if (!rnDrin(rnAlt, k) || !rnDrin(rnNeu, k)) return;
   uint8_t z = esp_random() % 100;
   bool trocken = rnAlt.umg == RN_WUESTE || rnAlt.umg == RN_TUNNEL;
   rnFundArt = z < 18 ? RF_SCHUTZ : z < 34 && rnLeben < RN_LEBEN ? RF_AUTO : z < 55 ? RF_RAMPE
@@ -4220,7 +3897,7 @@ static void rennenUpdate() {
     if (z == rnZahl) return;
     rnZahl = z;
     rennZahl = z;
-    rnGrund(70, 84, 100, 92);              // alte Zahl weg
+    rnGrund(70, 84, 100, 92);
     if (z) {
       char t[2] = { (char)('0' + z), 0 };
       textMitte(t, MITTE_X, 165, &FreeSansBold24pt7b, ST77XX_WHITE, 2);
@@ -4237,48 +3914,48 @@ static void rennenUpdate() {
     return;
   }
   if (rnPhase != RN_FAHREN) return;
-  struct Kappe {                                             // im Nebel oben nichts malen, danach wieder ueberall
+  struct Kappe {
     ~Kappe() { tft.kappe = 0; }
   } kappe;
 
-  // bewegen
+  // move
   float t = (jetzt - rnFahrSeit) / 1000.0f;
   rnTempo = min(RN_TEMPO_MAX, RN_TEMPO0 + RN_TEMPO_PLUS * t);
   rennTempo = (uint8_t)(255 * (rnTempo - RN_TEMPO0) / (RN_TEMPO_MAX - RN_TEMPO0));
   float dy = rnTempo * dt, dg = dy * RN_GEGNER_V;
   int weg = (int)rnWeg;
   rnWeg += dy;
-  weg = (int)rnWeg - weg;                                    // ganze Zeilen, um die alles nach unten rutscht
+  weg = (int)rnWeg - weg;
   if (rnWeg >= RN_MUSTER) rnWeg -= RN_MUSTER;
   rnStreckeWeiter(jetzt, weg);
 
   for (auto &g : rnGegner) {
     if (!g.da) continue;
-    g.y += g.raus && !g.schub ? dy : dg;                     // im Gras steht es, die Strasse zieht es mit
+    g.y += g.raus && !g.schub ? dy : dg;
     if (g.schub) {
       float s = g.vs * dt;
       if (fabsf(g.zielX - g.x) > s) { g.x += g.zielX > g.x ? s : -s; continue; }
       g.x = g.zielX;
       g.schub = false;
-      if (g.x < 0 || g.x > LCD_B) g.da = false;              // weggerauscht
+      if (g.x < 0 || g.x > LCD_B) g.da = false;
     } else if (!g.raus) {
       rnWechsler(g, jetzt, dt);
-      int k = rnSpurVon(g.x);                                // die Spur ist zu Ende: ab ins Gras, zaehlt nichts
+      int k = rnSpurVon(g.x);
       if (!rnGibt(k, g.y, 0, g.lang)) rnSchieben(g, k < rnNeu.von ? -1 : 1, RN_SCHUB_V);
     }
   }
 
-  if (!rnGibt(rnSpur, rnIchY, RN_FREI)) {                    // die eigene Spur hoert auf: hinueber lenken
+  if (!rnGibt(rnSpur, rnIchY, RN_FREI)) {
     int vor = rnSpur;
     rnSpur = constrain(rnSpur, max(rnAlt.von, rnNeu.von), min(rnAlt.bis, rnNeu.bis));
     rnBlinkerAn(rnSpur > vor ? 1 : -1);
     rnZwang = true;
   }
   float ziel = rnSpurX(rnSpur), schritt = RN_LENK_V * dt, ichVor = rnIchX;
-  int lenkt = ziel > rnIchX ? 1 : ziel < rnIchX ? -1 : 0;    // Spurwechsel: wohin
+  int lenkt = ziel > rnIchX ? 1 : ziel < rnIchX ? -1 : 0;    // lane change
   if (fabsf(ziel - rnIchX) <= schritt) rnIchX = ziel;
   else rnIchX += ziel > rnIchX ? schritt : -schritt;
-  if (rnKnapp && rnIchX == ziel) {                           // knapp vorbei und nichts passiert
+  if (rnKnapp && rnIchX == ziel) {
     rnKnapp = false;
     rnPunkt(1);
     rnGelbBis = jetzt + 600;
@@ -4288,14 +3965,14 @@ static void rennenUpdate() {
     if (rnIchX == ziel) rnZwang = false;
   }
   bool jagd = rnPolDa && (int32_t)(rnPolBis - jetzt) > 0;
-  float zy = jagd ? RN_ICH_Y - RN_POL_VOR : RN_ICH_Y, sy = 140 * dt;   // vor der Polizei weiter vorn
+  float zy = jagd ? RN_ICH_Y - RN_POL_VOR : RN_ICH_Y, sy = 140 * dt;
   if (fabsf(zy - rnIchY) <= sy) rnIchY = zy;
   else rnIchY += zy > rnIchY ? sy : -sy;
 
-  rnBisNeu -= dg;                          // neue Autos
+  rnBisNeu -= dg;                          // new cars
   if (rnBisNeu <= 0) rnReihe(t);
 
-  // in der Luft? Solange unten ein Auto ist, geht es nicht hinunter
+  // stay in the air while a car is below
   if (rnSprungBis) {
     bool unten = false;
     for (auto &g : rnGegner) {
@@ -4312,7 +3989,7 @@ static void rennenUpdate() {
   }
   const bool luft = rnSprungBis != 0;
 
-  // ueberholt, geschoben, aufgefahren
+  // overtaken, pushed, hit
   bool bumm = false, blinkt = (int32_t)(rnBlinkBis - jetzt) > 0;
   bool schutz = (int32_t)(rnSchutzBis - jetzt) > 0, schon = (int32_t)(rnSchonBis - jetzt) > 0;
   int bx = 0, by = 0, raus = 0;
@@ -4320,24 +3997,24 @@ static void rennenUpdate() {
     if (!g.da || g.schub || g.raus) continue;
     if (!g.gezaehlt && g.y > rnIchY + RN_AUTO_H) { g.gezaehlt = true; rnPunkt(1); }
     if (luft) continue;
-    float ax = fabsf(g.x - rnIchX), px = RN_AUTO_B - 6 - ax;                    // so tief stecken beide
-    float py = min(g.y + g.lang, rnIchY + RN_AUTO_H) - 4 - (max(g.y, rnIchY) + 3);       // ineinander: quer, laengs
+    float ax = fabsf(g.x - rnIchX), px = RN_AUTO_B - 6 - ax;
+    float py = min(g.y + g.lang, rnIchY + RN_AUTO_H) - 4 - (max(g.y, rnIchY) + 3);       // overlap: across, along
     if (px <= 0 || py <= 0) continue;
     int r = ax > 2 ? (g.x > rnIchX ? 1 : -1) : 0;
-    if (schon) {                                             // gerade hinueber gelenkt: es weicht aus
+    if (schon) {
       rnSchieben(g, r ? r : lenkt ? lenkt : 1, RN_SCHUB_V);
       continue;
     }
-    // von der Seite: man wechselt gerade die Spur zu ihm hin und ist laengs schon gut neben ihm
+    // from the side: you are changing lanes towards it
     if (lenkt && (g.x - ichVor) * lenkt > 0 && py > min(px, 12.0f)) {
       if (rnSchieben(g, lenkt, RN_SCHUB_V)) raus++;
       continue;
     }
-    if (g.zieht && !lenkt) { rnSchieben(g, r ? r : 1, RN_SCHUB_V); continue; }   // es ist einem hineingefahren
-    if (schutz) { rnPunkt(1); rnRauschen(g, r); continue; }  // mit Schild einfach durch
+    if (g.zieht && !lenkt) { rnSchieben(g, r ? r : 1, RN_SCHUB_V); continue; }
+    if (schutz) { rnPunkt(1); rnRauschen(g, r); continue; }
     bx = ((int)g.x + (int)rnIchX) / 2;
     by = (max((int)g.y, (int)rnIchY) + min((int)g.y + g.lang, (int)rnIchY + RN_AUTO_H)) / 2;
-    if (blinkt || rnAutoWeg(jetzt)) {                        // es rauscht weg, danach kommt die Polizei
+    if (blinkt || rnAutoWeg(jetzt)) {
       rnRauschen(g, r);
       rnBlitzLos(jetzt, bx, by);
       if (!rnPolAb) rnPolAb = (jetzt + RN_POL_WARTE) | 1;
@@ -4346,14 +4023,14 @@ static void rennenUpdate() {
     }
     bumm = true;
   }
-  for (auto &s : rnGegner) {                                 // ein geschobenes Auto nimmt das naechste mit
-    if (!s.da || !s.schub || s.raus) continue;               // (ein weggerauschtes fliegt drueber)
+  for (auto &s : rnGegner) {                                 // a pushed car takes the next one along
+    if (!s.da || !s.schub || s.raus) continue;
     for (auto &o : rnGegner)
       if (o.da && !o.schub && !o.raus && fabsf(s.x - o.x) < RN_AUTO_B - 2 && s.y < o.y + o.lang - 6 && o.y < s.y + s.lang - 6 &&
           rnSchieben(o, s.zielX > s.x ? 1 : -1, s.vs)) raus++;
   }
-  if (raus) {                                                // im Gras: zaehlt doppelt, und die Polizei kommt
-    rnPunkte += 2 * raus;                                    // ohne Pling, gleich kommt die Sirene
+  if (raus) {                                                // in the grass: counts double and the police comes
+    rnPunkte += 2 * raus;
     rnPolAb = jetzt | 1;
   }
   if (rnPolAb && (int32_t)(jetzt - rnPolAb) >= 0) {
@@ -4361,7 +4038,7 @@ static void rennenUpdate() {
     rnPolizeiLos(jetzt);
   }
 
-  // etwas eingesammelt oder drueber gefahren?
+  // items
   const int fh = RN_FUND_MASS[rnFundArt][1];
   if (rnFundDa && !rnFundFertig && !luft && fabsf(rnFundX - rnIchX) < 22 && rnFundY + fh > rnIchY && rnFundY - fh < rnIchY + RN_AUTO_H - 10) {
     if (rnFundArt == RF_RAMPE) {
@@ -4379,15 +4056,15 @@ static void rennenUpdate() {
       if (rnFundArt == RF_STERN) rnPunkte += RN_FUND_STERN;
       if (rnFundArt == RF_AUTO && rnLeben < RN_LEBEN) rnLeben++;
       if (rnFundArt == RF_SCHUTZ) rnSchildHat = true;
-      if (!rnPolDa) tonSpielen(RENN_TON_PLING);              // die Sirene nicht abschneiden
+      if (!rnPolDa) tonSpielen(RENN_TON_PLING);
     }
   }
   if (rnFundDa && rnFundY - fh > LCD_H) rnFundDa = false;
-  if (rnFundDa) rnFundAb = jetzt + 3500;                     // der naechste so lange, nachdem dieser weg ist
+  if (rnFundDa) rnFundAb = jetzt + 3500;
   rnTeileWeiter(jetzt, dt);
 
-  // Polizei: lenkt hinterher, rueckt in derselben Spur auf, raeumt ab, was ihr im Weg ist
-  if (rnPolDa && (int32_t)(rnPolBis - jetzt) <= 0) {         // vorbei: sie faellt zurueck
+  // police: follows and catches up in the same lane
+  if (rnPolDa && (int32_t)(rnPolBis - jetzt) <= 0) {
     rennPolizei = 0;
     rnPolY += 200 * dt;
     if (rnPolY > LCD_H) rnPolDa = false;
@@ -4396,12 +4073,12 @@ static void rennenUpdate() {
     if (fabsf(rnIchX - rnPolX) <= s) rnPolX = rnIchX;
     else rnPolX += rnIchX > rnPolX ? s : -s;
     bool hinter = fabsf(rnIchX - rnPolX) < 14;
-    if (rnPolY > RN_POL_Y) rnPolY = max((float)RN_POL_Y, rnPolY - 160 * dt);   // kommt von hinten ins Bild
+    if (rnPolY > RN_POL_Y) rnPolY = max((float)RN_POL_Y, rnPolY - 160 * dt);
     else if (hinter)       rnPolY -= RN_POL_NAH_V * dt;
     else                   rnPolY = min((float)RN_POL_Y, rnPolY + 2 * RN_POL_NAH_V * dt);
     if (rnPolY <= fang) {
       rnPolY = fang;
-      if (hinter && !blinkt && !schutz && !luft) {                    // eingeholt: ein Auto weg, sie laesst ab
+      if (hinter && !blinkt && !schutz && !luft) {                    // caught: one car less
         rnPolBis = jetzt;
         rnPolAb = 0;
         bx = (int)rnIchX;
@@ -4416,9 +4093,9 @@ static void rennenUpdate() {
       if (g.da && !g.schub && !g.raus && fabsf(g.x - rnPolX) < RN_AUTO_B - 4 && g.y < rnPolY + RN_AUTO_H - 6 && rnPolY < g.y + g.lang - 6)
         rnRauschen(g, g.x > rnPolX ? 1 : -1);
 
-  // malen: erst alles Alte weg, dann Strasse, Pfeile, Dinge, Autos, Rauch und Regen, Zahl
+  // draw: erase first, then road, items, cars, weather, score
   const bool nebel = rnWetter == RW_NEBEL;
-  static uint16_t nebelVor = 0;                              // Farbe des Streifens, bei Nacht dunkler
+  static uint16_t nebelVor = 0;
   if (nebel != rnNebelDa || (nebel && nebelVor != rnNebelFarbe())) {
     nebelVor = rnNebelFarbe();
     if (nebel) tft.fillRect(0, 0, LCD_B, RN_NEBEL_H, rnNebelFarbe());
@@ -4438,11 +4115,11 @@ static void rennenUpdate() {
     rnPolGemalt = false;
   }
   bool stern = !bumm && (int32_t)(rnBlitzBis - jetzt) > 0;
-  if (rnBlitzGemalt && (!stern || rnBlitzX != rnBlitzGx || rnBlitzY != rnBlitzGy)) {   // Autos und Baeume kommen gleich neu
+  if (rnBlitzGemalt && (!stern || rnBlitzX != rnBlitzGx || rnBlitzY != rnBlitzGy)) {
     rnGrund(rnBlitzGx - 33, rnBlitzGy - 33, 67, 67);
     rnBlitzGemalt = false;
   }
-  bool ichDa = bumm || !blinkt || (jetzt / 100) % 2;         // blinkt nach dem Auffahren
+  bool ichDa = bumm || !blinkt || (jetzt / 100) % 2;
   if (rnIchGemalt && (!ichDa || luft || rnKasten.h != RN_AUTO_H || (int)rnIchX != rnIchGx || (int)rnIchY != rnIchGy)) {
     rnGrund(rnKasten.x, rnKasten.y, rnKasten.b, rnKasten.h);
     rnIchGemalt = false;
@@ -4501,7 +4178,7 @@ static void rennenUpdate() {
   if (ichDa) {
     rnIchGx = (int)rnIchX;
     rnIchGy = (int)rnIchY;
-    int h = 0;                                               // im Sprung: hoeher, der Schatten daneben
+    int h = 0;
     if (luft) {
       float auf = min(1.0f, (jetzt - rnSprungSeit) / 150.0f), ab = min(1.0f, (rnSprungBis - jetzt) / 150.0f);
       h = (int)(RN_SPRUNG_H * min(auf, ab));
@@ -4510,11 +4187,11 @@ static void rennenUpdate() {
     const int l = rnIchGx - RN_AUTO_B / 2, o = rnIchGy - h;
     rnKasten = { (int16_t)l, (int16_t)o, (int16_t)(RN_AUTO_B + h / 2), (int16_t)(RN_AUTO_H + h + h / 2) };
     rnAuto(rnIchGx, o, rnFarbe(255), true, ((jetzt - rnBlinkerSeit) / RN_BLINKER_T) % 2 == 0 ? rnBlinker : 0);
-    if (rnHupeSeit && jetzt - rnHupeSeit < 400 && (jetzt / 80) % 2) {        // Lichthupe
+    if (rnHupeSeit && jetzt - rnHupeSeit < 400 && (jetzt / 80) % 2) {
       tft.fillRoundRect(l + 3, o, 9, 8, 3, ST77XX_WHITE);
       tft.fillRoundRect(l + 18, o, 9, 8, 3, ST77XX_WHITE);
     }
-    uint32_t noch = schutz ? rnSchutzBis - jetzt : 0;        // Schild: heller Rahmen, blinkt zum Schluss
+    uint32_t noch = schutz ? rnSchutzBis - jetzt : 0;
     if (noch > 1500 || (noch / 150) % 2)
       for (int k = 0; k < 3; k++)
         tft.drawRoundRect(l + k, o + k, RN_AUTO_B - 2 * k, RN_AUTO_H - 2 * k, 8 - k, rgb565(90, 220, 255));
@@ -4544,23 +4221,17 @@ static void rennenUpdate() {
   }
 }
 
-// ------------------------------------------------------------ Abrissspiel
+// ---- Castle game
 #include "burg.h"
 
-// ------------------------------------------------------------ Steinespiel
+// ---- Falling blocks
 #include "steine.h"
 #include "lava.h"
 #include "feuer.h"
 
-// ------------------------------------ Letzte Taetigkeit: Start und Standby
-// Nach dem Einschalten und nach dem Standby geht es dort weiter, wo zuletzt etwas
-// geschah: beim Spiel (seine Tafel, es faengt von vorn an) oder beim Album. Liegt
-// beim Einschalten eine Karte auf, gilt die Karte.
-// Der Merker "zuletzt" im NVS wechselt zum Spiel, wenn eins aufgeht, und zur Musik,
-// wenn welche laeuft, am Bild etwas ausgesucht oder ein Spiel von Hand beendet wird
-// (musikMerken). Musikkarte abnehmen, Pause und Standby lassen ihn stehen.
-// Limits und Ruhezeit gehen vor: dann kommt der Player.
-static bool spielTafel() {                 // steht das Spiel noch auf seiner Tafel?
+// ---- Last activity
+// After power-on and standby, continue with the last game or album (NVS "zuletzt")
+static bool spielTafel() {
   return anzeige == ANZ_RENNEN ? rnPhase == RN_BEREIT : anzeige == ANZ_BURG ? bgPhase == BG_TAFEL
        : anzeige == ANZ_STEINE ? tsPhase == TS_TAFEL : spielPhase == Merkspiel::AUS;
 }
@@ -4573,8 +4244,7 @@ static void zuletztSetzen(uint8_t s) {
 
 static void musikMerken() { zuletztSetzen(SPIEL_KEINS); }
 
-// Das letzte Spiel wieder zeigen; false = es war keins, oder es darf gerade nicht.
-// Im Ruhemodus bleibt die Box beim Einschalten dunkel, wecken darf man sie.
+// Show the last game again, false = none or not allowed
 static bool spielWieder(bool start) {
   if (!spielZuletzt || debugAn || (start && ruheModus) || spielGesperrt() || sperrGrund() != FREI) return false;
   logbuch.printf("%s: back in the game (%u)\n", start ? "Start" : "Standby", spielZuletzt);
@@ -4586,14 +4256,13 @@ static bool spielWieder(bool start) {
   return imSpiel();
 }
 
-// Taste oder Finger auf Uhr oder dunklem Bild
+// Button or touch on the clock or a dark screen
 static void ausStandby() {
   if ((anzeige == ANZ_IDLE || anzeige == ANZ_AUS) && spielWieder(false)) return;
   zeigePlayer();
 }
 
-// Spielkarte abgenommen: Runde vorbei, Standby. Eine Taste bringt die
-// Starttafel zurueck (ausStandby). Das Merkspiel beendet licht.h, sobald sein Bild weg ist.
+// Game card removed: standby
 static void spielKarteWeg() {
   if (!spielTafel()) {
     if (anzeige == ANZ_RENNEN)      zeigeRennen();
@@ -4603,14 +4272,14 @@ static void spielKarteWeg() {
   spielPause();
 }
 
-// Lavalampe, Lagerfeuer oder neue Karte abgenommen: Standby. Laeuft Musik, zeigt das Bild sie
+// Lava lamp, campfire or new card removed: standby
 static void inStandby() {
   logbuch.println("Card removed: standby");
-  anzeige = ANZ_IDLE;                      // sonst laesst zeigePlayer() bei der Webseite das Bild stehen
+  anzeige = ANZ_IDLE;
   if (zustand == LAEUFT) zeigePlayer(); else spielPause();
 }
 
-// Im Spiel lange nichts gedrueckt: gleich in den Standby, nicht erst zum Album
+// No input in a game for a long time: standby
 static void spielPause() {
   struct tm t;
   if (ruheModus) displayAus(true);
@@ -4618,24 +4287,19 @@ static void spielPause() {
   else zeigePlayer();
 }
 
-static void spielMerken() {                // je Durchlauf von loop()
-  if (animLaeuft()) return;                // der Raketenstart laesst den Merker stehen
+static void spielMerken() {
+  if (animLaeuft()) return;
   if (!imSpiel()) {
     spielVonSelbst = false;
     if (zustand == LAEUFT) musikMerken();
     return;
   }
-  // die Uhr kommt erst nach dem Start: ist doch Ruhezeit, geht die Tafel wieder zu
   if (spielVonSelbst && sperreAktiv && spielTafel()) { zeigePlayer(); return; }
   zuletztSetzen(anzeige == ANZ_RENNEN ? SPIEL_RENNEN : anzeige == ANZ_BURG ? SPIEL_BURG : anzeige == ANZ_STEINE ? SPIEL_STEINE : SPIEL_MERK);
 }
 
-// --------------------------------------------------------------- Ganz aus
-// Der Metalltaster schaltet alles ab: Ton, Bild, Licht, WLAN und das Feld
-// des Kartenlesers. Nur der Taster wird noch abgefragt. Der naechste Druck
-// startet die Box neu, sie steht dann wieder bei Album, Titel und
-// Lautstaerke von vorher. Der Merker ueberlebt den Neustart, aber keinen
-// gezogenen Stecker.
+// ---- Off
+// Everything off, only the metal button is polled. The next press restarts the box.
 #define STAND_MAGIC 0x53524B31
 RTC_NOINIT_ATTR static uint32_t standMagic;
 RTC_NOINIT_ATTR static uint8_t  standAlbum, standTitel, standVol;
@@ -4648,7 +4312,7 @@ static void ganzAus() {
   stelleMerken();
   stellenSchreiben();
   audioStop();
-  i2s_stop(I2S_NUM_0);                     // ohne Takt schaltet der Verstaerker ab
+  i2s_stop(I2S_NUM_0);
   if (statDirty) statSchreiben();
   standAlbum = albumCur;
   standTitel = cur;
@@ -4670,15 +4334,15 @@ static void ganzAus() {
   }
   setCpuFrequencyMhz(80);
 
-  while (tastenJetzt) { feedLoopWDT(); delay(20); }   // erst loslassen
+  while (tastenJetzt) { feedLoopWDT(); delay(20); }
   while (!(tastenJetzt & T_METALL)) { feedLoopWDT(); delay(20); }
   logbuch.println("Metal button: on");
-  lichtModus = LICHT_BOGEN;                // leuchtet schon waehrend des Neustarts
+  lichtModus = LICHT_BOGEN;
   delay(350);
   esp_restart();
 }
 
-// ------------------------------------------------------------------ Web
+// ---- Web
 static const char *zustandTxt() {
   return zustand == LAEUFT ? "laeuft" : zustand == PAUSE ? "pause" : "bereit";
 }
@@ -4728,18 +4392,18 @@ static void statusJson(JsonDocument &doc) {
   au["info"]    = audioInfo;
   doc["sperre"]     = sperreAktiv;
   doc["heuteMin"]   = heuteSek() / 60;
-  doc["spielMin"]   = spielHeuteSek() / 60;     // heute gespielt (Merkspiel, Rennen)
+  doc["spielMin"]   = spielHeuteSek() / 60;
   doc["spielSperre"] = spielGesperrt();
   doc["idle"]       = anzeige == ANZ_IDLE;
   doc["lampe"]      = lampeAn ? lampeStufe : 0;
-  JsonObject ls = doc["lampeSet"].to<JsonObject>();   // gilt auch, wenn sie aus ist
+  JsonObject ls = doc["lampeSet"].to<JsonObject>();
   char lHex[8];
   snprintf(lHex, sizeof(lHex), "%02x%02x%02x", lampeRgb[0], lampeRgb[1], lampeRgb[2]);
   ls["rgb"]    = lHex;
   ls["effekt"] = lampeEffekt;
   ls["ring"]   = (bool)lampeRing;
   ls["kuppel"] = (bool)lampeKuppel;
-  ls["rest"]   = lampeAn && lampeBis ? (uint32_t)(max((int32_t)(lampeBis - millis()), (int32_t)0) + 59999) / 60000 : 0;   // Minuten bis aus
+  ls["rest"]   = lampeAn && lampeBis ? (uint32_t)(max((int32_t)(lampeBis - millis()), (int32_t)0) + 59999) / 60000 : 0;
   doc["lava"]       = anzeige == ANZ_LAVA ? lavaStufe : 0;
   doc["lavaFarbe"]  = lavaFarbe;
   doc["feuer"]      = anzeige == ANZ_FEUER ? feuerStufe : 0;
@@ -4761,7 +4425,7 @@ static void statusJson(JsonDocument &doc) {
   doc["schlaf"]     = schlafModus;
   doc["ruhe"]       = ruheModus;
   doc["laufSek"]    = millis() / 1000;
-  if (sdOk) {                              // Platz auf der Karte in KB
+  if (sdOk) {                              // space on the card in KB
     doc["sdGesamtKB"] = (uint32_t)(SD.totalBytes() / 1024);
     doc["sdFreiKB"]   = (uint32_t)((SD.totalBytes() - SD.usedBytes()) / 1024);
   }
@@ -4840,7 +4504,7 @@ static void cfgJson(JsonDocument &doc) {
   doc["ruhe"]         = ruheModus ? 1 : 0;
 }
 
-// Formularfeld als Zahl; false bei Fehlen oder Unsinn ("abc", "12x")
+// Form field as a number, false if missing or invalid
 static bool argZahl(const char *name, float *out) {
   if (!server.hasArg(name)) return false;
   String s = server.arg(name);
@@ -4856,8 +4520,7 @@ static void handleCmd() {
   String was = server.arg("do");
   int n = server.hasArg("n") ? server.arg("n").toInt() : -1;
   const char *sperrTxt = sperreAktiv == SPERRE_TAG ? "Daily limit reached" : "Quiet hours";
-  // Im Ruhemodus weckt die Webseite das dunkle Bild nicht - ausser sie
-  // drueckt selbst eine Taste oder tippt aufs Bild (taste, tipp).
+  // In quiet mode the web page does not wake the display, except for taste and tipp
   Still still(was != "taste" && was != "tipp");
 
   if (was == "toggle") {
@@ -4879,7 +4542,7 @@ static void handleCmd() {
   } else if (was == "vol") {
     if (n < 0 || n > 12) { sendeFehler(400, "vol 0..12"); return; }
     volSetzen(n);
-  } else if (was == "volsperre") {         // an=1/0, ohne an: umschalten
+  } else if (was == "volsperre") {         // an=1/0, without: toggle
     volGesperrt = server.hasArg("an") ? server.arg("an") == "1" : !volGesperrt;
     logbuch.printf("Volume on the box %s\n", volGesperrt ? "locked" : "unlocked");
   } else if (was == "album") {
@@ -4892,7 +4555,7 @@ static void handleCmd() {
     if (n < 0 || n >= trackCount) { sendeFehler(400, "unknown track"); return; }
     musikMerken();
     waehleTrack(n);
-  } else if (was == "karte") {             // Karte (zuletzt gelesene oder uid=) bekommt eine Aufgabe
+  } else if (was == "karte") {             // give a card (last read or uid=) a job
     String u = server.hasArg("uid") ? server.arg("uid") : String(nfcUidTxt);
     int art = -1;
     for (int i = 0; i < KARTE_ARTEN; i++) if (server.arg("art") == KARTEN_NAME[i]) art = i;
@@ -4901,35 +4564,35 @@ static void handleCmd() {
     kartenSetzen(u.c_str(), art);
     if (art < KARTE_ARTEN && (kartenArt(u.c_str()) != art || !karteBekannt(u.c_str()))) { sendeFehler(409, "no room for another control card"); return; }
     logbuch.printf("Card %s: %s\n", u.c_str(), art == KARTE_ARTEN ? "forgotten" : KARTEN_NAME[art]);
-    if (anzeige == ANZ_NEU && nfcLiegtAuf && u == nfcUidTxt && karteBekannt(nfcUidTxt)) nfcKarte();   // legt sofort los
-  } else if (was == "figur") {             // Karte (zuletzt gelesene oder uid=) wird Figur fuer alben=A0001,A0003 (leer = keine)
+    if (anzeige == ANZ_NEU && nfcLiegtAuf && u == nfcUidTxt && karteBekannt(nfcUidTxt)) nfcKarte();
+  } else if (was == "figur") {             // turn a card into a figure for alben=A0001,A0003 (empty = none)
     String u = server.hasArg("uid") ? server.arg("uid") : String(nfcUidTxt);
     if (!u.length() || u.length() > 15) { sendeFehler(400, "card missing"); return; }
     String a = server.arg("alben");
     uint32_t m = 0;
     for (int i = 0; i < (int)a.length(); i++)
       if (a[i] == 'A') { int n = atoi(a.c_str() + i + 1); if (n >= 1 && n <= 32) m |= 1u << (n - 1); }
-    if (m) kartenSetzen(u.c_str(), KARTE_ARTEN);   // eine Figur ist immer Musik, kein eigener Eintrag
+    if (m) kartenSetzen(u.c_str(), KARTE_ARTEN);
     figurSetzen(u.c_str(), m);
     if (figurAlben(u.c_str()) != m) { sendeFehler(409, "no room for another figure"); return; }
     logbuch.printf("Figure %s: %s\n", u.c_str(), a.c_str());
     if (m && anzeige == ANZ_NEU && nfcLiegtAuf && u == nfcUidTxt) nfcKarte();
-  } else if (was == "auflegen") {          // Karte uid= auflegen, ohne dass es sie geben muss
+  } else if (was == "auflegen") {          // simulate card uid=
     String u = server.arg("uid");
     bool gut = u.length() >= 4 && u.length() <= 15;
     for (int i = 0; i < (int)u.length(); i++) gut = gut && ((u[i] >= '0' && u[i] <= '9') || (u[i] >= 'A' && u[i] <= 'F'));
     if (!gut) { sendeFehler(400, "card missing"); return; }
     if (animLaeuft()) { sendeFehler(409, "The rocket is taking off right now"); return; }
     nfcMelde(NFC_KARTE, u.c_str(), true);
-    nfcUpdate();                           // wirkt sofort, die Antwort zeigt es schon
+    nfcUpdate();
     uint8_t art = kartenArt(u.c_str());
-    if (!karteBekannt(u.c_str())) art = KARTE_WETTER;                  // neu: zeigt nur die Meldung
+    if (!karteBekannt(u.c_str())) art = KARTE_WETTER;
     if (!debugAn && art == KARTE_MUSIK && zustand != LAEUFT) { sendeFehler(409, trackCount ? sperrTxt : "no tracks"); return; }
     if (!debugAn && art != KARTE_MUSIK && art != KARTE_WETTER && art != KARTE_LAVA && art != KARTE_FEUER && !imSpiel()) { sendeFehler(409, "No play time left today"); return; }
-  } else if (was == "abnehmen") {          // nur die von der Webseite, eine echte liegt ja da
+  } else if (was == "abnehmen") {
     if (nfcLiegtAuf && !nfcWeb) { sendeFehler(409, "The real card is on the rocket"); return; }
     if (nfcLiegtAuf) { nfcMelde(NFC_WEG, "", true); nfcUpdate(); }
-  } else if (was == "lampe" || was == "lava" || was == "feuer") {   // an=1/0, n = 1..10, bei lava und feuer farbe=0..3, bei feuer ton=0/1
+  } else if (was == "lampe" || was == "lava" || was == "feuer") {   // an=1/0, n = 1..10, farbe=0..3 for lava and feuer, ton=0/1 for feuer
     int an = server.hasArg("an") ? server.arg("an").toInt() : -1;
     int farbe = server.hasArg("farbe") ? server.arg("farbe").toInt() : -1;
     if (server.hasArg("n") && (n < 1 || n > LAMPE_STUFEN)) { sendeFehler(400, "Brightness 1..10"); return; }
@@ -4938,8 +4601,8 @@ static void handleCmd() {
     if (was == "lava") lavaWeb(an, n, farbe);
     else if (was == "feuer") feuerWeb(an, n, farbe, server.hasArg("ton") ? server.arg("ton").toInt() == 1 : -1);
     else {
-      // dazu: rgb=RRGGBB, effekt=0..3 (fest, atmen, Farbwechsel, Kerze), ring=0/1,
-      // kuppel=0/1, min=0..240 (geht von selbst aus, 0 = bleibt an)
+      // also: rgb=RRGGBB, effekt=0..3 (steady, breathe, color change, candle), ring=0/1,
+      // kuppel=0/1, min=0..240 (timer, 0 = stays on)
       uint8_t rgb[3] = { lampeRgb[0], lampeRgb[1], lampeRgb[2] };
       if (server.hasArg("rgb")) {
         String h = server.arg("rgb");
@@ -4965,18 +4628,18 @@ static void handleCmd() {
       if (n > 0) lampeStufe = n;
       if (minuten >= 0 && lampeAn) lampeBis = minuten ? (millis() + (uint32_t)minuten * 60000UL) | 1 : 0;
     }
-  } else if (was == "logloeschen") {       // Logbuch im Flash leeren
+  } else if (was == "logloeschen") {
     logbuchLoeschen();
-  } else if (was == "laufwerk") {          // Neustart als USB-Laufwerk
+  } else if (was == "laufwerk") {          // restart as USB drive
     logbuch.println("Web: restarting as a USB drive");
     laufwerkWunsch = LAUFWERK_MAGIC;
     server.send(200, "application/json", "{}");
     delay(200);
     if (statDirty) statSchreiben();
     esp_restart();
-  } else if (was == "taste") {             // Taster am Fuss druecken, n = Bits aus licht.h
+  } else if (was == "taste") {             // press foot buttons, n = bits from licht.h
     tasteSimulieren(n & 15, server.hasArg("ms") ? server.arg("ms").toInt() : 150);
-  } else if (was == "tipp") {              // Touch, x und y in Displaypunkten
+  } else if (was == "tipp") {              // touch, x and y in pixels
     gesteVerarbeiten({ G_TIPP, (int)server.arg("x").toInt(), (int)server.arg("y").toInt() });
   } else {
     sendeFehler(400, "unknown command"); return;
@@ -5008,7 +4671,7 @@ static void handleSettings() {
     Limits l = limits;
     if (server.hasArg("maxSpielMin"))  { ok &= argZahl("maxSpielMin", &v);  ok &= v >= 0 && v <= 1440; l.maxSpielMin  = (uint16_t)v; }
     if (server.hasArg("maxGesamtMin")) { ok &= argZahl("maxGesamtMin", &v); ok &= v >= 0 && v <= 1440; l.maxGesamtMin = (uint16_t)v; }
-    int ruheNeu = -1;                      // -1 = nicht mitgeschickt
+    int ruheNeu = -1;                      // -1 = not sent
     if (server.hasArg("ruhe")) { ok &= argZahl("ruhe", &v); ok &= v == 0 || v == 1; ruheNeu = (int)v; }
     if (!ok) { sendeFehler(400, "number not readable or outside 0..1440"); return; }
     const char *f = cfgPruefen(k);
@@ -5019,11 +4682,11 @@ static void handleSettings() {
     }
 
     bool ortNeu = k.lat != cfg.lat || k.lon != cfg.lon;
-    xSemaphoreTake(wetterMux, portMAX_DELAY);   // der Wetter-Task liest lat/lon
+    xSemaphoreTake(wetterMux, portMAX_DELAY);
     cfg = k;
     xSemaphoreGive(wetterMux);
     cfgSpeichern();
-    volSetzen(vol);                        // neuen Deckel sofort anwenden
+    volSetzen(vol);
     if (ortNeu && wetterTaskH) xTaskNotifyGive(wetterTaskH);
     if (ruheNeu >= 0) ruheSetzen(ruheNeu == 1);
     logbuch.println("Settings saved");
@@ -5050,7 +4713,7 @@ static void handleStats() {
     for (int j = 0; j < STAT_TAGE; j++) if (spielZeit.tag[j].datum == statistik.tag[i].datum) sp = spielZeit.tag[j].sek;
     o["spiel"] = sp / 60;
   }
-  for (int j = 0; j < STAT_TAGE; j++) {    // Tage, an denen nur gespielt wurde
+  for (int j = 0; j < STAT_TAGE; j++) {
     if (!spielZeit.tag[j].datum) continue;
     bool da = false;
     for (int i = 0; i < STAT_TAGE; i++) if (statistik.tag[i].datum == spielZeit.tag[j].datum) da = true;
@@ -5067,8 +4730,8 @@ static void handleStats() {
   }
   uint32_t hoerSek = 0;
   for (int a = 0; a < ALBUM_MAX; a++) if (statistik.albumName[a][0]) hoerSek += statistik.albumSek[a];
-  doc["hoerGesamtMin"]  = hoerSek / 60;             // alle Alben seit dem letzten Loeschen
-  doc["spielGesamtMin"] = spielZeit.gesamtSek / 60; // alle Spiele seit dem letzten Loeschen
+  doc["hoerGesamtMin"]  = hoerSek / 60;
+  doc["spielGesamtMin"] = spielZeit.gesamtSek / 60;
 
   JsonArray alben = doc["alben"].to<JsonArray>();
   uint32_t best = 0; int bestA = -1, bestT = 0;
@@ -5105,7 +4768,7 @@ static void handleStatsReset() {
   handleStats();
 }
 
-// Was gerade auf dem Display steht, als BMP (16 Bit, RGB565)
+// Screenshot as BMP
 static void handleBild() {
   const uint32_t daten = LCD_B * LCD_H * 2, kopf = 66;
   uint8_t h[kopf] = { 'B', 'M' };
@@ -5114,10 +4777,10 @@ static void handleBild() {
   u32(10, kopf);
   u32(14, 40);
   u32(18, LCD_B);
-  u32(22, (uint32_t)-LCD_H);               // Zeilen von oben nach unten
+  u32(22, (uint32_t)-LCD_H);
   h[26] = 1;
   h[28] = 16;
-  u32(30, 3);                              // BI_BITFIELDS
+  u32(30, 3);
   u32(34, daten);
   u32(54, 0xF800);
   u32(58, 0x07E0);
@@ -5129,7 +4792,7 @@ static void handleBild() {
   for (uint32_t i = 0; i < daten; i += 4800) { server.sendContent(p + i, 4800); feedLoopWDT(); }
 }
 
-// Logbuch als Text: alte Datei, aktuelle Datei, Ring seit diesem Start
+// Log as text
 static void handleLog() {
   server.setContentLength(CONTENT_LENGTH_UNKNOWN);
   server.send(200, "text/plain; charset=utf-8", "");
@@ -5151,16 +4814,14 @@ static void handleLog() {
   server.sendContent("");
 }
 
-// anim.txt eines Albums: GET liest, POST schreibt (Text im Rumpf, leer = loeschen)
-// Dateien auf der Karte. GET /api/datei?pfad=/A0001 listet einen Ordner,
-// ?pfad=/A0001/cover.bmp liefert die Datei. POST (multipart, Feld "datei")
-// mit ?pfad=/A0001/film.bin legt cover.bmp, original.bmp, film.bin, anim.txt,
-// bilder.txt oder bN_M.bmp/.bin in einem Albumordner ab - MP3s und alles andere bleiben unangetastet.
+// anim.txt of an album: GET reads, POST writes (empty = delete)
+// Files on the card: GET /api/datei?pfad=/A0001 lists a folder or returns a file.
+// POST (multipart, field "datei") stores pictures and films in an album folder.
 static bool pfadLesbar(const String &p) {
   return p.startsWith("/") && p.indexOf("..") < 0 && p.length() < 96;
 }
 
-static int pfadAlbum(const String &p) {    // Album, wenn p eine ablegbare Datei ist, sonst -1
+static int pfadAlbum(const String &p) {    // Album if p may be written, else -1
   if (!pfadLesbar(p)) return -1;
   int s = p.indexOf('/', 1);
   if (s < 0) return -1;
@@ -5173,8 +4834,7 @@ static int pfadAlbum(const String &p) {    // Album, wenn p eine ablegbare Datei
   return -1;
 }
 
-// Neue Folge: /A0015/01 Titel.mp3, auch in einem Ordner, den es noch nicht gibt.
-// Vorhandene MP3s ueberschreibt die Box nicht.
+// New track: /A0015/01 Title.mp3. Existing MP3s are never overwritten.
 static bool pfadMp3(const String &p) {
   bool gut = pfadLesbar(p) && p.length() < 90 && p.indexOf('/', 7) < 0 && p[1] == 'A' && p[6] == '/' && isdigit(p[7]) && p.endsWith(".mp3");
   for (int i = 2; gut && i < 6; i++) gut = isdigit(p[i]);
@@ -5202,10 +4862,7 @@ static void handleDatei() {
     server.send(200, "application/json", s);
     return;
   }
-  // selbst in Stuecken senden: eine MP3 dauert laenger als der Waechter.
-  // Solange laeuft loop() nicht weiter (Anzeige und Tasten stehen, der Ton
-  // spielt in seinem eigenen Task). Bricht der Empfaenger ab oder nimmt er
-  // nichts mehr ab, gibt sendeSicher auf und der Abruf endet hier.
+  // Send in chunks, an MP3 takes longer than the watchdog allows
   server.setContentLength(f.size());
   server.send(200, "application/octet-stream", "");
   WiFiClient c = server.client();
@@ -5224,17 +4881,16 @@ static File   hochDatei;
 static String hochFehler;
 static size_t hochBytes = 0;
 
-// In Bloecken aus dem PSRAM schreiben: schneller als je Netzpaket, und wenn die SD einmal
-// nicht mag, wird nur der Block wiederholt statt der ganzen Datei.
+// Write in blocks from PSRAM: faster, and only one block is repeated on an SD error
 static const size_t HOCH_BLOCK = 32768;
 static uint8_t *hochBuf = nullptr;
-static size_t   hochVoll = 0;              // Bytes im Puffer
-static uint8_t  hochMal = 0;               // Wiederholungen in dieser Datei
+static size_t   hochVoll = 0;
+static uint8_t  hochMal = 0;
 
 static bool hochSchreiben(const String &tmp) {
   const size_t ab = hochBytes - hochVoll;
   for (int v = 0; v < 6 && hochVoll; v++) {
-    feedLoopWDT();                         // grosse Dateien dauern laenger als der Waechter
+    feedLoopWDT();
     if (v) {
       hochMal++;
       hochDatei.close();
@@ -5250,7 +4906,7 @@ static bool hochSchreiben(const String &tmp) {
   return !hochVoll;
 }
 
-static void handleDateiHoch() {            // kommt je Stueck des Uploads
+static void handleDateiHoch() {            // called per upload chunk
   HTTPUpload &u = server.upload();
   String p = server.arg("pfad");
   if (u.status == UPLOAD_FILE_START) {
@@ -5260,7 +4916,7 @@ static void handleDateiHoch() {            // kommt je Stueck des Uploads
     if (!hochBuf) { hochFehler = "out of memory"; return; }
     bool ton = p.startsWith("/system/") && p.endsWith(".wav") && p.indexOf('/', 8) < 0 && p.length() < 40;
     const bool mp3 = pfadMp3(p);
-    if (!ton && !mp3 && pfadAlbum(p) < 0) { hochFehler = "nur /system/*.wav oder cover.bmp, original.bmp, film.bin, anim.txt, bilder.txt, player.txt, bN_M.bmp/.bin, neue NN*.mp3 in einem Albumordner"; return; }
+    if (!ton && !mp3 && pfadAlbum(p) < 0) { hochFehler = "only /system/*.wav or cover.bmp, original.bmp, film.bin, anim.txt, bilder.txt, player.txt, bN_M.bmp/.bin, new NN*.mp3 in an album folder"; return; }
     if (mp3 && SD.exists(p)) { hochFehler = "MP3 already exists"; return; }
     if (mp3 && !SD.exists(p.substring(0, 6))) {
       if (albumCount >= ALBUM_MAX) { hochFehler = "no room for another album"; return; }
@@ -5298,7 +4954,7 @@ static void handleDateiHoch() {            // kommt je Stueck des Uploads
 static void handleDateiFertig() {
   String p = server.arg("pfad");
   if (hochFehler.length()) { sendeFehler(400, hochFehler.c_str()); return; }
-  if (pfadMp3(p)) {                        // neues Album in die Liste, das laufende bleibt dran
+  if (pfadMp3(p)) {
     const String ordner = p.substring(1, 6), jetzt = albumCount ? albumDir[albumCur] : "";
     bool da = false;
     for (int i = 0; i < albumCount; i++) da = da || ordner == albumDir[i];
@@ -5310,7 +4966,7 @@ static void handleDateiFertig() {
   }
   int a = pfadAlbum(p);
   logbuch.printf("File %s stored, %u bytes, %u blocks repeated\n", p.c_str(), (unsigned)hochBytes, hochMal);
-  if (a == albumCur) {                     // neues Bild oder neuer Film: frisch laden
+  if (a == albumCur) {
     coverVon = -1;
     bilderVon = -1;
     if (p.endsWith("player.txt")) playerLesen(albumDir[a]);
@@ -5357,7 +5013,7 @@ static void webBegin() {
     sendeJson(doc);
   });
   server.on("/api/cmd",         HTTP_POST, handleCmd);
-  server.on("/api/settings",               handleSettings);   // GET liest, POST setzt
+  server.on("/api/settings",               handleSettings);   // GET reads, POST sets
   server.on("/api/nfclog",      HTTP_GET,  handleNfcLog);
   server.on("/api/bild",        HTTP_GET,  handleBild);
   server.on("/api/log",         HTTP_GET,  handleLog);
@@ -5371,7 +5027,7 @@ static void webBegin() {
   server.begin();
 }
 
-// ----------------------------------------------------------------- Netz
+// ---- Network
 static void netzBegin() {
   wetterMux = xSemaphoreCreateMutex();
   if (!WLAN_SSID[0]) {
@@ -5387,11 +5043,10 @@ static void netzBegin() {
   logbuch.printf("WiFi: connecting to %s\n", WLAN_SSID);
 }
 
-// Verbindungswechsel erkennen: beim Verbinden Uhr stellen, mDNS anmelden
-// und den Wetter-Task anstossen. Der Webserver wird hier bedient.
+// On connect: set the clock, mDNS, weather
 static void netzUpdate() {
   static bool war = false;
-  if (!wetterTaskH) return;                // offline gestartet
+  if (!wetterTaskH) return;
   bool ist = WiFi.status() == WL_CONNECTED;
   if (ist && !war) {
     logbuch.printf("WiFi: connected, %s\n", WiFi.localIP().toString().c_str());
@@ -5406,11 +5061,10 @@ static void netzUpdate() {
   server.handleClient();
 }
 
-// Beim Einschalten gehaltener Taster: ueber ein kurzes Fenster mehrfach
-// messen, damit ein einzelner Fehlgriff nichts kostet.
+// Button held at power-on: measure several times
 static bool startTaste(uint8_t bits) {
   bool da = false;
-  tasterRoh();                             // die allererste Messung liegt daneben
+  tasterRoh();
   for (int i = 0; i < 12; i++) {
     if (tasterRoh() == bits) da = true;
     delay(10);
@@ -5433,7 +5087,7 @@ static void diagZeigen() {
   zeile("errors", diagFehler);
   zeile("max n", diagMax);
   zeile("max off", diagOff);
-  zeile("first LBA", diagErste);           // 4294967295 = nie gelesen
+  zeile("first LBA", diagErste);
   zeile("last LBA", diagLetzte);
   zeile("stack free", diagStackMin);
   tft.setCursor(50, y);
@@ -5444,25 +5098,20 @@ static void diagZeigen() {
 }
 
 void setup() {
-  // USB-Seriell: groesserer Sendepuffer, damit beim Mitlesen der Start ganz
-  // ankommt. Wartezeit NICHT auf 0 setzen: im Kern 2.0.17 laeuft dann in
-  // HWCDC::write der Zaehler "tries" unter 0 und die Ausgabe wartet ewig auf
-  // einen PC, der nicht liest (Haenger 20.12.2026). Das Logbuch schreibt
-  // ohnehin nur, was sofort passt (usbRaus in logbuch.h).
+  // Bigger USB buffer. Do NOT set the timeout to 0: core 2.0.17 then waits forever if no PC reads.
   Serial.setTxBufferSize(4096);
   Serial.begin(115200);
   Serial.setTxTimeoutMs(20);
   delay(200);
-  logbuchBegin();                          // Grund des Neustarts, ggf. Absturzbericht
+  logbuchBegin();
   logbuch.println("\n=== speakerrocket ===");
 
-  nvsLaden();                              // Regeln und Statistik
+  nvsLaden();
   bool laufwerk = startTaste(T_GRUEN) || laufwerkWunsch == LAUFWERK_MAGIC;
   laufwerkWunsch = 0;
-  lichtBegin();                            // Taster und Ring laufen ab jetzt selbst
+  lichtBegin();
 
-  // Beleuchtung aus starten, erst nach dem ersten Bild aufblenden - sonst
-  // sieht man beim Einschalten das Rauschen im Displayspeicher.
+  // Backlight stays off until the first picture is drawn
   ledcSetup(BLK_KANAL, 5000, 8);
   ledcAttachPin(PIN_LCD_BL, BLK_KANAL);
   blkSetzen(0);
@@ -5475,30 +5124,25 @@ void setup() {
   blkBlende(BLK_HELL);
   touchBegin();
 
-  // Bericht der letzten Laufwerksitzung. LBA 2048 muss 9058EB zeigen
-  // (EB 58 90 in Speicherreihenfolge).
+  // Report of the last USB drive session
   if (diagMagic == DIAG_MAGIC) diagZeigen();
 
   sdBegin();
-  if (sdOk && laufwerk) laufwerkModus();   // kommt nicht zurueck
+  if (sdOk && laufwerk) laufwerkModus();
 
-  // Zuletzt gehoertes Album, darin Folge und Stelle (stellen, NVS)
   for (uint8_t i = 0; i < albumCount; i++)
     if (stellen.s[0].album[0] && strncmp(albumDir[i], stellen.s[0].album, 7) == 0) {
       if (i != albumCur) ladeAlbum(i);
       break;
     }
-  // Nach "ganz aus" auch die Lautstaerke von vorher, und es gibt den Raketenstart
   bool vonAus = standMagic == STAND_MAGIC;
   if (vonAus && standVol <= cfg.volMax) vol = standVol;
   standMagic = 0;
 
   nfcBegin();
-  netzBegin();                             // WLAN, Web, Wetter-Task
-  audioBegin();                            // I2S und Dekoder-Task
+  netzBegin();
+  audioBegin();
 
-  // Ohne lesbare Karte gibt es keine Ersatztitel - das Bild sagt dann
-  // "No SD card", Abspielen bleibt aus.
   if (weiterTitel < 0) rest = trackCount ? trackLen[cur] : 0;
   sperreAktiv = sperrGrund();
 
@@ -5507,25 +5151,21 @@ void setup() {
   drawAll();
   aktivSeit = bedientSeit = millis();
   if (debugAn) zeigeDebug();
-  else if (vonAus) { animStarten(true); startTon(); }      // danach spielWieder (animSofortEnde)
-  else spielWieder(true);                  // liegt eine Karte auf, meldet der Leser sie gleich
-  // Haengt loop() laenger als 5 s, startet der Waechter neu - das Logbuch
-  // haelt dann fest, was davor los war.
+  else if (vonAus) { animStarten(true); startTon(); }
+  else spielWieder(true);
+  // Watchdog: restart if loop() hangs for more than 5 s
   enableLoopWDT();
 }
 
-// Laeuft keine Musik, spielen die Flossentaster Memory am Ring (licht.h),
-// statt die Lautstaerke zu verstellen. Dann startet nur Weiss, 1 s gehalten.
-// Im Standby (Wetter/Uhr) weckt die erste Taste erst den Player.
+// Without music, the fin buttons play memory; hold white 1 s to start the music
 static bool memoryAn() {
   return zustand != LAEUFT && anzeige == ANZ_PLAYER;
 }
 #define WEISS_HALTEN_MS 1000
 
-// Lampe: alles warmweiss, das Bild zeigt Uhr und Wetter. Endet auch, sobald das
-// Bild etwas anderes zeigt (lichtUpdate), etwa wenn eine Karte aufgelegt wird.
-#define LAMPE_HALTEN_MS 250      // so lange alle drei zusammen
-static void stimmungKarte() {              // liegt eine Lava- oder Feuerkarte, kommt sie zurueck
+// Lamp: all warm white, clock and weather on the display
+#define LAMPE_HALTEN_MS 250
+static void stimmungKarte() {
   if (kartenArt(nfcUidTxt) == KARTE_LAVA)  zeigeLava();
   if (kartenArt(nfcUidTxt) == KARTE_FEUER) zeigeFeuer();
 }
@@ -5535,7 +5175,7 @@ static void lampeSetzen(bool an) {
   if (an) { zeigeWetter(); lampeStufe = LAMPE_STUFEN; lampeAn = true; }
   else {
     lampeAn = false;
-    if (nfcLiegtAuf && kartenArt(nfcUidTxt) >= KARTE_LAVA) stimmungKarte();   // liegt noch auf
+    if (nfcLiegtAuf && kartenArt(nfcUidTxt) >= KARTE_LAVA) stimmungKarte();
     else ausStandby();
   }
 }
@@ -5543,7 +5183,6 @@ static void lampeMerken() {
   const uint8_t la[6] = { lampeRgb[0], lampeRgb[1], lampeRgb[2], lampeEffekt, lampeRing, lampeKuppel };
   nvs.putBytes("lampe", la, sizeof(la));
 }
-// Die Zeit ist um: dunkel, das Bild bleibt bei Uhr und Wetter (Standby)
 static void lampeZeitUm() {
   logbuch.println("Lamp off (timer)");
   lampeAn = false;
@@ -5552,19 +5191,19 @@ static void lampeZeitUm() {
 }
 static void lampeHeller(int d) { lampeStufe = constrain((int)lampeStufe + d, 1, LAMPE_STUFEN); }
 
-// Taster am Fuss
-#define METALL_AUS_MS   1500     // so lange halten = ganz aus
-#define SCHLAF_HALTEN_MS 3000    // Gruen + Rot so lange = Einschlafmodus
+// Foot buttons
+#define METALL_AUS_MS   1500     // hold this long = off
+#define SCHLAF_HALTEN_MS 3000    // green + red this long = sleep mode
 static void tastenUpdate() {
-  static uint32_t wieder = 0;              // naechster Schritt beim Halten
-  static uint32_t metallSeit = 0;          // Metalltaster gedrueckt seit, 0 = nicht
-  static uint32_t paarSeit = 0;            // Gruen + Rot gehalten seit
+  static uint32_t wieder = 0;
+  static uint32_t metallSeit = 0;
+  static uint32_t paarSeit = 0;
   static bool     paarFertig = false;
-  static uint32_t weissSeit = 0;           // Weiss gedrueckt seit, 0 = nicht
+  static uint32_t weissSeit = 0;
   const uint8_t   DREI = T_GRUEN | T_WEISS | T_ROT;
-  static uint32_t dreiSeit = 0;            // alle drei gehalten seit, 0 = nicht
-  static bool     dreiLos = true;          // seit dem letzten Umschalten einmal alle los
-  static bool     vorSpiel = false, vorLief = false;   // Stand vor dem ersten der drei Drucke
+  static uint32_t dreiSeit = 0;
+  static bool     dreiLos = true;
+  static bool     vorSpiel = false, vorLief = false;
   static uint8_t  vorVol = 0;
   TastenWechsel w;
   while (xQueueReceive(tastenQ, &w, 0) == pdTRUE) {
@@ -5574,8 +5213,7 @@ static void tastenUpdate() {
     aktivSeit = bedientSeit = millis();
     wieder = aktivSeit + 500;
     if (!w.vorher) { vorSpiel = imSpiel(); vorLief = zustand == LAEUFT; vorVol = vol; }
-    if (neu & T_METALL) {                  // dunkel: wecken, sonst halten = ganz aus,
-                                           // im Standby weckt auch kurzes Druecken
+    if (neu & T_METALL) {
       if (anzeige == ANZ_AUS) ausStandby();
       else metallSeit = millis();
       continue;
@@ -5597,31 +5235,30 @@ static void tastenUpdate() {
       if (w.bits == T_WEISS) feuerFarbeSetzen(feuerFarbe + 1);
       continue;
     }
-    if (animLaeuft()) { animSofortEnde(); continue; }   // wer nicht warten will, drueckt
-    if (anzeige == ANZ_SPIEL) continue;    // gehoert dem Spiel (licht.h)
+    if (animLaeuft()) { animSofortEnde(); continue; }
+    if (anzeige == ANZ_SPIEL) continue;    // belongs to the game (licht.h)
     if (anzeige == ANZ_RENNEN) { rennenTaste(neu); continue; }
     if (anzeige == ANZ_BURG) { burgTaste(neu); continue; }
     if (anzeige == ANZ_STEINE) { steineTaste(neu); continue; }
-    if (memoryAn()) {                      // gehoert dem Ring
+    if (memoryAn()) {                      // belongs to the ring
       if (w.bits == T_WEISS) weissSeit = millis();
       continue;
     }
-    if (anzeige != ANZ_PLAYER && !debugAn) {   // dunkler Schirm
-      ausStandby();                            // weckt die erste Taste nur
+    if (anzeige != ANZ_PLAYER && !debugAn) {
+      ausStandby();
       wieder += 1000;
       continue;
     }
-    if (neu & T_GRUEN) volSetzen(volGesperrt ? vol : vol + 1);   // gesperrt: nur zeigen
+    if (neu & T_GRUEN) volSetzen(volGesperrt ? vol : vol + 1);
     if (neu & T_ROT)   volSetzen(volGesperrt ? vol : vol - 1);
-    if (neu & T_WEISS) playToggle();       // bei Sperre tut sich nichts -
-                                           // das Band im Bild nennt den Grund
+    if (neu & T_WEISS) playToggle();
   }
   uint8_t halt = tastenJetzt;
-  if (metallSeit) {                        // roter Kreis am Ring waechst mit
+  if (metallSeit) {
     uint32_t d = millis() - metallSeit;
-    if (!(halt & T_METALL)) {              // vor der Zeit losgelassen
+    if (!(halt & T_METALL)) {
       metallSeit = 0; lichtAusFort = 0;
-      if (tafelSpiel()) { musikMerken(); zeigePlayer(); }             // Spiel beenden, zur Musik
+      if (tafelSpiel()) { musikMerken(); zeigePlayer(); }
       else if (anzeige == ANZ_LAVA) lavaEnde();
       else if (anzeige == ANZ_FEUER) feuerEnde();
       else if (anzeige == ANZ_IDLE || anzeige == ANZ_ALBEN) ausStandby();
@@ -5635,14 +5272,14 @@ static void tastenUpdate() {
   else if (dreiLos && !justierung && !debugAn && !vorSpiel && millis() - dreiSeit >= LAMPE_HALTEN_MS) {
     dreiLos = false;
     weissSeit = 0;
-    if (!lampeAn) {                        // was die einzelnen Drucke getan haben, zurueck
+    if (!lampeAn) {
       if (vol != vorVol) volSetzen(vorVol);
       if ((zustand == LAEUFT) != vorLief) playToggle();
     }
     lampeSetzen(!lampeAn);
   }
   if ((lampeAn || stimmung()) && dreiLos && !justierung && (halt == T_GRUEN || halt == T_ROT) &&
-      (int32_t)(millis() - wieder) >= 0) { // gehalten: weiter heller oder dunkler
+      (int32_t)(millis() - wieder) >= 0) {
     wieder = millis() + 200;
     aktivSeit = bedientSeit = millis();
     if (lampeAn) lampeHeller(halt == T_GRUEN ? 1 : -1);
@@ -5685,22 +5322,22 @@ static void gesteVerarbeiten(const TouchGeste &g) {
   if (anzeige == ANZ_NEU) { zeigePlayer(); return; }
   if (anzeige == ANZ_FEUER) { if (g.art == G_TIPP) feuerTonSetzen(!feuerTon); return; }
   if (anzeige == ANZ_STEINE) { steineGeste(g.art, g.x, g.y); return; }
-  if (anzeige == ANZ_RENNEN) {             // antippen oder wischen: links, rechts
+  if (anzeige == ANZ_RENNEN) {             // tap or swipe
     if (g.art == G_TIPP && rnPhase == RN_BEREIT && g.y > 192 && g.y < 232) { zeigeBurg(); return; }
     if (g.art == G_TIPP)        rennenLenken(g.x < MITTE_X ? -1 : 1);
     else if (g.art == G_LINKS)  rennenLenken(-1);
     else if (g.art == G_RECHTS) rennenLenken(1);
     return;
   }
-  if (anzeige == ANZ_ALBEN) {              // Kreis antippen = Album oder Folge, sonst zurueck
+  if (anzeige == ANZ_ALBEN) {
     if (g.art == G_TIPP) albenTipp(g.x, g.y);
     else zeigePlayer();
     return;
   }
-  if (anzeige != ANZ_PLAYER) { ausStandby(); return; }    // wecken
-  musikMerken();                           // wer hier tippt oder wischt, will Musik
+  if (anzeige != ANZ_PLAYER) { ausStandby(); return; }
+  musikMerken();
 
-  if (g.art == G_TIPP && trackCount) {     // Nummernkreis oben links: Auswahl (Alben, Folgen)
+  if (g.art == G_TIPP && trackCount) {
     int dx = g.x - BADGE_X, dy = g.y - BADGE_Y, r = BADGE_R + 12;
     if (dx * dx + dy * dy <= r * r) { zeigeAlben(); return; }
   }
@@ -5709,11 +5346,11 @@ static void gesteVerarbeiten(const TouchGeste &g) {
   if (aufBild && g.art == G_LINKS)  { albumWechsel(1);  return; }
   if (aufBild && g.art == G_RECHTS) { albumWechsel(-1); return; }
   if (g.art != G_TIPP) return;
-  if (aufBild) {                           // links zurueck, rechts vor
+  if (aufBild) {
     if (g.y < BAR_Y - 6) audioSpulen(g.x < MITTE_X ? -SPUL_SEK : SPUL_SEK);
     return;
   }
-  int k = 0;                               // die Kacheln gehen bis zum Rand
+  int k = 0;
   while (k < KACHEL_N - 1 && g.x >= KACHEL[k + 1].x - 2) k++;
   switch (k) {
     case K_ZURUECK: prevTrack();  break;
@@ -5722,10 +5359,7 @@ static void gesteVerarbeiten(const TouchGeste &g) {
   }
 }
 
-// Was der Ring zeigen soll, folgt aus dem, was die Box gerade tut.
-// Pause atmet nur die erste Minute orange, danach wieder der normale Ring.
-// Wetter/Uhr ist Standby: Bild bleibt, Lichter dunkel, nur der Metalltaster atmet gruen.
-// Metalltaster kurz = zurueck zum Player, halten = ganz aus.
+// What the ring shows follows from what the box is doing
 #define PAUSE_ATMEN_MS 60000
 static void lichtUpdate() {
   static uint8_t  zAlt = 255;
@@ -5742,7 +5376,7 @@ static void lichtUpdate() {
   else if (lampeAn)                    m = LICHT_LAMPE;
   else if (anzeige == ANZ_LAVA)        m = LICHT_LAVA;
   else if (anzeige == ANZ_FEUER)       m = LICHT_FEUER;
-  else if (sperreAktiv == SPERRE_RUHE) m = LICHT_AUS;   // nachts kein Regenbogen
+  else if (sperreAktiv == SPERRE_RUHE) m = LICHT_AUS;
   else if (anzeige == ANZ_IDLE)        m = LICHT_STANDBY;
   else if (memoryAn())                 m = LICHT_ECHO;
   lichtModus = m;
@@ -5768,14 +5402,13 @@ void loop() {
   if (g.art != G_KEINE) gesteVerarbeiten(g);
 
   wegmarke("audioSync");
-  audioSync();                             // Dekoder dem Zustand nachziehen
+  audioSync();
 
-  // Sekundentakt: Restzeit aus dem Dekoder, Statistik, Sperre
   if (millis() - tick >= 1000) {
     tick = millis();
     wegmarke("every second");
     if (zustand == LAEUFT) {
-      aktivSeit = millis();                // Wiedergabe zaehlt als Aktivitaet
+      aktivSeit = millis();
       statTick();
       audioZeit();
     }
@@ -5800,26 +5433,25 @@ void loop() {
     if (anzeige == ANZ_PLAYER) {
       if (sdOk && albumCount && coverVon == albumCur && bildGewuenscht() != coverBild) {
         wegmarke("picture change");
-        drawCover();                       // naechstes Bild der Folge
+        drawCover();
       }
       drawTime(); drawBar();
     }
   }
 
-  // Lautstaerke nach der Anzeigedauer wieder auf Fortschritt umstellen
   static bool warVol = false;
   bool istVol = volMode();
   if (warVol && !istVol && anzeige == ANZ_PLAYER) { drawBar(); drawTime(true); }
   warVol = istVol;
 
   wegmarke("anim");
-  animUpdate();                            // Countdown, Rakete, Schloss, Roehre
-  if (spulHell && millis() - spulSeit >= SPUL_HELL_MS) {   // Pfeil wieder normal
+  animUpdate();                            // countdown, rocket, padlock
+  if (spulHell && millis() - spulSeit >= SPUL_HELL_MS) {
     spulHell = 0;
     if (anzeige == ANZ_PLAYER) drawCover();
   }
   wegmarke("animation");
-  lebenUpdate();                           // Bewegung im Albumbild
+  lebenUpdate();
   wegmarke("game");
   spielUpdate();
   rennenUpdate();
@@ -5829,8 +5461,8 @@ void loop() {
   feuerUpdate();
   spielMerken();
   wegmarke("idle");
-  ruheUpdate();                            // vor der Langweil-Anzeige: dunkel bleibt dunkel
-  if (debugAn) debugUpdate();              // Debugbild statt Langweil-Anzeige
+  ruheUpdate();
+  if (debugAn) debugUpdate();
   else         idleUpdate();
   lichtUpdate();
   wegmarke("draw");
@@ -5839,19 +5471,10 @@ void loop() {
   delay(5);
 }
 
-// ------------------------------------------------- SD-Karte als Laufwerk
-// Beim Einschalten Gruen halten: Das Geraet meldet sich dann am Rechner als
-// Wechseldatentraeger statt als Musikbox. So lassen sich Folgen und Bilder
-// aufspielen, ohne die Karte herauszunehmen. Aus dem Netz geht dasselbe mit
-// POST /api/cmd do=laufwerk.
-//
-// Beide Seiten duerfen NIE gleichzeitig schreiben - deshalb ein eigener
-// Modus, in dem die Box selbst die Karte nicht anfasst. Zurueck geht es mit
-// dem weissen Taster oder mit "Auswerfen" am Rechner.
-//
-// Sonst haengt der Anschluss am fest verdrahteten USB Serial/JTAG des Chips
-// (COM-Port zum Flashen und Mitlesen). Erst hier schaltet TinyUSB ihn auf
-// USB OTG um, vor dem Neustart wird er zurueckgegeben.
+// ---- SD card as USB drive
+// Hold green at power-on. The box itself must NOT touch the card in this mode.
+// Leave with the white button or by ejecting the drive.
+// TinyUSB switches the port to USB OTG only here
 #include <USB.h>
 #include <USBMSC.h>
 #include <soc/rtc_cntl_reg.h>
@@ -5859,11 +5482,7 @@ void loop() {
 static USBMSC msc;
 static volatile bool mscAuswurf = false;
 
-// Der Rechner fordert oft mehrere Sektoren am Stueck an. readRAW liest aber
-// immer nur einen - also muss hier ueber die angeforderte Laenge geschleift
-// werden. Ein einzelner Sektor mit voller Laengenmeldung fuehrt dazu, dass
-// Windows die Partitionstabelle als beschaedigt ansieht.
-// Gelesen wird ueber einen internen Zwischenpuffer, nicht direkt ins PSRAM.
+// The PC asks for several sectors at once, readRAW reads only one: loop.
 static uint8_t mscBuf[512];
 
 static int32_t mscRead(uint32_t lba, uint32_t off, void *buf, uint32_t len) {
@@ -5907,9 +5526,7 @@ static void laufwerkModus() {
   textMitte("Eject it to finish", MITTE_X, 100, &FreeSansBold9pt7b, C_MUTED);
   textMitte("or press white", MITTE_X, 122, &FreeSansBold9pt7b, C_MUTED);
 
-  // Vor dem Start von USB die entscheidenden Sektoren selbst pruefen.
-  // Sektor 0 traegt die Partitionstabelle, der Partitionsanfang den
-  // Bootsektor des Dateisystems. Beide muessen mit 55 AA enden.
+  // Check the key sectors first, both must end with 55 AA
   uint8_t s[512];
   bool ok0 = SD.readRAW(s, 0);
   uint16_t sig0 = ok0 ? (s[510] | (s[511] << 8)) : 0;
@@ -5924,8 +5541,7 @@ static void laufwerkModus() {
   tft.setCursor(50, 176);
   tft.printf("PB %04X  %c%c%c%c%c", sigP, s[82], s[83], s[84], s[85], s[86]);
 
-  // Gemeldete Kapazitaet - genau dieser Wert geht per READ CAPACITY an
-  // Windows.
+  // Capacity reported to the PC
   uint32_t sekt = SD.numSectors();
   tft.setTextColor(C_MUTED);
   tft.setCursor(50, 192);
@@ -5946,14 +5562,13 @@ static void laufwerkModus() {
   msc.onStartStop(mscStartStop);
   msc.mediaPresent(true);
   msc.begin(sekt, 512);
-  Serial.end();                            // der Rechner soll den COM-Port abmelden
+  Serial.end();
   delay(300);
   USB.begin();
 
-  // Ab hier die Karte nicht mehr anfassen - die USB-Aufgabe braucht sie
-  // allein. Gleichzeitige Zugriffe zerstoeren die Daten.
+  // From here on only the USB task may use the card
   while (!mscAuswurf && tastenJetzt != T_WEISS) delay(20);
-  delay(500);                              // Antwort auf "Auswerfen" noch zustellen
+  delay(500);
   CLEAR_PERI_REG_MASK(RTC_CNTL_USB_CONF_REG, RTC_CNTL_SW_HW_USB_PHY_SEL | RTC_CNTL_SW_USB_PHY_SEL);
   esp_restart();
 }

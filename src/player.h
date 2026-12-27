@@ -1,17 +1,8 @@
-// speakerrocket - Musikplayer mit Frequenzbalken
-//
-// Fuer Musikalben: liegt player.txt im Albumordner ("club" oder "kinder"), zeigt der
-// Player statt eines Films, welche Toene gerade klingen. Links tief, rechts hoch, in
-// beiden Ansichten in denselben Farben (tief rot, hoch violett, wie im Regenbogen):
-//   club    Kassettendeck mit Equalizer aus Leuchtbalken
-//   kinder  sieben Giraffen, die grosse streckt sich bei tiefen Toenen, die kleine
-//           bei hohen, bei lauten Toenen singen sie mit
-// Darunter eine Welle: links breite, langsame Wellen (tief), rechts enge (hoch).
-//
-// Gemessen wird der echte Ton: hoere() bekommt ihn im Audio-Task kurz vor dem
-// Verstaerker, zeichne() rechnet daraus in loop() je Bild ein Spektrum. Grundbilder und
-// Giraffen malt tools/player/bilder.py nach src/player/*.bin (im Flash), geprueft wird
-// mit tools/player/pruefen.py am PC.
+// Music player with frequency bars, for albums with a player.txt:
+//   club    cassette deck with equalizer
+//   kinder  seven giraffes that stretch and sing with the music
+// Left = bass, right = treble. hoere() gets the sound in the audio task,
+// zeichne() turns it into a spectrum. Pictures: src/player/*.bin
 
 #pragma once
 #include <Arduino.h>
@@ -23,8 +14,8 @@ class Player {
  public:
   static const int B = 240, H = 200, BAND_MAX = 12, TAKT_MS = 40;
   uint8_t art = PLAYER_KEIN;
-  volatile uint8_t laut = 12;              // Lautstaerke 0..12: hoere() bekommt den Ton schon leiser gestellt
-  float   pegel[BAND_MAX] = { 0 };         // 0..1 je Band, tief zuerst
+  volatile uint8_t laut = 12;              // volume 0..12
+  float   pegel[BAND_MAX] = { 0 };         // 0..1 per band, bass first
 
   int baender() const { return art == PLAYER_KINDER ? KI_N : BAND_MAX; }
 
@@ -40,16 +31,16 @@ class Player {
         for (int i = 0; i < N / 2; i++) { kos[i] = cosf(2 * (float)PI * i / N); sinus[i] = -sinf(2 * (float)PI * i / N); }
       }
     }
-    if (a) memset(ring, 0, RING * 2);      // nichts vom vorigen Album zeigen
+    if (a) memset(ring, 0, RING * 2);
     art = a;
     daten = (const uint16_t *)(a == PLAYER_CLUB ? club : kinder);
     for (int b = 0; b < BAND_MAX; b++) { pegel[b] = kappe[b] = 0; ref[b] = -200; }
   }
 
-  // Im Audio-Task: n Abtastwerte je Kanal, links und rechts abwechselnd
+  // In the audio task: n samples per channel, interleaved
   void hoere(const int16_t *s, int n, uint32_t hz) {
     if (!ring) return;
-    const int teil = hz > 32000 ? 2 : 1;   // rund 22 kHz reichen
+    const int teil = hz > 32000 ? 2 : 1;
     uint32_t w = geschrieben;
     for (int i = 0; i + teil <= n; i += teil) {
       int32_t v = teil == 2 ? ((int32_t)s[2 * i] + s[2 * i + 2]) / 2 : s[2 * i];
@@ -58,9 +49,9 @@ class Player {
     geschrieben = w;
   }
 
-  const uint16_t *grund() const { return daten; }   // Grundbild 240 x 200
+  const uint16_t *grund() const { return daten; }   // background 240 x 200
 
-  // Alles in Ruhe oder wie zuletzt nach buf malen (grund = Bild ohne Balken)
+  // Draw everything to buf (grund = picture without bars)
   void alles(uint16_t *buf, const uint16_t *grund) {
     memcpy(buf, grund, B * H * 2);
     for (int b = 0; b < baender(); b++) { alt[b] = -1; band(b, buf, grund, nichts); }
@@ -68,8 +59,7 @@ class Player {
     welle(buf, grund, nichts);
   }
 
-  // Ein Bild weiter: rechnen, das Geaenderte nach buf malen, jedes Rechteck an zeigen.
-  // Liefert false, wenn der Takt noch nicht um ist.
+  // Next frame, passes each changed rectangle on. False if it is too early.
   template <class F> bool zeichne(uint32_t ms, uint16_t *buf, const uint16_t *grund, F zeigen) {
     if (ms - takt < TAKT_MS) return false;
     float dt = min(0.2f, (ms - takt) / 1000.0f);
@@ -82,9 +72,9 @@ class Player {
     return true;
   }
 
-  // Farbe eines Bandes: u = 0 tief (rot) bis 1 hoch (violett)
+  // Color of a band: u = 0 bass (red) to 1 treble (violet)
   static void farbe(float u, int *f) {
-    float h = u * 4.7f;                    // 0..4,7 von 6 Abschnitten des Farbkreises
+    float h = u * 4.7f;
     int k = (int)h, x = (int)((h - k) * 255);
     int r = k == 0 ? 255 : k == 1 ? 255 - x : k == 4 ? x : 0;
     int g = k == 0 ? x : k == 1 || k == 2 ? 255 : k == 3 ? 255 - x : 0;
@@ -94,7 +84,7 @@ class Player {
 
  private:
   static const int N = 1024, RING = 8192;
-  // Der Ton liegt nach hoere() noch rund 0,15 s im Puffer des Verstaerkers
+  // the sound is still about 0.15 s in the amplifier buffer
   static const int VORLAUF = 3300;
   int16_t *ring = nullptr;
   float   *re = nullptr, *im = nullptr, *fenster = nullptr, *kos = nullptr, *sinus = nullptr;
@@ -108,7 +98,7 @@ class Player {
   static uint16_t rgb(int r, int g, int b) { return ((r & 0xF8) << 8) | ((g & 0xFC) << 3) | (b >> 3); }
 
   void fft() {
-    for (int i = 1, j = 0; i < N; i++) {   // Reihenfolge umdrehen
+    for (int i = 1, j = 0; i < N; i++) {
       int bit = N >> 1;
       for (; j & bit; bit >>= 1) j ^= bit;
       j ^= bit;
@@ -136,17 +126,17 @@ class Player {
       fft();
       const int n = baender();
       float db[BAND_MAX], hoch = -200;
-      const float dazu = 40 * log10f(12.0f / max(1, (int)laut));   // Kurve der Bibliothek: laut * laut
+      const float dazu = 40 * log10f(12.0f / max(1, (int)laut));   // curve of the library
       const float q = powf(10000.0f / 60, 1.0f / n);
       float f0 = 60;
       for (int b = 0; b < n; b++, f0 *= q) {
         int k0 = (int)(f0 * N / 22050 + 0.5f), k1 = max(k0 + 1, (int)(f0 * q * N / 22050 + 0.5f));
         float s = 0;
         for (int k = k0; k < k1; k++) s += re[k] * re[k] + im[k] * im[k];
-        db[b] = 10 * log10f(s + 1) + dazu + 3.5f * b * log10f(q) / 0.30103f;   // Hoehen sind von Natur aus leiser
+        db[b] = 10 * log10f(s + 1) + dazu + 3.5f * b * log10f(q) / 0.30103f;
         hoch = max(hoch, db[b]);
       }
-      for (int b = 0; b < n; b++) {        // je Band am eigenen Hoechstwert messen, der langsam sinkt
+      for (int b = 0; b < n; b++) {        // measure each band against its own slowly falling maximum
         ref[b] = max(max(db[b], ref[b] - 2.5f * dt), max(hoch - 14, 65.0f));
         ziel[b] = constrain((db[b] - ref[b]) / 16 + 1, 0.0f, 1.0f);
       }
@@ -163,7 +153,7 @@ class Player {
     else                    giraffe(b, buf, grund, zeigen);
   }
 
-  // Leuchtbalken aus Kaestchen, darueber das Kaestchen, das langsam nachfaellt
+  // LED bars with a falling peak
   template <class F> void balken(int b, uint16_t *buf, const uint16_t *grund, F zeigen) {
     const int an = (int)(pegel[b] * CL_KAESTCHEN + 0.5f), oben = max(an, (int)(kappe[b] * CL_KAESTCHEN + 0.5f));
     const int neu = an * 32 + oben;
@@ -179,7 +169,7 @@ class Player {
       for (int j = 0; j < 6; j++) {
         uint16_t *p = buf + (y + j) * B + x;
         if (!hell && !spitze) { memcpy(p, grund + (y + j) * B + x, 32); continue; }
-        const int m = spitze ? 0 : j == 0 ? 90 : j == 5 ? -50 : 0;   // oben Glanz, unten Schatten
+        const int m = spitze ? 0 : j == 0 ? 90 : j == 5 ? -50 : 0;
         uint16_t c = spitze ? 0xFFFF : rgb(constrain(f[0] + m, 0, 255), constrain(f[1] + m, 0, 255), constrain(f[2] + m, 0, 255));
         for (int i = 0; i < 16; i++) p[i] = c;
       }
@@ -187,7 +177,7 @@ class Player {
     if (k1 > k0) zeigen(x, CL_UNTEN - k1 * 8, 16, (k1 - k0) * 8);
   }
 
-  // Die Giraffe schiebt sich hinter dem Gras hoch; ab SINGT mit offenem Mund
+  // Giraffe, opens its mouth above SINGT
   template <class F> void giraffe(int b, uint16_t *buf, const uint16_t *grund, F zeigen) {
     const KiGiraffe &g = KI_GIRAFFE[b];
     const float e = pegel[b] * pegel[b] * (3 - 2 * pegel[b]);
@@ -209,7 +199,7 @@ class Player {
     zeigen(g.x, y0, g.b, KI_GRAS - y0);
   }
 
-  // Kassettenspulen drehen sich
+  // Cassette reels
   template <class F> void spulen(uint16_t *buf, const uint16_t *grund, F zeigen) {
     if (art != PLAYER_CLUB) return;
     const int k = (int)(lauf * 14) % CL_SPULE_N;
@@ -221,7 +211,7 @@ class Player {
     }
   }
 
-  // Welle: links lang und langsam, rechts kurz und schnell; so hoch, wie das Band laut ist
+  // Wave, as high as the band is loud
   template <class F> void welle(uint16_t *buf, const uint16_t *grund, F zeigen) {
     const int h = WELLE_H, n = baender();
     for (int y = WELLE_Y; y < WELLE_Y + h; y++) memcpy(buf + y * B + WELLE_X, grund + y * B + WELLE_X, WELLE_B * 2);

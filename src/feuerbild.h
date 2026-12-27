@@ -1,12 +1,6 @@
-// speakerrocket - Lagerfeuer: Szene, Flammen und Funken malen (Bedienung in feuer.h)
-//
-// Die Szene steht fest und wird einmal gemalt, je Bildpunkt drei Bytes: Farbe bei Nacht,
-// wie viel Feuerschein ankommt, wie viel Glut. Je Bild kommen dazu: der Feuerschein, der
-// mit den Flammen flackert, die pulsierende Glut, die Flammen und die Funken.
-// Flammen: Rauschen, das nach oben zieht und seitlich verzerrt wird (domain warping), von
-// einer Flammenform beschnitten und ueber eine Farbrampe gemalt. Gerechnet auf einem Raster
-// von 4 Punkten, dazwischen linear. Zwei Kerne koennen sich ein Bild teilen (teil()).
-// Pruefen am PC: tools/feuer/pruefen.py
+// Campfire: draws scene, flames and sparks (controls in feuer.h)
+// The scene is drawn once, 3 bytes per pixel: night color, fire light, glow.
+// Flames: rising noise (domain warping) cut by a flame shape, on a 4 pixel grid.
 
 #pragma once
 #include <Arduino.h>
@@ -16,13 +10,13 @@
 #pragma GCC optimize("O3")
 #endif
 
-struct FeuerFarbe { uint8_t glut[3], mitte[3], hell[3], kern[3]; };   // Flamme von aussen nach innen
+struct FeuerFarbe { uint8_t glut[3], mitte[3], hell[3], kern[3]; };   // flame from outside to inside
 
 class FeuerBild {
  public:
   static const int B = 240, H = 280, S = 4, GB = B / S + 1, GH = H / S + 1, FUNKEN = 26, BODEN = 238;
 
-  // szene: B * H * 3 Bytes, darf im PSRAM liegen
+  // szene: B * H * 3 bytes, may be in PSRAM
   void start(uint32_t saat, uint8_t *szene) {
     zufall = saat | 1;
     bild = szene;
@@ -35,7 +29,7 @@ class FeuerBild {
   void farben(const FeuerFarbe &f) {
     static const uint8_t NACHT[8][3] = { { 0, 0, 0 }, { 5, 8, 24 }, { 13, 18, 44 }, { 190, 200, 230 }, { 1, 4, 7 }, { 9, 8, 8 }, { 14, 9, 6 }, { 12, 12, 15 } };
     for (int i = 0; i < 256; i++) {
-      const uint8_t *a = NACHT[i >> 5], *b = i >> 5 == 1 ? NACHT[2] : NACHT[0];   // Himmel laeuft zum Horizont hin auf
+      const uint8_t *a = NACHT[i >> 5], *b = i >> 5 == 1 ? NACHT[2] : NACHT[0];
       const float t = (i & 31) / 31.0f;
       uint8_t c[3];
       for (int k = 0; k < 3; k++) c[k] = i >> 5 == 1 ? a[k] + (b[k] - a[k]) * t : a[k] * (0.35f + 0.65f * t);
@@ -53,7 +47,7 @@ class FeuerBild {
     for (int k = 0; k < 3; k++) schein[k] = 0.45f * f.mitte[k] + 0.55f * f.hell[k];
   }
 
-  // gross 0..1: Glut mit kleinen Flammen bis hoch loderndes Feuer
+  // gross 0..1: size of the fire
   void lauf(float dt, float gross) {
     groesse += (gross - groesse) * min(1.0f, dt * 1.2f);
     zeit += dt;
@@ -78,7 +72,7 @@ class FeuerBild {
     }
   }
 
-  // Ein Knackser, kraft 0..1: die Scheite spucken Funken, ein kraeftiger laesst das Feuer kurz aufleuchten
+  // One crackle, kraft 0..1: sparks
   void knack(float kraft) {
     if (kraft <= 0) return;
     int neu = 2 + (int)(kraft * 7);
@@ -95,12 +89,12 @@ class FeuerBild {
       p.ph = rnd() * 6.28f;
       neu--;
     }
-    if (kraft > 0.5f && zeit - blitzZeit > 0.5f) { blitz = 0.13f * kraft; blitzZeit = zeit; }   // weich, kein Blitzen
+    if (kraft > 0.5f && zeit - blitzZeit > 0.5f) { blitz = 0.13f * kraft; blitzZeit = zeit; }
   }
 
-  float helligkeit() const { return hell; }            // flackert um 0,8
+  float helligkeit() const { return hell; }
 
-  // Vor jedem Bild einmal, danach duerfen zwei Kerne je einen Teil malen
+  // Once before each frame, then two cores may each draw a part
   void stelle() {
     hell = 0.62f + 0.42f * (0.6f * weich(zeit * 3.1f, 7.3f) + 0.4f * weich(zeit * 8.3f, 31.7f)) + blitz;
     const float s = hell * (0.42f + 0.58f * groesse);
@@ -108,7 +102,7 @@ class FeuerBild {
       warm[i] = packe(min(255, (int)(i * s * schein[0] / 255)), min(255, (int)(i * s * schein[1] / 255)), min(255, (int)(i * s * schein[2] / 255)));
   }
 
-  // Bildzeilen S * g0 bis S * g1 (hoechstens GH - 1), zeile(y, punkte) bekommt jede fertig
+  // Rows S * g0 to S * g1, zeile(y, punkte) gets each one
   template <class F> void teil(int g0, int g1, F zeile) {
     Knoten reihe[2][GB];
     uint16_t px[B];
@@ -125,20 +119,20 @@ class FeuerBild {
   }
 
  private:
-  struct Knoten { int h, g; };                          // Hitze der Flamme und Puls der Glut, 0..255 * 16
+  struct Knoten { int h, g; };
   struct Funke { float x, y, vx, vy, leben, dauer = 0, ph; } fu[FUNKEN];
   uint8_t *bild = nullptr;
   float    zeit = 0, groesse = 0.5f, hell = 0.8f, blitz = 0, blitzZeit = 0, schein[3];
   uint32_t zufall = 1;
-  uint8_t  rausch[4096];                                // 64 x 64, wiederholt sich
-  uint32_t nacht[256], warm[256], flamme[256];          // je Farbe 10 Bit, so lassen sich drei addieren
+  uint8_t  rausch[4096];                                // 64 x 64, repeats
+  uint32_t nacht[256], warm[256], flamme[256];
 
   static uint32_t packe(int r, int g, int b) { return (uint32_t)r << 20 | g << 10 | b; }
   static float grenz(float v) { return v < 0 ? 0 : v > 1 ? 1 : v; }
   static float stufe(float a, float b, float v) { v = grenz((v - a) / (b - a)); return v * v * (3 - 2 * v); }
   float rnd() { zufall = zufall * 1664525u + 1013904223u; return (zufall >> 8) / 16777216.0f; }
 
-  float weich(float x, float y) const {                 // Rauschen 0..1, weich zwischen den Gitterpunkten
+  float weich(float x, float y) const {                 // Noise 0..1
     x += 6400; y += 6400;
     const int xi = (int)x, yi = (int)y;
     float u = x - xi, v = y - yi;
@@ -154,17 +148,14 @@ class FeuerBild {
     if (y > BODEN - 60) k.g = (int)(4080 * (0.35f + 0.65f * weich(x * 0.045f + zeit * 0.22f, y * 0.06f - zeit * 0.31f)));
     const float hoch = 92 + 138 * groesse, v = (BODEN - y) / hoch;
     if (v > 1.25f || v < -0.05f) return k;
-    const float xf = x - 120.0f, breit = 84 + 40 * groesse;        // gross: bis an den Bildrand
+    const float xf = x - 120.0f, breit = 84 + 40 * groesse;
     if (fabsf(xf) > breit + 44) return k;
     const float vv = v < 0 ? 0 : v;
-    // seitlich verzerren, oben mehr als unten
     const float w1 = weich(x * 0.017f + 3.1f, y * 0.020f + zeit * 1.35f) - 0.5f;
     const float w2 = weich(x * 0.045f + 9.7f, y * 0.038f + zeit * 2.5f) - 0.5f;
     const float sx = xf + (w1 * 104 + w2 * 34) * (0.12f + vv);
-    // Rauschen steigt auf und ist in die Hoehe gezogen
     const float n = 0.58f * weich(sx * 0.040f + 17, y * 0.018f + zeit * 2.3f) + 0.29f * weich(sx * 0.082f + 5, y * 0.040f + zeit * 3.9f) +
                     0.13f * weich(sx * 0.18f + 41, y * 0.085f + zeit * 6.1f);
-    // Form: unten bauchig, oben spitz
     const float weite = breit * (1 - 0.80f * stufe(0.10f, 1.10f, vv)) * (0.80f + 0.20f * stufe(0, 0.2f, vv));
     const float q = sx / weite, form = 1 - q * q;
     if (form < -0.6f) return k;
@@ -183,7 +174,7 @@ class FeuerBild {
       for (int j = 0; j < S; j++, x++, s += 3) {
         uint32_t f = nacht[s[0]] + warm[s[1]];
         int h = (h0 * (S - j) + h1 * j) >> 8;            // 0..255
-        if (s[2] & 128) h = h * 5 >> 3;                  // Holz und Steine vorn: Flammen sind dahinter
+        if (s[2] & 128) h = h * 5 >> 3;
         const int gl = s[2] & 127;
         if (gl) {
           const int g = gl * ((g0 * (S - j) + g1 * j) >> 8) >> 7;
@@ -199,7 +190,7 @@ class FeuerBild {
       }
       h0 = h1; g0 = g1;
     }
-    for (int i = 0; i < FUNKEN; i++) {                   // Funken: heller Kern, kleiner Hof
+    for (int i = 0; i < FUNKEN; i++) {                   // Sparks
       const Funke &p = fu[i];
       if (p.leben < 0 || p.leben >= p.dauer) continue;
       const float dy = y - p.y;
@@ -215,7 +206,7 @@ class FeuerBild {
     }
   }
 
-  // ---- Szene, einmal beim Start
+  // ---- Scene, drawn once
   void setze(int x, int y, int n, float l, float g, bool vorn) {
     if (x < 0 || x >= B || y < 0 || y >= H) return;
     uint8_t *p = bild + (y * B + x) * 3;
@@ -223,27 +214,27 @@ class FeuerBild {
   }
 
   void malSzene() {
-    const int erde = 214;                                // Horizont
+    const int erde = 214;
     for (int y = 0; y < H; y++)
       for (int x = 0; x < B; x++) {
         if (y < erde) {
           const float d = hypot2(x - 120, (y - 190) * 0.85f);
           setze(x, y, 32 + y * 31 / erde, 0.13f * expf(-d * d / 9000), 0, false);
-        } else {                                         // Boden: hell am Feuer, Grashalme und Steinchen
+        } else {                                         // ground
           const float dx = (x - 120) / 170.0f, dy = (y - BODEN - 4) / 52.0f, d = dx * dx + dy * dy;
           const float k = 0.55f + 0.6f * weich(x * 0.35f, y * 0.8f) * weich(x * 0.09f + 9, y * 0.2f);
           setze(x, y, 160 + 31 * (y - erde) / (H - erde), 0.62f * k * expf(-d * 1.7f), 0, false);
         }
       }
-    for (int i = 0; i < 42; i++) {                       // Sterne
+    for (int i = 0; i < 42; i++) {                       // stars
       const int x = rnd() * B, y = rnd() * 130;
       setze(x, y, 96 + 6 + (int)(rnd() * 25), 0, 0, false);
     }
-    for (int i = 0; i < 13; i++) {                       // Tannen, links und rechts hoeher als in der Mitte
+    for (int i = 0; i < 13; i++) {                       // fir trees
       const float x = i * 20 + (rnd() - 0.5f) * 12, rand = fabsf(x - 120) / 120, hoch = 34 + 62 * rand * rand + rnd() * 22;
       tanne(x, erde + 3, hoch, 0.10f + 0.12f * (1 - rand));
     }
-    // Glutbett
+    // embers
     for (int y = BODEN - 19; y < BODEN + 19; y++)
       for (int x = 18; x < 222; x++) {
         const float dx = (x - 120) / 98.0f, dy = (y - BODEN) / 17.0f, d = dx * dx + dy * dy;
@@ -252,9 +243,9 @@ class FeuerBild {
         setze(x, y, 180, 0.30f * m, (1 - d * d) * (0.35f + 0.9f * n * m + 0.25f * m), false);
       }
     stein(14, BODEN - 8, 19, 13, false); stein(226, BODEN - 8, 19, 13, false);
-    scheit(46, BODEN - 1, 148, BODEN - 58, 12.0f, false);        // hinten, aneinander gelehnt
+    scheit(46, BODEN - 1, 148, BODEN - 58, 12.0f, false);
     scheit(196, BODEN - 2, 98, BODEN - 62, 12.0f, false);
-    scheit(32, BODEN + 10, 182, BODEN - 13, 14.0f, true);          // vorn, ueber Kreuz
+    scheit(32, BODEN + 10, 182, BODEN - 13, 14.0f, true);
     scheit(210, BODEN + 13, 62, BODEN - 8, 13.5f, true);
     static const int8_t ST[7][4] = { { -116, 14, 19, 14 }, { -84, 26, 20, 14 }, { -44, 33, 21, 13 }, { 0, 36, 20, 13 }, { 42, 34, 22, 14 }, { 84, 26, 20, 14 }, { 117, 14, 20, 15 } };
     for (int i = 0; i < 7; i++) stein(120 + ST[i][0], BODEN + ST[i][1], ST[i][2], ST[i][3], true);
@@ -264,10 +255,10 @@ class FeuerBild {
 
   void tanne(float mx, float fuss, float hoch, float l) {
     for (int y = fuss - hoch; y < fuss; y++) {
-      const float t = (y - (fuss - hoch)) / hoch, stock = t * 6 - (int)(t * 6);   // sechs Astreihen
+      const float t = (y - (fuss - hoch)) / hoch, stock = t * 6 - (int)(t * 6);
       const float w = hoch * 0.24f * (0.12f + 0.88f * t) * (0.55f + 0.45f * stock);
       for (int x = mx - w; x <= mx + w; x++) {
-        const float zum = (x - mx) / w * (mx < 120 ? 1 : -1);                     // dem Feuer zugewandt heller
+        const float zum = (x - mx) / w * (mx < 120 ? 1 : -1);
         setze(x, y, 128 + 20, l * (0.25f + 0.75f * grenz(zum)) * (0.4f + 0.6f * t) * (0.5f + weich(x * 0.7f, y * 0.7f)), 0, false);
       }
     }
@@ -280,7 +271,6 @@ class FeuerBild {
         const float dx = (x - mx) / rx, dy = (y - my) / ry;
         const float d = dx * dx + dy * dy + 0.22f * (weich(x * 0.16f + s, y * 0.2f) - 0.5f);
         if (d > 1) continue;
-        // Licht kommt vom Feuer: Richtung Bildmitte und oben
         const float zu = (120 - mx) / 120, nz = sqrtf(1 - (d < 0 ? 0 : d));
         const float l = grenz(0.10f + 0.75f * (dx * zu * 0.8f - dy * 0.75f) + 0.12f * nz);
         setze(x, y, 224 + 12 + (int)(18 * nz), 1.15f * l * (0.72f + 0.5f * weich(x * 0.5f + s, y * 0.5f)), 0, vorn);
@@ -291,13 +281,13 @@ class FeuerBild {
     const float lx = x1 - x0, ly = y1 - y0, lang = hypot2(lx, ly), ex = lx / lang, ey = ly / lang, s = rnd() * 50;
     for (int y = min(y0, y1) - r - 2; y <= max(y0, y1) + r + 2; y++)
       for (int x = min(x0, x1) - r - 2; x <= max(x0, x1) + r + 2; x++) {
-        const float px = x - x0, py = y - y0, t = px * ex + py * ey, q = (-px * ey + py * ex) / r * (ex > 0 ? 1 : -1);   // q = -1 oben
+        const float px = x - x0, py = y - y0, t = px * ex + py * ey, q = (-px * ey + py * ex) / r * (ex > 0 ? 1 : -1);
         const float dick = 1 + 0.10f * (weich(t * 0.12f + s, 3) - 0.5f);
         if (q < -dick || q > dick) continue;
         const float bogen = r * 0.42f * sqrtf(max(0.0f, 1 - q * q));
         if (t < -bogen || t > lang + bogen) continue;
-        const float mitte = 1 - fabsf(x - 120) / 96;     // nah am Feuer
-        if (t < bogen) {                                 // Schnittflaeche mit Jahresringen
+        const float mitte = 1 - fabsf(x - 120) / 96;
+        if (t < bogen) {
           const float a = t / (r * 0.42f), d = sqrtf(a * a + q * q);
           const float ring = 0.72f + 0.28f * sinf(d * 15 + weich(x * 0.3f, y * 0.3f) * 3);
           setze(x, y, 192 + 26, (d > 0.86f ? 0.16f : 0.80f * ring) * (0.85f - 0.25f * q), 0, vorn);
@@ -306,7 +296,6 @@ class FeuerBild {
         const float rinde = weich(t * 0.10f + s, q * 3.2f + s), fein = weich(t * 0.34f + s, q * 6.0f);
         float l = (0.66f - 0.46f * q) * (0.45f + 0.75f * rinde) * (0.75f + 0.4f * fein);
         l *= 0.55f + 0.45f * grenz(mitte + 0.4f);
-        // verkohlt und rissig, wo es brennt: Glut sitzt in den Ritzen
         const float heiss = grenz(mitte * 1.5f - 0.15f) * (vorn ? 1 : 0.35f);
         const float riss = 1 - fabsf(weich(t * 0.21f + s + 7, q * 2.4f) - 0.5f) * 7;
         const float g = heiss * (grenz(riss) * 1.0f + 0.28f * grenz(q) * fein);

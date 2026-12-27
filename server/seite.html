@@ -101,7 +101,7 @@ dialog h2{font-size:14px}
 .haken label{display:flex;align-items:center;gap:10px;margin:0;padding:8px 2px;font-size:15px;color:var(--txt);border-bottom:1px solid var(--line)}
 .fuss{display:flex;gap:10px;margin-top:16px}.fuss button{flex:1}
 
-/* Sperren, Auswertung */
+/* Limits, statistics */
 .schalter{display:flex;justify-content:space-between;align-items:center;gap:14px}
 .schalter button{min-width:92px}
 .kacheln{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -142,7 +142,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <main>
 <div id="weg">The rocket cannot be reached. It is off or not on WiFi; it can only be switched on at the rocket itself. You can still edit names and pictures.</div>
 
-<!-- ============================================================ Player -->
+<!-- Player -->
 <div class="reiter an box" id="r-player">
 <section>
 <div class="jetzt">
@@ -196,7 +196,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 </section>
 </div>
 
-<!-- ============================================================= Alben -->
+<!-- Albums -->
 <div class="reiter box" id="r-alben">
 <div class="wahl" id="aFilter"></div>
 <h3>On the rocket</h3>
@@ -205,7 +205,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <div class="fehler" id="aMsg"></div>
 </div>
 
-<!-- =============================================================== NFC -->
+<!-- NFC -->
 <div class="reiter" id="r-nfc">
 <h3>On the rocket</h3>
 <div id="nLiegt"></div>
@@ -217,7 +217,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <p class="mut klein" style="margin:14px 4px">Tap a card to open it. Place a card or figure, then set it up here. “Place” acts as if the card were on the rocket. “Add card” makes a card that does not need to exist. A figure plays only its own albums: placing it resumes the last one, swiping browses its albums. Any other card starts the music, removing it pauses.</p>
 </div>
 
-<!-- =========================================================== Sperren -->
+<!-- Limits -->
 <div class="reiter box" id="r-sperren">
 <section>
 <h2>Today</h2>
@@ -267,7 +267,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 </section>
 </div>
 
-<!-- ======================================================== Auswertung -->
+<!-- Statistics -->
 <div class="reiter" id="r-auswertung">
 <section>
 <h2>Usage</h2>
@@ -290,7 +290,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <section class="box"><button id="zReset">Delete statistics</button></section>
 </div>
 
-<!-- ============================================================= Gerät -->
+<!-- Device -->
 <div class="reiter" id="r-geraet">
 <section>
 <h2>Weather</h2>
@@ -339,8 +339,8 @@ const h=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt
 const WMO={0:"clear",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"freezing fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"light showers",81:"showers",82:"heavy showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
 const ZUST={bereit:"Ready",laeuft:"Playing",pause:"Paused"};
 const ART={musik:"Music",spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",lava:"Lava lamp",feuer:"Campfire"};
-const FEUER=[["Realistic","#ee4e04","#ffb028"],["Blue","#0e5af0","#46beff"],["Green","#14b428","#96f046"],["Purple","#b41cc8","#ff6ed2"]];   // wie FEUER_FARBEN in src/feuer_farben.h
-const LAVA=[["Red and yellow","#eb280a","#ffbe28"],["Green","#14be46","#c8ff5a"],["Pink","#e11482","#ff96d2"],["Blue","#145afa","#82ebff"]];   // wie LAVA_FARBEN in src/lava.h
+const FEUER=[["Realistic","#ee4e04","#ffb028"],["Blue","#0e5af0","#46beff"],["Green","#14b428","#96f046"],["Purple","#b41cc8","#ff6ed2"]];   // same as FEUER_FARBEN in src/feuer_farben.h
+const LAVA=[["Red and yellow","#eb280a","#ffbe28"],["Green","#14be46","#c8ff5a"],["Pink","#e11482","#ff96d2"],["Blue","#145afa","#82ebff"]];   // same as LAVA_FARBEN in src/lava.h
 const SPERRE=["","Daily limit reached: the box pauses until tomorrow.","Quiet hours: the box is paused."];
 const WT=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const SCHLOSS_ZU='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
@@ -363,7 +363,7 @@ async function api(pfad,body){
 const cmd=body=>api("/api/cmd",body).then(zeige);
 const meldung=(id,fn)=>async(...a)=>{$(id).textContent="";try{await fn(...a);}catch(e){$(id).textContent=e.message;}};
 
-// ---------------------------------------------------------------- Namen
+// ---- Names
 const ordnerVon=()=>st?st.albums:meta.alben.map(a=>a.ordner);
 const album=o=>meta.alben.find(a=>a.ordner===o)||{ordner:o,name:o,reihe:"",folgen:[],cover:false};
 const karte=u=>meta.karten[u]||{};
@@ -385,12 +385,11 @@ async function ladeMeta(neu){
   if(stat)zeigeStat(stat);zeigeLog();
 }
 
-// --------------------------------------------------------------- Status
+// ---- Status
 function zeige(s){
   st=s;document.body.classList.remove("weg");
   $("netz").className="da";$("netz").textContent=s.wlan.verbunden?s.wlan.rssi+" dBm":"no WiFi";
   const o=s.albums[s.album],a=o?album(o):null;
-  // Player
   $("pBild").src=o?coverUrl(o):"/icon.svg";
   $("pAlbum").textContent=a?a.name:(s.trackCount?"Music":"SD card error");
   $("pReihe").textContent=a?a.reihe:"";
@@ -414,7 +413,7 @@ function zeige(s){
   if(s.aus)chips.push('<span class="chip">Display off</span>');
   $("pChips").innerHTML=chips.join("");
   if(s.sperre)$("pMsg").textContent=SPERRE[s.sperre];else if(SPERRE.includes($("pMsg").textContent))$("pMsg").textContent="";
-  // Lautstaerke
+  // volume
   const vm=s.volMax||12;
   $("vZahl").textContent=s.vol+" / "+vm;
   if($("vSperre").dataset.zu!==String(!!s.volSperre)){$("vSperre").dataset.zu=String(!!s.volSperre);
@@ -424,7 +423,7 @@ function zeige(s){
   $("sVolZ").textContent=s.vol;
   $("sVolSperre").textContent=s.volSperre?"Locked":"Unlocked";
   $("sVolSperre").classList.toggle("akt",!!s.volSperre);
-  const ruheDa=s.ruhe!==undefined;                       // erst die Firmware mit Ruhemodus meldet das Feld
+  const ruheDa=s.ruhe!==undefined;
   $("sRuhe").disabled=!ruheDa;$("sRuheAlt").style.display=ruheDa?"none":"";
   $("sRuhe").textContent=s.ruhe?"On":"Off";$("sRuhe").classList.toggle("akt",!!s.ruhe);
   zeigeHeute();zeigeLicht();
@@ -432,11 +431,10 @@ function zeige(s){
   if(fk!==gez.folgen){gez.folgen=fk;
     $("pFolgen").innerHTML=Array.from({length:s.trackCount},(_,i)=>`<li data-track="${i}" class="${i===s.track?"akt":""}"><span class="nr">${i+1}</span><span class="t">${h(titelVon(o,i,i===s.track?s.trackName:""))}</span></li>`).join("")||'<li class="mut">no tracks</li>';}
   zeigeAlben();zeigeNfc();zeigeGeraet();
-  // Namen fehlen (Seite ohne Rakete geladen, neues Album): nachholen, hoechstens alle 30 s
+  // names missing: fetch them, at most every 30 s
   if((meta.da===false||s.albums.some(o=>!meta.alben.some(a=>a.ordner===o)))&&Date.now()-metaZeit>30000){metaZeit=Date.now();ladeMeta().catch(()=>{});}
 }
 
-// Spielzeit und die Limits dafuer kennt erst die Firmware ab 21.12.2026 (spielMin im Status).
 function zeigeHeute(){
   if(!st)return;
   const neu=st.spielMin!==undefined,hoer=st.heuteMin,spiel=neu?st.spielMin:0,c=cfg||{};
@@ -467,7 +465,7 @@ async function status(){
   catch(e){document.body.classList.add("weg");$("netz").className="";$("netz").textContent="not reachable";}
 }
 
-// ---------------------------------------------------------------- Player
+// ---- Player
 $("pToggle").onclick=meldung("pMsg",()=>cmd({do:"toggle"}));
 $("pWeiter").onclick=meldung("pMsg",()=>cmd({do:"next"}));
 $("pZurueck").onclick=meldung("pMsg",()=>cmd({do:"track",n:Math.max(0,st.track-1)}));
@@ -480,14 +478,12 @@ for(const id of["vRegler","sVol"]){
 const volSperre=meldung("pMsg",()=>cmd({do:"volsperre",an:st&&st.volSperre?0:1}));
 $("vSperre").onclick=volSperre;$("sVolSperre").onclick=volSperre;
 
-// Lampe (alles warmweiss, Uhr und Wetter) und Lavalampe: erst die Firmware, die lavaFarbe meldet, laesst sich von hier schalten
 let lZieht=false;
 let lFarbenVon="";
-function lFarbenMalen(art){          // vier Farben, je nachdem ob Lava oder Feuer laeuft
+function lFarbenMalen(art){          // four colors, for lava or fire
   if(art===lFarbenVon)return;lFarbenVon=art;
   $("lFarben").innerHTML=(art==="feuer"?FEUER:LAVA).map(([n,a,b],i)=>`<button data-stimmung="${i}" aria-label="${n}" title="${n}" style="background:linear-gradient(${a},${b});border-width:3px"></button>`).join("");
 }
-// Lampe ganz einstellen: erst die Firmware, die lampeSet meldet (Farbe, Effekt, Ring, Kuppel, Zeit)
 const LFARBEN=[["Warm white","ffc878"],["Neutral white","ffe6c8"],["Cool white","ffffff"],["Red","ff0000"],["Orange","ff6400"],["Yellow","ffc800"],["Green","00ff3c"],["Turquoise","00ffc8"],["Blue","0050ff"],["Purple","a000ff"],["Pink","ff3ca0"]];
 const LEFFEKT=["Steady","Breathing","Color cycle","Candle"],LZEIT=[[0,"stays on"],[15,"15 min"],[30,"30 min"],[60,"60 min"]];
 let lZeitWahl=0;
@@ -500,7 +496,7 @@ function zeigeLampe(){
   $("lLampe").style.display=an?"":"none";if(!an)return;
   document.querySelectorAll("[data-rgb]").forEach(b=>b.style.borderColor=b.dataset.rgb===e.rgb?"#fff":"transparent");
   if(document.activeElement!==$("lFrei"))$("lFrei").value="#"+e.rgb;
-  $("lPalette").style.opacity=e.effekt===2?.4:1;          // beim Farbwechsel zaehlt die Farbe nicht
+  $("lPalette").style.opacity=e.effekt===2?.4:1;
   document.querySelectorAll("[data-effekt]").forEach(b=>b.classList.toggle("akt",+b.dataset.effekt===e.effekt));
   document.querySelectorAll("[data-teil]").forEach(b=>b.classList.toggle("akt",!!e[b.dataset.teil]));
   if(!e.rest)lZeitWahl=0;
@@ -528,14 +524,14 @@ document.querySelectorAll("[data-licht]").forEach(b=>b.onclick=meldung("lMsg",as
   const neu=b.dataset.licht;if(neu)return cmd({do:neu,an:1});
   if(st.lampe)await cmd({do:"lampe",an:0});
   if(st.feuer)await cmd({do:"feuer",an:0});
-  if(st.lava)await cmd({do:"lava",an:0});          // liegt die Figur noch auf, kommt nach der Lampe die Lava zurueck
+  if(st.lava)await cmd({do:"lava",an:0});          // back to lava if the figure is still on
 }));
 $("lRegler").oninput=()=>{lZieht=true;$("lZahl").textContent=$("lRegler").value+" / 10";};
 $("lRegler").onchange=meldung("lMsg",async()=>{try{await cmd({do:st.lampe?"lampe":st.feuer?"feuer":"lava",n:$("lRegler").value});}finally{lZieht=false;}});
 $("lFarben").onclick=meldung("lMsg",e=>{const b=e.target.closest("[data-stimmung]");if(b)return cmd({do:st.feuer?"feuer":"lava",farbe:b.dataset.stimmung});});
 $("lKnister").onclick=meldung("lMsg",()=>cmd({do:"feuer",ton:st.feuerTon?0:1}));
 
-// ----------------------------------------------------------------- Alben
+// ---- Albums
 let aFilter="",aOffen=new Set();
 function zeigeAlben(){
   const ord=ordnerVon(),jetzt=st?st.albums[st.album]:"",fig=st?(st.figuren||[]):[];
@@ -548,7 +544,6 @@ function zeigeAlben(){
     +reihen.map(r=>chip("r:"+r,r,ord.filter(o=>album(o).reihe===r).length)).join("")
     +fig.map(f=>chip("k:"+f.uid,"\u25C9 "+kartenName(f.uid),f.alben.filter(o=>ord.includes(o)).length,karte(f.uid).bild)).join("");
   const passt=o=>!aFilter||(aFilter[0]==="r"?album(o).reihe===aFilter.slice(2):(fig.find(f=>f.uid===aFilter.slice(2))||{alben:[]}).alben.includes(o));
-  // gleiche Karte wie im Reiter NFC: zugeklappt Bild, Name, Art; aufgeklappt die Folgen
   const kachel=(a,i)=>{
     const auf=aOffen.has(a.ordner),lauft=a.ordner===jetzt,chips=[];
     if(lauft)chips.push(`<span class="chip gelb"><span class="puls"></span>${st.zustand==="laeuft"?"playing":"selected"} · Track ${st.track+1}</span>`);
@@ -558,7 +553,7 @@ function zeigeAlben(){
       +`</ul><div class="zeile" style="margin:10px 0 0"><span class="uid">${h(a.ordner)}</span></div><div class="fuss"><button class="haupt" data-album="${i}">&#9654; Play</button><button data-edit="${h(a.ordner)}">&#9998; Rename</button></div></div>`:"";
     return `<div class="tag ${lauft?"liegt":""} ${auf?"auf":""}"><div class="kopf" data-auf="${h(a.ordner)}"><div class="pic cover"><img loading="lazy" src="${coverUrl(a.ordner)}" alt=""></div>
 <div><div class="name">${h(a.name)}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;};
-  const ji=ord.indexOf(jetzt);                     // das gewaehlte Album steht immer oben, nicht noch einmal unten
+  const ji=ord.indexOf(jetzt);                     // the current album is always on top
   $("aJetzt").innerHTML=!st?'<div class="leer">The rocket cannot be reached.</div>':ji>=0?kachel(album(jetzt),ji):'<div class="leer">No album selected.</div>';
   const gruppen=new Map();
   ord.forEach((o,i)=>{if(o===jetzt||!passt(o))return;const a=album(o),r=a.reihe||"Other";if(!gruppen.has(r))gruppen.set(r,[]);gruppen.get(r).push([a,i]);});
@@ -595,7 +590,7 @@ function albumDialog(o){
 }
 function nachMeta(){metaV++;gez={folgen:"",alben:"",nfc:""};if(st)zeige(st);else{zeigeAlben();zeigeNfc();}if(stat)zeigeStat(stat);zeigeLog();}
 
-// ------------------------------------------------------------------- NFC
+// ---- NFC
 let nOffen=new Set();
 function tagKarte(u,neu){
   const k=karte(u),f=figur(u),a=artVon(u),liegt=st&&st.nfc&&st.nfc.liegtAuf&&st.nfc.uid===u,auf=nOffen.has(u);
@@ -603,7 +598,7 @@ function tagKarte(u,neu){
   if(liegt)chips.push('<span class="chip gelb"><span class="puls"></span>'+(st.nfc.web?"placed (web)":"placed")+'</span>');
   chips.push(`<span class="chip">${neu?"new":f?"Figure · "+f.alben.length+" albums":ART[a]||h(a)}</span>`);
   const jetzt=st?st.albums[st.album]:"";
-  // auflegen und abnehmen von hier: erst ab der Firmware, die nfc.web meldet; eine echte Karte nimmt nur die Hand weg
+  // a real card can only be removed by hand
   const knopf=!st||!st.nfc||st.nfc.web===undefined?"":!liegt?`<button class="haupt" data-auf="${h(u)}">Place</button>`:st.nfc.web?`<button class="haupt" data-ab="1">Remove</button>`:"";
   const rumpf=auf?`<div class="rumpf">`+(f?`<ul class="liste">`+f.alben.map(o=>{const al=album(o),i=st.albums.indexOf(o);
     return `<li ${i>=0?`data-album="${i}"`:""} class="${o===jetzt?"akt":""}"><img class="bild" loading="lazy" src="${coverUrl(o)}" alt=""><span class="t">${h(al.name)}<br><span class="mut klein">${i<0?"not on the SD card":al.folgen.length+" tracks"}</span></span></li>`;}).join("")+"</ul>"
@@ -617,7 +612,7 @@ function zeigeNfc(){
   const k=metaV+"|"+[...nOffen].join(",")+"|"+JSON.stringify([fig,kar,n.uid,n.liegtAuf,n.web,st&&st.album,st&&st.albums]);
   if(k===gez.nfc)return;gez.nfc=k;
   const bekannt=u=>fig.some(f=>f.uid===u)||kar.some(x=>x.uid===u)||karte(u).name;
-  const oben=n.liegtAuf&&n.uid?n.uid:"";          // die aufliegende Karte steht immer oben, nicht noch einmal unten
+  const oben=n.liegtAuf&&n.uid?n.uid:"";
   if(!st)$("nLiegt").innerHTML='<div class="leer">The rocket cannot be reached.</div>';
   else if(oben)$("nLiegt").innerHTML=tagKarte(oben,!bekannt(oben));
   else $("nLiegt").innerHTML=`<div class="leer">No card placed.${n.uid&&!bekannt(n.uid)?`<br><span class="klein">Last: <span class="uid">${h(n.uid)}</span></span><br><button data-karte="${h(n.uid)}" style="margin-top:10px">Set up this card</button>`:""}</div>`;
@@ -636,7 +631,7 @@ $("r-nfc").onclick=async e=>{
   const t=e.target.closest("[data-tag]");if(!t)return;
   nOffen.has(t.dataset.tag)?nOffen.delete(t.dataset.tag):nOffen.add(t.dataset.tag);zeigeNfc();
 };
-// Nummer fuer eine Karte, die es nicht gibt: F0 und 8 Zeichen, echte Aufkleber haben 14
+// UID for a virtual card: F0 and 8 characters, real tags have 14
 const erfunden=()=>"F0"+[...crypto.getRandomValues(new Uint8Array(4))].map(b=>b.toString(16).padStart(2,"0")).join("").toUpperCase();
 const istErfunden=u=>/^F0[0-9A-F]{8}$/.test(u);
 function kartenDialog(u,neue){
@@ -672,9 +667,9 @@ ${neue?`<label>Number (leave as is, or enter the UID of a sticker)</label><input
     const neu=art==="musik"&&!weg?[...$("dAlben").querySelectorAll("input:checked")].map(x=>x.value):[];
     try{
       meta=await api("/app/karte",{uid:u,name:weg?"":feld.name.value,bild});nOffen[weg?"delete":"add"](u);nachMeta();
-      // an die Box nur, was sich geaendert hat: Namen gehen auch, wenn sie aus ist
+      // send only what changed
       if(neu.join()!==hat.join())await cmd({do:"figur",uid:u,alben:neu.join(",")});
-      // Musik ohne Alben auch vermerken, sonst gilt die Karte an der Box als neu
+      // also store music without albums, else the box treats the card as new
       const da=st&&(st.karten||[]).some(x=>x.uid===u);
       if(weg&&st&&st.nfc&&st.nfc.neu!==undefined){if(da)await cmd({do:"karte",uid:u,art:"vergessen"});}
       else if(art!==artVon(u)||art==="musik"&&!neu.length&&st&&!da)await cmd({do:"karte",uid:u,art});
@@ -684,7 +679,7 @@ ${neue?`<label>Number (leave as is, or enter the UID of a sticker)</label><input
   $("dlg").showModal();
 }
 
-// --------------------------------------------------------------- Sperren
+// ---- Limits
 function fuelle(c){
   cfg=c;
   const s=$("sFrm").elements,g=$("gFrm").elements;
@@ -713,7 +708,7 @@ $("gFrm").onsubmit=e=>{e.preventDefault();const f=e.target.elements;speichern("g
 $("sVolMax").oninput=()=>{zieht=true;$("sVolMaxZ").textContent=$("sVolMax").value;};
 $("sVolMax").onchange=async()=>{try{await speichern("sMsg",{volMax:$("sVolMax").value});}finally{zieht=false;}};
 
-// ------------------------------------------------------------ Auswertung
+// ---- Statistics
 function zeigeStat(s){
   stat=s;
   const tage=[...s.tage].sort((a,b)=>a.datum<b.datum?1:-1),ges=t=>t.min+(t.spiel||0);
@@ -744,20 +739,18 @@ function logZeile(z){
   if(/^(=== Start|Clock:)/.test(z))return["z",z.replace(/^=== /,"")];
   return["s",z];
 }
-// Zeilen im Ring tragen vorn die Sekunden seit dem Start. Steht dort auch die
-// Uhr ("  10 Uhr: 21.12.2026 12:10:22"), wird daraus je Zeile eine Uhrzeit.
+// Log lines start with the seconds since power-on, shown here as clock time
 function zeigeLog(){
   if(logText===null)return;
   const roh=logText.split("\n"),ab=roh.findIndex(z=>z.startsWith("--- since this start"));
   let basis=null;
   for(const z of roh.slice(ab+1)){const m=z.match(/^\s*(\d+) Clock: \d+\.\d+\.\d+ (\d+):(\d+):(\d+)/);
     if(m&&ab>=0){basis=m[2]*3600+m[3]*60+ +m[4]-m[1];break;}}
-  // die Uhr-Zeile ist aus dem Ring gelaufen: Uhrzeit und Laufzeit aus dem Status, auf die Minute genau
   if(basis===null&&st&&st.zeit)basis=t2m(st.zeit)*60-st.laufSek;
   const aus=[];
   roh.forEach((z,i)=>{
     const m=z.match(/^\s*(\d+) (.*)$/);let t=(m?m[2]:z).trim(),zeit="";
-    if(!t||/^\d+: /.test(t)||t.startsWith("---"))return;      // Titellisten, Trenner
+    if(!t||/^\d+: /.test(t)||t.startsWith("---"))return;
     if(m&&i>ab&&ab>=0&&basis!==null){const x=((basis+ +m[1])%86400+86400)%86400;zeit=hm(Math.floor(x/60))+" ";}
     const[k,txt]=logZeile(t);
     if(!logFilter||k===logFilter||k==="z")aus.push([k,zeit+txt]);
@@ -773,7 +766,7 @@ $("lNeu").onclick=ladeLog;
 $("lWahl").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;logFilter=b.dataset.f;
   $("lWahl").querySelectorAll("button").forEach(x=>x.classList.toggle("akt",x===b));zeigeLog();};
 
-// ----------------------------------------------------------------- Geraet
+// ---- Device
 function zeigeGeraet(){
   const s=st,w=s.wetter;
   if(w.gueltig){
@@ -790,7 +783,7 @@ function zeigeGeraet(){
 $("gNamen").onclick=meldung("gInfoMsg",async()=>{$("gInfoMsg").textContent="reading …";await ladeMeta(true);$("gInfoMsg").textContent="";});
 $("gSchirm").onclick=()=>{const b=$("gBild");b.style.display="";b.src="/api/bild?t="+Date.now();};
 
-// ----------------------------------------------------------------- Reiter
+// ---- Tabs
 function reiter(name,merken=true){
   if(!$("r-"+name))name="player";
   document.querySelectorAll(".reiter").forEach(r=>r.classList.toggle("an",r.id==="r-"+name));

@@ -1,20 +1,7 @@
-// Logbuch: was die Box tut, und was vor einem Absturz geschah.
-//
-// Jede Ausgabe ueber logbuch.print... geht wie bisher an den COM-Port und
-// zusaetzlich in einen Ring im RTC-Speicher. Der uebersteht Absturz,
-// Waechter und esp_restart(), nur nicht das Ziehen des Steckers. Beim
-// naechsten Start schreibt logbuchBegin() eine Zeile mit dem Grund des
-// Neustarts in /log.txt im Flash (LittleFS, nicht die SD-Karte). War es
-// ein Absturz oder Haenger, folgen die letzten Zeilen davor und, falls der
-// Chip einen Speicherabzug geschrieben hat, Task, Adresse und Ruecksprung-
-// kette. Die Adressen loest man am PC mit addr2line gegen firmware.elf auf.
-//
-// Abholen: GET /api/log (alte Datei, aktuelle Datei, Ring seit diesem Start).
-//
-// Wegmarken: loop() traegt ein, wo es gerade steht (wegmarke("...")), ein
-// Zeitgeber haelt alle 100 ms die Uhr fest. Nach einem Haenger steht damit
-// im Logbuch, ob loop() selbst stand und wo, oder ob Kern 0 dicht war (dann
-// nennt der Speicherabzug den Task, der ihn belegt hat).
+// Log: what the box does and what happened before a crash.
+// Goes to the serial port and to a ring in RTC memory that survives a restart. On the
+// next start the reason, and after a crash the last lines, go to /log.txt (LittleFS).
+// Read it with GET /api/log. wegmarke("...") marks where loop() is.
 #pragma once
 #include <Arduino.h>
 #include <LittleFS.h>
@@ -22,28 +9,26 @@
 #include <esp_core_dump.h>
 #include <esp_timer.h>
 
-extern TaskHandle_t loopTaskHandle;            // Arduino-Kern
+extern TaskHandle_t loopTaskHandle;
 
 #define LOG_MAGIC   0x4C4F4732
-#define LOG_RING    2048               // Zeichen im RTC-Speicher
+#define LOG_RING    2048               // characters in RTC memory
 #define LOG_DATEI   "/log.txt"
 #define LOG_ALT     "/log1.txt"
-#define LOG_MAX     32768              // dann wird /log.txt zu /log1.txt
+#define LOG_MAX     32768              // then /log.txt becomes /log1.txt
 
 RTC_NOINIT_ATTR static uint32_t logMagic;
-RTC_NOINIT_ATTR static uint32_t logPos;        // Zeichen seit Start, Ring = logPos % LOG_RING
-RTC_NOINIT_ATTR static uint32_t logLaufSek;    // Sekunden seit Start, im Sekundentakt
-RTC_NOINIT_ATTR static uint32_t logHeapMin;    // kleinster freier Heap
-RTC_NOINIT_ATTR static char     logStand[64];  // was die Box zuletzt tat
+RTC_NOINIT_ATTR static uint32_t logPos;        // characters since start, ring = logPos % LOG_RING
+RTC_NOINIT_ATTR static uint32_t logLaufSek;    // seconds since start
+RTC_NOINIT_ATTR static uint32_t logHeapMin;    // lowest free heap
+RTC_NOINIT_ATTR static char     logStand[64];  // last action
 RTC_NOINIT_ATTR static char     logRing[LOG_RING];
-RTC_NOINIT_ATTR static char     logOrt[24];    // Wegmarke von loop()
-RTC_NOINIT_ATTR static uint32_t logOrtMs;      // seit wann dort (millis)
-RTC_NOINIT_ATTR static uint32_t logPuls;       // Uhr aus dem Zeitgeber, laeuft weiter, wenn loop() steht
-RTC_NOINIT_ATTR static uint32_t logUsbSeit;    // loop() steckt in der USB-Ausgabe seit, 0 = nicht
+RTC_NOINIT_ATTR static char     logOrt[24];    // position of loop()
+RTC_NOINIT_ATTR static uint32_t logOrtMs;      // since when (millis)
+RTC_NOINIT_ATTR static uint32_t logPuls;       // timer clock, runs even if loop() hangs
+RTC_NOINIT_ATTR static uint32_t logUsbSeit;    // loop() is stuck in USB output since, 0 = no
 
-// An den COM-Port nur, was sofort in den Sendepuffer passt. Steckt die Box
-// am PC und liest dort niemand mit, laeuft der Puffer voll; dann geht die
-// Zeile nur ins Logbuch, statt die Box anzuhalten (Haenger 20.12.2026).
+// Serial port: only what fits into the buffer, never wait for a PC
 static void usbRaus(const uint8_t *b, size_t n) {
   if (n && Serial.availableForWrite() >= (int)n) Serial.write(b, n);
 }
@@ -86,7 +71,7 @@ public:
 };
 static Logbuch logbuch;
 
-// Ring in eine Datei oder einen String, ab der ersten vollstaendigen Zeile
+// Ring to a file or string, from the first complete line
 template <typename F> static void logRingLesen(F &&aus) {
   uint32_t ende = logPos, anf = ende > LOG_RING ? ende - LOG_RING : 0;
   if (anf) while (anf < ende && logRing[anf % LOG_RING] != '\n') anf++;
@@ -99,7 +84,7 @@ template <typename F> static void logRingLesen(F &&aus) {
   if (n) aus(puf, n);
 }
 
-// Eine Zeile fest ins Logbuch (Datei und Ring)
+// One line into the log (file and ring)
 static void logbuchDatei(const char *fmt, ...) {
   char z[160];
   va_list a;
@@ -136,7 +121,7 @@ static void logbuchBegin() {
                  r == ESP_RST_WDT || r == ESP_RST_BROWNOUT;
   bool alt = logMagic == LOG_MAGIC && r != ESP_RST_POWERON;
 
-  logFsOk = LittleFS.begin(true);          // beim ersten Mal wird formatiert
+  logFsOk = LittleFS.begin(true);
   if (logFsOk && LittleFS.exists(LOG_DATEI)) {
     File f = LittleFS.open(LOG_DATEI);
     size_t g = f ? f.size() : 0;
@@ -213,7 +198,7 @@ static void logbuchBegin() {
   }
 }
 
-// Sekundentakt aus loop(): Laufzeit, Speicher, was gerade los ist
+// Every second from loop()
 static void logbuchTakt(const char *stand) {
   logLaufSek = millis() / 1000;
   logHeapMin = ESP.getMinFreeHeap();

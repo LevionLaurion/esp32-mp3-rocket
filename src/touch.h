@@ -1,8 +1,4 @@
-// speakerrocket - Touch CST816T an I2C
-//
-// touchUpdate() liefert je Beruehrung genau eine Geste, beim Loslassen:
-// Tippen (mit Ort) oder Wischen. Die Koordinaten passen ohne Umrechnung zum
-// Bild bei Drehung 2, so am Geraet bestaetigt.
+// Touch CST816T on I2C. touchUpdate() returns one gesture per touch, on release.
 
 #pragma once
 #include <Arduino.h>
@@ -12,7 +8,7 @@
 #define TP_ADR 0x15
 
 enum Geste : uint8_t { G_KEINE, G_TIPP, G_LINKS, G_RECHTS, G_HOCH, G_RUNTER };
-struct TouchGeste { Geste art; int x, y; };       // x, y = wo der Finger aufsetzte
+struct TouchGeste { Geste art; int x, y; };       // x, y = where the finger landed
 
 static bool             touchOk = false;
 static volatile bool    tpIrq   = false;
@@ -38,7 +34,7 @@ static void touchBegin() {
   uint8_t id = 0;
   touchOk = tpLies(0xA7, &id, 1);
   if (!touchOk) { logbuch.println("Touch: no response"); return; }
-  Wire.beginTransmission(TP_ADR);                 // nicht von selbst einschlafen
+  Wire.beginTransmission(TP_ADR);                 // no auto sleep
   Wire.write(0xFE);
   Wire.write(0x01);
   Wire.endTransmission();
@@ -48,7 +44,7 @@ static void touchBegin() {
 
 static TouchGeste touchUpdate() {
   static bool     unten = false;
-  static int      ax = 0, ay = 0, lx = 0, ly = 0;  // Anfang und letzter Ort
+  static int      ax = 0, ay = 0, lx = 0, ly = 0;  // first and last position
   static uint8_t  fehler = 0;
   static uint32_t t = 0;
   TouchGeste g = { G_KEINE, 0, 0 };
@@ -56,7 +52,7 @@ static TouchGeste touchUpdate() {
   t = millis();
   tpIrq = false;
 
-  uint8_t b[6];                                    // Geste, Finger, X, Y
+  uint8_t b[6];                                    // gesture, fingers, X, Y
   if (!tpLies(0x01, b, 6)) {
     if (++fehler > 10) { fehler = 0; unten = false; }
     return g;

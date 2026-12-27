@@ -1,21 +1,7 @@
-"""Toene zum Autorennen der speakerrocket, aus Toenen und Rauschen erzeugt.
+"""Sounds of the racing game: karte/system/rennen_*.wav
 
-Kein fremdes Tonmaterial, deshalb ohne Lizenzfragen. Sechs Dateien:
-
-  rennen_start.wav  Startampel zum Zaehlen im Bild (main.cpp, rennenUpdate):
-                    Piep bei 0, 1 und 2 s, bei 3 s hoch, dazu heult der Motor auf
-  rennen_bumm.wav   Unfall: weicher Rums und ein Pfeifen, das nach unten faellt
-                    (eher Trickfilm als Blechschaden)
-  rennen_pling.wav  alle zehn ueberholten Autos ein heller Doppelton
-  rennen_polizei.wav  ein Auto liegt im Gras, die Polizei kommt: Tatue-Tata,
-                    so lang wie die Verfolgung (RN_POL_MS in main.cpp). Fehlt
-                    die Datei auf der Karte, bleibt es einfach still.
-  rennen_hupe.wav   Weiss beim Fahren: zweimal kurz hupen
-  rennen_sprung.wav  Gruen und Rot zusammen oder Rampe: Hui nach oben und wieder herunter
-
-Aufruf:  python tools/sounds/rennen.py
-Ausgabe: karte/system/rennen_*.wav (22050 Hz, 16 bit, mono), auf die Box je mit
-         curl -F datei=@karte/system/rennen_start.wav "http://<box>/api/datei?pfad=/system/rennen_start.wav"
+    python tools/sounds/rennen.py
+    curl -F datei=@karte/system/rennen_start.wav "http://speakerrocket.local/api/datei?pfad=/system/rennen_start.wav"
 """
 import os
 import numpy as np
@@ -37,12 +23,12 @@ def zeit(dauer):
 
 
 def huelle(t, a, b, an=0.005, ab=0.04):
-    """1 zwischen a und b, weich ein und aus"""
+    """1 between a and b, soft edges"""
     return np.clip((t - a) / an, 0, 1) * np.clip((b - t) / ab, 0, 1)
 
 
 def piep(t, a, dauer, f):
-    """weicher Rechteckton: Grundton mit ein paar ungeraden Obertoenen"""
+    """soft square wave"""
     s = t - a
     w = sum(np.sin(2 * np.pi * f * k * s) / k for k in (1, 3, 5))
     return w * huelle(t, a, a + dauer)
@@ -57,19 +43,19 @@ def speichern(name, ton, db=-1.0):
     print('%s: %.2f s, %d KB' % (pfad, len(ton) / SR, os.path.getsize(pfad) // 1024))
 
 
-# Start: drei tiefe Piepser, ein hoher, dann der Motor
+# start: three low beeps, one high, then the engine
 t = zeit(4.3)
 start = sum(0.6 * piep(t, a, 0.2, 587) for a in (0.0, 1.0, 2.0))
 start += 0.7 * piep(t, 3.0, 0.45, 1175)
 s = np.clip(t - 3.0, 0, None)
-f = 55 + 95 * (1 - np.exp(-s / 0.35)) - 20 * np.clip(s - 0.7, 0, None)   # hoch, dann etwas zurueck
+f = 55 + 95 * (1 - np.exp(-s / 0.35)) - 20 * np.clip(s - 0.7, 0, None)
 phase = 2 * np.pi * np.cumsum(f) / SR
-motor = 2 * ((phase / (2 * np.pi)) % 1.0) - 1                             # Saegezahn
+motor = 2 * ((phase / (2 * np.pi)) % 1.0) - 1                             # sawtooth
 motor = filt(motor, 'lowpass', 900) + 0.3 * filt(rng.standard_normal(len(t)), 'bandpass', [200, 1200])
 start += 0.9 * motor * huelle(t, 3.0, 4.3, 0.08, 0.6)
 speichern('rennen_start.wav', start)
 
-# Unfall: Rums, Rauschen, fallendes Pfeifen
+# crash
 t = zeit(1.1)
 bumm = 1.2 * np.sin(2 * np.pi * 70 * t) * np.exp(-t / 0.12)
 bumm += 0.8 * filt(rng.standard_normal(len(t)), 'lowpass', 1800) * np.exp(-t / 0.09)
@@ -79,7 +65,7 @@ pfeif = np.sin(2 * np.pi * np.cumsum(f) / SR) * huelle(t, 0.12, 1.05, 0.02, 0.3)
 bumm += 0.45 * pfeif
 speichern('rennen_bumm.wav', bumm)
 
-# zehn geschafft: zwei helle Glockentoene
+# every ten cars
 t = zeit(0.55)
 pling = np.zeros_like(t)
 for a, fr in ((0.0, 1319), (0.11, 1760)):
@@ -88,19 +74,19 @@ for a, fr in ((0.0, 1319), (0.11, 1760)):
 pling *= huelle(t, 0.0, 0.55, 0.002, 0.1)
 speichern('rennen_pling.wav', pling, db=-3.0)
 
-# Polizei: Tatue-Tata, zwei Toene im Wechsel (eine Quarte), am Ende leiser
+# police siren
 t = zeit(5.0)
 polizei = sum(piep(t, k * 0.42, 0.40, 587 if k % 2 else 440) for k in range(12))
 polizei = filt(polizei, 'lowpass', 2600) * np.clip((5.0 - t) / 1.2, 0, 1)
 speichern('rennen_polizei.wav', polizei, db=-4.0)
 
-# Hupe: zweimal kurz, zwei Toene zusammen (grosse Terz) wie am Kinderauto
+# horn
 t = zeit(0.55)
 hupe = sum(piep(t, a, 0.17, f) for a in (0.0, 0.25) for f in (415, 523))
 hupe = filt(hupe, 'lowpass', 2800)
 speichern('rennen_hupe.wav', hupe, db=-3.0)
 
-# Sprung: der Ton steigt und faellt wieder, am Ende ein kleiner Aufsetzer
+# jump
 t = zeit(0.95)
 f = 320 + 780 * np.sin(np.pi * np.clip(t / 0.8, 0, 1)) ** 1.3
 sprung = np.sin(2 * np.pi * np.cumsum(f) / SR) * huelle(t, 0.0, 0.8, 0.02, 0.15)

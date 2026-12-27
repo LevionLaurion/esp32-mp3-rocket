@@ -1,16 +1,7 @@
-"""Toene zum Abrissspiel der speakerrocket (src/burg.h), aus Toenen und Rauschen erzeugt.
+"""Sounds of the castle game, made from tones and noise: karte/system/burg_*.wav
 
-Kein fremdes Tonmaterial, deshalb ohne Lizenzfragen. Fuenf Dateien:
-
-  burg_schuss.wav    das Katapult schnellt hoch: Holz knarzt, die Kugel zischt weg
-  burg_treffer.wav   Stein trifft Stein
-  burg_knall.wav     Bombe, weicher tiefer Rums
-  burg_einsturz.wav  viele Steine fallen
-  burg_fertig.wav    Bauwerk geschafft: kleine Fanfare
-
-Aufruf:  python tools/sounds/burg.py
-Ausgabe: karte/system/burg_*.wav (22050 Hz, 16 bit, mono), auf die Box je mit
-         curl -F datei=@karte/system/burg_knall.wav "http://<box>/api/datei?pfad=/system/burg_knall.wav"
+    python tools/sounds/burg.py
+    curl -F datei=@karte/system/burg_knall.wav "http://speakerrocket.local/api/datei?pfad=/system/burg_knall.wav"
 """
 import os
 import numpy as np
@@ -35,14 +26,14 @@ def rausch(t):
 
 
 def schlag(t, a, f, ab):
-    """dumpfer Schlag bei a, Tonhoehe faellt"""
+    """dull thud at a, falling pitch"""
     s = np.clip(t - a, 0, None)
     return (t >= a) * np.sin(2 * np.pi * f * (s + 0.03 * (1 - np.exp(-s / 0.03)))) * np.exp(-s / ab)
 
 
 def speichern(name, ton, db=-1.0):
     ton = np.tanh(1.2 * ton / np.abs(ton).max())
-    ton *= np.clip(np.arange(len(ton))[::-1] / (0.02 * SR), 0, 1)      # weich zu Ende
+    ton *= np.clip(np.arange(len(ton))[::-1] / (0.02 * SR), 0, 1)      # soft end
     ton *= 10 ** (db / 20) / np.abs(ton).max()
     os.makedirs(AUS, exist_ok=True)
     pfad = os.path.join(AUS, name)
@@ -50,31 +41,31 @@ def speichern(name, ton, db=-1.0):
     print('%s: %.2f s, %d KB' % (pfad, len(ton) / SR, os.path.getsize(pfad) // 1024))
 
 
-# Schuss: Anschlag des Arms, dann Zischen, das leiser und tiefer wird
+# shot
 t = zeit(0.6)
 wusch = filt(rausch(t), 'bandpass', [500, 2500]) * np.clip(t / 0.08, 0, 1) * np.exp(-t / 0.16)
 speichern('burg_schuss.wav', 1.2 * schlag(t, 0.03, 130, 0.07) + 0.4 * schlag(t, 0.03, 410, 0.03) + 1.1 * wusch, -2)
 
-# Treffer: Klack und ein paar Broesel
+# hit
 t = zeit(0.45)
 ton = schlag(t, 0, 150, 0.06) + 0.7 * filt(rausch(t), 'bandpass', [700, 3000]) * np.exp(-t / 0.03)
 for a in (0.12, 0.19, 0.24, 0.31):
     ton += 0.25 * schlag(t, a, rng.uniform(500, 1100), 0.012)
 speichern('burg_treffer.wav', ton, -2)
 
-# Knall: tiefer Rums, Rauschen wird dumpfer
+# bang
 t = zeit(1.0)
 ton = 1.4 * schlag(t, 0, 62, 0.22) + filt(rausch(t), 'lowpass', 1200) * np.exp(-t / 0.12) + 1.5 * filt(rausch(t), 'lowpass', 260) * np.exp(-t / 0.3)
 speichern('burg_knall.wav', ton)
 
-# Einsturz: viele Schlaege durcheinander, dazu Grollen
+# collapse
 t = zeit(1.3)
 ton = 1.6 * filt(rausch(t), 'lowpass', 220) * np.clip(t / 0.05, 0, 1) * np.exp(-t / 0.5)
 for a in np.sort(rng.uniform(0, 0.95, 26)):
     ton += rng.uniform(0.15, 0.5) * schlag(t, a, rng.uniform(90, 420), rng.uniform(0.02, 0.06))
 speichern('burg_einsturz.wav', ton)
 
-# Fertig: vier Toene hinauf, der letzte lang, mit Terz und Quinte
+# done: a small fanfare
 t = zeit(1.7)
 ton = 0 * t
 for a, d, fs in ((0, 0.16, [523]), (0.18, 0.16, [659]), (0.36, 0.16, [784]), (0.54, 1.1, [1047, 784, 659])):

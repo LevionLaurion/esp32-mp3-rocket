@@ -1,47 +1,36 @@
-// speakerrocket - Steinespiel: fallende Steine zu vollen Reihen legen
-//
-//   Gruen, Rot       = links, rechts; halten schiebt weiter
-//   Gruen und Rot    = drehen (zusammen, oder eine halten und die andere tippen)
-//   Weiss            = ganz fallen lassen; auf der Tafel: zum Autorennen
-//   Bild             = links, rechts antippen: schieben, Mitte: drehen, unten oder
-//                      nach unten wischen: fallen lassen, Note rechts unten: Musik an, aus
-// Der erste der beiden Taster wirkt erst nach TS_WARTE_MS, damit der Doppelgriff nicht
-// zuckt. Kommt der zweite etwas spaeter (TS_PAAR_MS), wird das Schieben zurueckgenommen.
-//
-// Jedes Spiel faengt bei Stufe 1 an, alle TS_REIHEN Reihen geht es schneller. Der Rekord
-// (Punkte) liegt im NVS unter "steinbest". Die sieben Formen kommen aus einem gemischten
-// Beutel: jede einmal, dann wird neu gemischt.
-//
-// Gemalt wird je Kaestchen nur, was sich aendert: tsGemalt haelt fest, was dort steht.
-//
-// Musik: eigene Fassung des Volkslieds Korobeiniki (tools/sounds/steine.py). Die Klaenge
-// mischt effekt() in main.cpp darueber. Fehlt die Datei, laufen Toene der anderen Spiele.
+// Falling blocks: complete rows
+//   green, red      left, right; hold = keep moving
+//   green and red   turn
+//   white           drop; on the panel: next game
+//   touch           left, right = move, middle = turn, bottom = drop, note = music on or off
+// The first button waits TS_WARTE_MS, so that pressing both does not move the block.
+// Faster every TS_REIHEN rows. Music: tools/sounds/steine.py
 
 #pragma once
 
-#define TS_B          10             // Spalten
-#define TS_H          22             // Zeilen, die obersten TS_VOR sieht man nicht
+#define TS_B          10             // columns
+#define TS_H          22             // rows, the top TS_VOR are hidden
 #define TS_VOR        2
-#define TS_Z          12             // Kantenlaenge eines Kaestchens
+#define TS_Z          12             // cell size
 #define TS_X0         26
 #define TS_Y0         20
-#define TS_PX         156            // Spalte rechts: naechster Stein, Punkte, Stufe, Hilfe
+#define TS_PX         156            // right column: next block, points, level, help
 #define TS_PB         66
-#define TS_REIHEN     8              // so viele Reihen je Stufe
+#define TS_REIHEN     8              // rows per level
 #define TS_WARTE_MS   45
 #define TS_PAAR_MS    150
-#define TS_HALT_MS    260            // gehalten: so lange bis zum zweiten Schritt, dann je
+#define TS_HALT_MS    260            // held: time to the second step, then per step
 #define TS_NOCH_MS    75
-#define TS_LIEGT_MS   500            // so lange laesst sich ein aufgesetzter Stein noch schieben
-#define TS_WEG_MS     420            // volle Reihen blinken und verschwinden
-#define TS_HELL_MS    90             // gelegter Stein leuchtet kurz
-#define TS_VOLL_MS    45             // Ende: je Zeile grau
+#define TS_LIEGT_MS   500            // a landed block can still be moved for this long
+#define TS_WEG_MS     420            // full rows blink
+#define TS_HELL_MS    90
+#define TS_VOLL_MS    45
 
 #define STEINE_MUSIK  "/system/steine_musik.wav"
 
 enum TsPhase : uint8_t { TS_TAFEL, TS_SPIEL, TS_WEG, TS_VOLL, TS_ENDE };
 
-// Formen I O T S Z J L: Kantenlaenge des Kastens, in dem gedreht wird, und vier Kaestchen x, y
+// Shapes I O T S Z J L: size of the box they turn in, and four cells x, y
 static const uint8_t TS_KASTEN[8] = { 0, 4, 2, 3, 3, 3, 3, 3 };
 static const uint8_t TS_FORM[8][4][2] = {
   { { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 } }, { { 0, 1 }, { 1, 1 }, { 2, 1 }, { 3, 1 } }, { { 0, 0 }, { 1, 0 }, { 0, 1 }, { 1, 1 } },
@@ -52,23 +41,23 @@ static const uint8_t TS_FARBE[9][3] = { { 0, 0, 0 }, { 40, 200, 235 }, { 250, 20
 static const uint8_t TS_GRUND[6][3] = { { 24, 34, 92 }, { 64, 26, 92 }, { 14, 66, 76 }, { 92, 34, 40 }, { 24, 72, 40 }, { 88, 62, 20 } };
 
 static uint8_t  tsFeld[TS_H][TS_B];
-static uint8_t  tsGemalt[TS_H][TS_B];            // was im Bild steht, 255 = unbekannt
+static uint8_t  tsGemalt[TS_H][TS_B];            // what is on screen, 255 = unknown
 static uint8_t  tsPhase = TS_TAFEL, tsArt = 1, tsDreh = 0, tsNaechst = 1, tsBeutel[7], tsBeutelN = 0;
 static int8_t   tsX = 0, tsY = 0, tsTief = 0;
-static uint32_t tsSeit = 0, tsFall = 0, tsBoden = 0;         // Boden: aufgesetzt seit, 0 = faellt
-static uint8_t  tsNach = 0, tsVoll = 0;                      // Verschieben am Boden; Zahl voller Reihen
+static uint32_t tsSeit = 0, tsFall = 0, tsBoden = 0;         // landed since, 0 = falling
+static uint8_t  tsNach = 0, tsVoll = 0;
 static bool     tsReihe[TS_H];
 static int8_t   tsHell[4][2];
 static uint32_t tsHellSeit = 0;
 static uint16_t tsReihen = 0, tsStufe = 1, tsRekord = 0;
 static uint32_t tsPunkte = 0;
 static bool     tsNeuRekord = false, tsHudNeu = false;
-// Taster
-static uint8_t  tsUnten = 0;                                 // Gruen und Rot, wie sie gemeldet wurden
-static int8_t   tsWarte = 0, tsLetzt = 0, tsZieht = 0;       // -1 links, 1 rechts: wartet, gerade geschoben, gehalten
-static bool     tsPaar = false;                              // gedreht: erst loslassen, dann wieder schieben
+// buttons
+static uint8_t  tsUnten = 0;
+static int8_t   tsWarte = 0, tsLetzt = 0, tsZieht = 0;       // -1 left, 1 right: waiting, just moved, held
+static bool     tsPaar = false;
 static uint32_t tsDruck = 0, tsWieder = 0;
-// Musik
+// music
 static bool     tsMusikAn = true, tsMusikFehlt = false;
 
 static uint16_t tsRgb(int f, int teil) { return rgb565(TS_FARBE[f][0] * teil / 100, TS_FARBE[f][1] * teil / 100, TS_FARBE[f][2] * teil / 100); }
@@ -88,21 +77,21 @@ static bool tsPasst(int art, int dreh, int x, int y) {
   for (auto &k : z) if (k[0] < 0 || k[0] >= TS_B || k[1] < 0 || k[1] >= TS_H || tsFeld[k[1]][k[0]]) return false;
   return true;
 }
-static uint32_t tsZeit(uint32_t t) { return t ? t : 1; }    // 0 heisst: keine
-static uint32_t tsFallMs() {                                 // je Zeile
+static uint32_t tsZeit(uint32_t t) { return t ? t : 1; }
+static uint32_t tsFallMs() {
   static const uint16_t MS[] = { 900, 780, 670, 570, 480, 400, 335, 280, 235, 200, 170, 145 };
   return MS[min((int)tsStufe, 12) - 1];
 }
 
-// ---- Malen
-static void tsKasten(int x, int y, int f, int teil = 100) {  // ein Stein, 11 x 11
+// ---- Drawing
+static void tsKasten(int x, int y, int f, int teil = 100) {
   tft.fillRect(x, y, TS_Z - 1, TS_Z - 1, tsRgb(f, teil));
   tft.fillRect(x, y, TS_Z - 1, 2, tsRgb(f, teil * 125 / 100 > 100 ? 100 : teil * 125 / 100));
   tft.fillRect(x, y + TS_Z - 3, TS_Z - 1, 2, tsRgb(f, teil * 60 / 100));
   tft.fillRect(x + TS_Z - 3, y, 2, TS_Z - 1, tsRgb(f, teil * 72 / 100));
   tft.fillRect(x + 2, y + 2, 3, 2, rgb565(255, 255, 255));
 }
-// Werte: 0 leer, 1 bis 7 Stein, 8 grau, 9 weiss, 10 + f Schatten
+// values: 0 empty, 1 to 7 block, 8 grey, 9 white, 10 + f shadow
 static void tsZelleMalen(int r, int c, uint8_t w) {
   int x = TS_X0 + c * TS_Z, y = TS_Y0 + (r - TS_VOR) * TS_Z;
   tft.fillRect(x, y, TS_Z, TS_Z, rgb565(8, 10, 20));
@@ -127,7 +116,7 @@ static void tsHud() {
   char z[12];
   const uint16_t S = rgb565(8, 10, 20), L = rgb565(150, 158, 190);
   const int m = TS_PX + TS_PB / 2;
-  tft.fillRoundRect(TS_PX, 28, TS_PB, 48, 8, S);             // naechster Stein
+  tft.fillRoundRect(TS_PX, 28, TS_PB, 48, 8, S);             // next block
   int n = TS_KASTEN[tsNaechst], b = (tsNaechst == 2 ? 2 : n) * TS_Z, h = tsNaechst == 1 ? TS_Z : 2 * TS_Z;
   int8_t k[4][2];
   tsZellen(tsNaechst, 0, 0, tsNaechst == 1 ? -1 : 0, k);
@@ -140,7 +129,7 @@ static void tsHud() {
   textMitte("Level", m, 151, &FreeSansBold9pt7b, L);
   snprintf(z, sizeof(z), "%u", tsStufe);
   textMitte(z, m, 173, &FreeSansBold9pt7b, ST77XX_WHITE);
-  // Hilfe: Gruen und Rot = drehen, Weiss = fallen lassen
+  // help: green and red = turn, white = drop
   tft.fillRoundRect(TS_PX, 186, TS_PB, 46, 8, S);
   tft.fillCircle(TS_PX + 12, 199, 5, ST77XX_GREEN);
   tft.fillCircle(TS_PX + 25, 199, 5, ST77XX_RED);
@@ -161,7 +150,7 @@ static void tsAllesMalen() {
     int t = 100 - 70 * y / LCD_H;
     tft.fillRect(0, y, LCD_B, 8, rgb565(g[0] * t / 100, g[1] * t / 100, g[2] * t / 100));
   }
-  uint32_t s = 77;                                           // Sterne, immer dieselben
+  uint32_t s = 77;
   for (int i = 0; i < 60; i++) {
     s = s * 1103515245u + 12345u;
     int d = 1 + (s >> 28 & 1);
@@ -180,7 +169,7 @@ static void tsFeldMalen(uint32_t jetzt) {
   if (tsPhase == TS_SPIEL) {
     int8_t z[4][2];
     if (tsHellSeit && jetzt - tsHellSeit < TS_HELL_MS) for (auto &k : tsHell) if (k[1] >= 0) w[k[1]][k[0]] = 9;
-    int y = tsY;                                             // Schatten: hier landet er
+    int y = tsY;
     while (tsPasst(tsArt, tsDreh, tsX, y + 1)) y++;
     tsZellen(tsArt, tsDreh, tsX, y, z);
     for (auto &k : z) w[k[1]][k[0]] = 10 + tsArt;
@@ -191,7 +180,7 @@ static void tsFeldMalen(uint32_t jetzt) {
     for (int r = 0; r < TS_H; r++)
       for (int c = 0; c < TS_B && tsReihe[r]; c++) {
         if (d < 200) { if (d / 50 % 2 == 0) w[r][c] = 9; }
-        else if (abs(2 * c - (TS_B - 1)) < (d - 200) * 11 / (TS_WEG_MS - 200)) w[r][c] = 0;     // von der Mitte aus weg
+        else if (abs(2 * c - (TS_B - 1)) < (d - 200) * 11 / (TS_WEG_MS - 200)) w[r][c] = 0;
         else w[r][c] = 9;
       }
   }
@@ -217,7 +206,7 @@ static void tsTafelMalen(bool start) {
   else tft.fillTriangle(110, 162, 110, 188, 132, 175, ST77XX_GREEN);
 }
 
-// ---- Klang: ueber die Musik gemischt, ohne Musik als Datei der anderen Spiele
+// ---- Sound: mixed over the music
 static void tsKlang(uint8_t art) {
   if (tonLaeuft(STEINE_MUSIK)) { effekt(art); return; }
   tonSpielen(art == EFF_LEGEN ? BURG_TON_TREFFER : art == EFF_VIER ? BURG_TON_FERTIG : RENN_TON_PLING);
@@ -229,11 +218,11 @@ static void tsMusik(uint32_t jetzt) {
   if (tonLaeuft(STEINE_MUSIK)) { if (!soll) tonStop(); return; }
   if (!soll || tsMusikFehlt || jetzt - seit < 300) return;
   seit = jetzt;
-  tonSpielen(STEINE_MUSIK);                                  // von vorn, auch wenn sie zu Ende war
+  tonSpielen(STEINE_MUSIK);
   tsMusikFehlt = !tonLaeuft(STEINE_MUSIK);
 }
 
-// ---- Ablauf
+// ---- Flow
 static void tsPhaseSetzen(uint8_t p) {
   tsPhase = p;
   tsSeit = millis();
@@ -241,7 +230,7 @@ static void tsPhaseSetzen(uint8_t p) {
   rennSeit = tsSeit;
 }
 
-static uint8_t tsZiehen() {                                  // naechste Form aus dem Beutel
+static uint8_t tsZiehen() {                                  // Next shape from the bag: each of the seven once, then shuffle again
   if (!tsBeutelN) {
     for (int i = 0; i < 7; i++) tsBeutel[i] = i + 1;
     for (int i = 6; i > 0; i--) { int j = esp_random() % (i + 1); uint8_t t = tsBeutel[i]; tsBeutel[i] = tsBeutel[j]; tsBeutel[j] = t; }
@@ -250,7 +239,7 @@ static uint8_t tsZiehen() {                                  // naechste Form au
   return tsBeutel[--tsBeutelN];
 }
 
-static void tsNeu(uint32_t jetzt) {                          // naechster Stein von oben
+static void tsNeu(uint32_t jetzt) {                          // New block at the top
   tsArt = tsNaechst;
   tsNaechst = tsZiehen();
   tsDreh = 0;
@@ -260,12 +249,12 @@ static void tsNeu(uint32_t jetzt) {                          // naechster Stein 
   tsBoden = 0;
   tsNach = 0;
   tsLetzt = 0;
-  if (tsZieht) tsWieder = jetzt + TS_HALT_MS;                // gehalten: nicht gleich weiterrutschen
+  if (tsZieht) tsWieder = jetzt + TS_HALT_MS;
   tsHudNeu = true;
   for (int i = 0; i < 3; i++) rennRgb[i] = TS_FARBE[tsArt][i];
   tsPhaseSetzen(TS_SPIEL);
   if (tsPasst(tsArt, tsDreh, tsX, tsY)) return;
-  tsPhaseSetzen(TS_VOLL);                                    // kein Platz mehr
+  tsPhaseSetzen(TS_VOLL);
   tsHellSeit = 0;
   if (tonLaeuft(STEINE_MUSIK)) tonStop();
   tonSpielen(RENN_TON_BUMM);
@@ -279,7 +268,7 @@ static void zeigeSteine() {
   if (zustand == LAEUFT) { zustand = PAUSE; statSpeichern(true); }
   tsRekord = nvs.isKey("steinbest") ? nvs.getUShort("steinbest", 0) : 0;
   tsMusikAn = !nvs.isKey("steinstumm") || !nvs.getUShort("steinstumm", 0);
-  static const char *BILD[5] = { "7.........", "7...3...66", "77.333.556", "4411115526", ".442222.26" };    // nur fuer die Tafel
+  static const char *BILD[5] = { "7.........", "7...3...66", "77.333.556", "4411115526", ".442222.26" };
   memset(tsFeld, 0, sizeof(tsFeld));
   for (int r = 0; r < 5; r++) for (int c = 0; c < TS_B; c++) if (BILD[r][c] != '.') tsFeld[TS_H - 5 + r][c] = BILD[r][c] - '0';
   tsStufe = 1;
@@ -303,14 +292,14 @@ static void tsStarten() {
   tsBeutelN = 0;
   tsHellSeit = 0;
   tsWarte = tsZieht = 0;
-  tsPaar = true;                                             // der Taster von eben schiebt nicht
+  tsPaar = true;
   tsNaechst = tsZiehen();
   tsNeu(millis());
   tsAllesMalen();
   tsFeldMalen(millis());
 }
 
-static void tsBewegt(uint32_t jetzt) {                       // am Boden geschoben oder gedreht: etwas mehr Zeit
+static void tsBewegt(uint32_t jetzt) {
   if (tsBoden && tsNach < 12) { tsNach++; tsBoden = tsZeit(jetzt); }
 }
 static bool tsSchieben(int d) {
@@ -323,7 +312,7 @@ static void tsDrehen() {
   if (tsPhase != TS_SPIEL || tsArt == 2) return;
   static const int8_t P[9][2] = { { 0, 0 }, { -1, 0 }, { 1, 0 }, { 0, 1 }, { -1, 1 }, { 1, 1 }, { 0, -1 }, { -2, 0 }, { 2, 0 } };
   int d = (tsDreh + 1) % 4;
-  for (auto &p : P)                                          // an der Wand oder am Boden etwas ausweichen
+  for (auto &p : P)                                          // dodge a little at the wall or on the ground
     if (tsPasst(tsArt, d, tsX + p[0], tsY + p[1])) { tsX += p[0]; tsY += p[1]; tsDreh = d; tsBewegt(millis()); return; }
 }
 
@@ -369,7 +358,7 @@ static void tsFallenLassen() {
   tsLegen(millis());
 }
 
-static bool tsAnfang() {                                     // Tafel oder Ende: jeder Taster faengt an
+static bool tsAnfang() {                                     // panel or end: any button starts
   if (tsPhase == TS_TAFEL || (tsPhase == TS_ENDE && millis() - tsSeit > 700)) { tsStarten(); return true; }
   return tsPhase != TS_SPIEL;
 }
@@ -383,7 +372,7 @@ static void steineTaste(uint8_t neu) {
   if (tsAnfang()) return;
   if (neu & T_WEISS) { tsWarte = 0; tsFallenLassen(); return; }
   if (!(neu & beide)) return;
-  if (tsUnten == beide) {                                    // zusammen: drehen
+  if (tsUnten == beide) {
     if (!tsWarte && tsLetzt && jetzt - tsDruck < TS_PAAR_MS && tsPasst(tsArt, tsDreh, tsX - tsLetzt, tsY)) tsX -= tsLetzt;
     tsWarte = tsLetzt = tsZieht = 0;
     tsPaar = true;
@@ -396,7 +385,7 @@ static void steineTaste(uint8_t neu) {
   tsDruck = jetzt;
 }
 
-static void tsHalten(uint32_t jetzt) {                       // je Durchlauf: wartender Schritt, gehaltener Taster
+static void tsHalten(uint32_t jetzt) {                       // Every loop: waiting step, held button
   uint8_t h = tastenJetzt & (T_GRUEN | T_ROT);
   if (!h) tsPaar = false;
   if (tsWarte) {
@@ -416,7 +405,7 @@ static void tsHalten(uint32_t jetzt) {                       // je Durchlauf: wa
 }
 
 static void steineGeste(uint8_t art, int x, int y) {
-  if (art == G_TIPP && x >= TS_PX && y >= 232) {             // Note: Musik an, aus
+  if (art == G_TIPP && x >= TS_PX && y >= 232) {
     if (tsPhase == TS_TAFEL || tsPhase == TS_ENDE || tsPhase == TS_SPIEL) {
       tsMusikAn = !tsMusikAn;
       nvs.putUShort("steinstumm", !tsMusikAn);
@@ -440,10 +429,10 @@ static void steineUpdate() {
   if (anzeige != ANZ_STEINE || tsPhase == TS_TAFEL || tsPhase == TS_ENDE) return;
   if (tsPhase == TS_SPIEL) {
     tsHalten(jetzt);
-    if (!tsPasst(tsArt, tsDreh, tsX, tsY + 1)) {             // sitzt auf
+    if (!tsPasst(tsArt, tsDreh, tsX, tsY + 1)) {
       if (!tsBoden) tsBoden = tsZeit(jetzt);
       else if (jetzt - tsBoden >= TS_LIEGT_MS) tsLegen(jetzt);
-    } else if (tsBoden) {                                    // wieder frei, etwa ueber eine Kante geschoben
+    } else if (tsBoden) {
       tsBoden = 0;
       tsFall = jetzt;
     } else if (jetzt - tsFall >= tsFallMs()) {
@@ -453,7 +442,7 @@ static void steineUpdate() {
     }
   } else if (tsPhase == TS_WEG) {
     if (jetzt - tsSeit >= TS_WEG_MS) tsReihenWeg(jetzt);
-  } else {                                                   // vorbei: von unten grau
+  } else {
     int n = (jetzt - tsSeit) / TS_VOLL_MS;
     for (int r = TS_H - 1; r >= TS_VOR && r >= TS_H - n; r--) for (int c = 0; c < TS_B; c++) if (tsFeld[r][c]) tsFeld[r][c] = 8;
     if (n > TS_H + 6) {

@@ -1,8 +1,7 @@
-// speakerrocket - ein Bild auf beiden Kernen malen (lava.h, feuer.h)
+// Draw one picture on both cores: teil(true) = upper half on core 0, teil(false) = lower half here
 #pragma once
 #include <Arduino.h>
 
-// teil(true) malt auf Kern 0 die obere Haelfte, teil(false) hier die untere. Kehrt zurueck, wenn beide fertig sind
 typedef void (*BildTeil)(bool oben);
 static void beideKerne(BildTeil teil) {
   static TaskHandle_t helfer = nullptr;

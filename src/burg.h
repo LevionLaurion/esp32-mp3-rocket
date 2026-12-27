@@ -1,47 +1,28 @@
-// speakerrocket - Abrissspiel: mit dem Katapult Haeuser und Burgen einreissen
-//
-// Links steht das Katapult, rechts das Bauwerk aus Steinen von 8 x 8 Punkten.
-//   Gruen halten = spannen (der Balken unten steigt und faellt), loslassen = Schuss
-//   Rot          = andere Munition (oben im Bild)
-//   Weiss        = flach, mittel oder steil werfen; auf der Tafel: zum Steinespiel
-//   Bild         = oben antippen: Munition, sonst antippen: spannen, noch einmal: Schuss
-// Munition: Stein (immer), Bombe, Dreierstein (teilt sich oben), Feuer (nur Holz,
-// Daecher und Stoff brennen, das Feuer wandert) und die Riesenkugel. Ausser dem
-// Stein gibt es von jeder nur ein paar je Bauwerk, die Schatzkiste bringt eine
-// Riesenkugel dazu.
-// Verlieren kann man nicht. Sind BG_ZIEL Prozent weg, faellt der Rest von selbst,
-// und die Tafel zeigt, wie viele Versuche (Schuesse) es waren. Dann
-// kommt das naechste Bauwerk: zehn feste, danach gewuerfelte. Jedes
-// Spiel faengt wieder beim ersten an, wie beim Autorennen; die hoechste erreichte Stufe
-// steht als Rekord auf der Tafel (NVS "burgstufe"). Menschen sind keine drin.
-//
-// Statik statt Physik: ein Stein haelt, wenn unter ihm etwas steht oder er hoechstens
-// ein paar Steine weit seitlich an einem haengt, der getragen wird (bgStatik).
-// Alles andere faellt, zerspringt oder bleibt als Schutt liegen.
-//
-// Beim Einschlag vergroessert die Lupe (schirm.h) die Stelle, und es laeuft in Zeitlupe:
-// bei jedem Schuss, der trifft, bei Stein und Dreierstein nach dem ersten Mal kuerzer. Alles im
-// Spiel, was sich bewegt, geht darum nach bgUhr und nicht nach millis().
-//
-// Gemalt wird nur, was sich bewegt: das Bild ohne Bauwerk liegt fertig in einem
-// zweiten Puffer (bgHg), daraus holt bgGrund() jede Stelle zurueck.
-// Gehoert zu main.cpp und wird dort eingebunden, tools/rennen_pc prueft es am PC.
+// Castle game: knock down buildings with a catapult
+//   green   hold = draw, release = shoot
+//   red     next ammunition: stone, bomb, triple stone, fire, giant ball
+//   white   flat, medium or steep; on the panel: next game
+//   touch   top = ammunition, elsewhere = draw, again = shoot
+// You cannot lose. At BG_ZIEL percent the rest collapses and the next building comes.
+// Ten fixed buildings, then random ones. A block holds if something is below it or it
+// hangs close to a supported one (bgStatik). Hits are shown enlarged in slow motion,
+// so everything runs on bgUhr, not millis(). bgHg = picture without the building.
 
 #pragma once
 
 #define BG_BILD_MS     30
-#define BG_Z           8             // Kantenlaenge eines Steins
-#define BG_SP          16            // Spalten und Zeilen, Zeile 0 ist unten
+#define BG_Z           8             // block size
+#define BG_SP          16            // columns and rows, row 0 is at the bottom
 #define BG_ZL          20
-#define BG_X0          104           // linke Kante des Bauwerks
-#define BG_BODEN       236           // Oberkante des Bodens
-#define BG_G           300.0f        // Punkte je s^2
-#define BG_V0          110.0f        // Tempo ohne und mit voller Kraft
+#define BG_X0          104           // left edge of the building
+#define BG_BODEN       236           // top edge of the ground
+#define BG_G           300.0f        // pixels per s^2
+#define BG_V0          110.0f        // speed without and with full power
 #define BG_V1          280.0f
-#define BG_SPANN_MS    1500          // so lange von leer bis voll, dann wieder zurueck
-#define BG_ZIEL        75            // Prozent
-#define BG_KAT_X       42            // Drehpunkt des Katapults
-#define BG_KUGEL_X     44            // hier verlaesst die Kugel das Katapult
+#define BG_SPANN_MS    1500
+#define BG_ZIEL        75            // percent
+#define BG_KAT_X       42            // pivot of the catapult
+#define BG_KUGEL_X     44
 #define BG_KUGEL_Y     184
 #define BG_ARM         34
 #define BG_BROCKEN_N   110
@@ -49,17 +30,17 @@
 #define BG_KUGEL_N     3
 #define BG_KNALL_N     6
 #define BG_SPUR_N      44
-#define BG_LUPE        2.0f          // Vergroesserung beim Einschlag
-#define BG_LUPE_Y0     48            // dieser Streifen wird vergroessert, Munition und Kraft bleiben stehen
+#define BG_LUPE        2.0f          // zoom on impact
+#define BG_LUPE_Y0     48            // this strip is enlarged
 #define BG_LUPE_Y1     251
-#define BG_LUPE_VOR    250           // so viele ms Flug vor dem Treffer geht es los
-#define BG_LUPE_REIN   320           // ms hinein, nach dem Treffer halten, wieder heraus
+#define BG_LUPE_VOR    250           // starts this many ms before the hit
+#define BG_LUPE_REIN   320           // ms in, hold, out
 #define BG_LUPE_HALT   900
-#define BG_LUPE_KURZ   450           // Halten bei Stein und Dreierstein
+#define BG_LUPE_KURZ   450
 #define BG_LUPE_RAUS   220
 #define BG_ZEITLUPE    0.33f
-#define BG_GROSS_MS    900           // so lange steht die gewechselte Munition gross im Bild
-#define BG_FEST        10            // so viele feste Bauwerke
+#define BG_GROSS_MS    900
+#define BG_FEST        10            // number of fixed buildings
 
 #define BURG_TON_SCHUSS   "/system/burg_schuss.wav"      // tools/sounds/burg.py
 #define BURG_TON_TREFFER  "/system/burg_treffer.wav"
@@ -71,14 +52,14 @@ enum BgPhase : uint8_t { BG_TAFEL, BG_ZIELEN, BG_FLUG, BG_FERTIG, BG_ERGEBNIS };
 enum BgArt : uint8_t { BA_LEER, BA_STEIN, BA_HART, BA_HOLZ, BA_DACH, BA_GLAS, BA_TUER, BA_STOFF, BA_KISTE, BA_FAHNE, BA_SCHUTT, BA_N };
 enum BgMun : uint8_t { BM_STEIN, BM_BOMBE, BM_DREI, BM_FEUER, BM_RIESE, BM_N };
 
-struct BgStoff { uint8_t leben, haengt; bool brennt; float kost; };    // kost: Schwung je Leben
+struct BgStoff { uint8_t leben, haengt; bool brennt; float kost; };    // kost: momentum per life
 static const BgStoff BG_STOFF[BA_N] = {
   { 0, 0, false, 0 },    { 2, 3, false, 1 },    { 4, 4, false, 1 },   { 1, 4, true, 1 },
   { 1, 4, true, 0.8f },  { 1, 3, false, 0.4f }, { 1, 3, true, 1 },    { 1, 5, true, 0.3f },
   { 1, 2, false, 0.6f }, { 1, 1, true, 0.1f },  { 1, 0, false, 0.6f } };
 
-struct BgZelle   { uint8_t art, leben, brand; };             // brand: Bilder, die es noch brennt
-struct BgBrocken { bool da; uint8_t art; float x, y, vx, vy; };      // x, y = linke obere Ecke
+struct BgZelle   { uint8_t art, leben, brand; };             // brand: frames left to burn
+struct BgBrocken { bool da; uint8_t art; float x, y, vx, vy; };      // x, y = top left corner
 struct BgStaub   { bool da; float x, y, vx, vy; uint8_t gr; uint16_t farbe; uint32_t bis; };
 struct BgKugel   { bool da, geteilt; uint8_t art, huepf; float x, y, vx, vy, schwung; };
 struct BgKnall   { bool da; int16_t x, y; uint8_t r; uint32_t seit; };
@@ -89,65 +70,65 @@ static BgBrocken bgBrocken[BG_BROCKEN_N];
 static BgStaub   bgStaub[BG_STAUB_N];
 static BgKugel   bgKugel[BG_KUGEL_N];
 static BgKnall   bgKnall[BG_KNALL_N];
-static uint16_t *bgHg = nullptr;                 // Bild ohne Bauwerk und ohne alles, was sich bewegt
-static BgRand    bgAlt[BG_BROCKEN_N + BG_STAUB_N + 40];      // hier ist gerade etwas gemalt
+static uint16_t *bgHg = nullptr;                 // picture without building and moving parts
+static BgRand    bgAlt[BG_BROCKEN_N + BG_STAUB_N + 40];
 static int       bgAltN = 0;
-static struct { int16_t x, y; uint16_t c[4]; } bgSpur[BG_SPUR_N];    // Weg des letzten Schusses, liegt in bgHg
+static struct { int16_t x, y; uint16_t c[4]; } bgSpur[BG_SPUR_N];
 static int       bgSpurN = 0;
 
 static uint8_t   bgPhase = BG_TAFEL, bgMun = BM_STEIN, bgWinkel = 1, bgVorrat[BM_N];
-static uint16_t  bgRekord = 1;                              // hoechste erreichte Stufe
-static uint16_t  bgStufe = 1, bgSchuesse = 0, bgGanz = 1, bgSteht = 1, bgMarke = 0;   // Marke: letzte Kraft
+static uint16_t  bgRekord = 1;                              // highest level
+static uint16_t  bgStufe = 1, bgSchuesse = 0, bgGanz = 1, bgSteht = 1, bgMarke = 0;
 static uint32_t  bgSeit = 0, bgBild = 0, bgSpannSeit = 0, bgWurfSeit = 0, bgTonSeit = 0;
 static bool      bgSpannt = false, bgSpannTipp = false, bgPruefen = false, bgNeu = false, bgHudNeu = false;
 static uint8_t   bgTonRang = 0, bgSpurTakt = 0;
 static float     bgKraft = 0;
-static uint32_t  bgUhr = 0;                                  // ms im Spiel, in Zeitlupe langsamer
+static uint32_t  bgUhr = 0;                                  // ms in the game, slower in slow motion
 static float     bgUhrRest = 0, bgTempo = 1;
 enum BgLupe : uint8_t { BL_AUS, BL_REIN, BL_HALT, BL_RAUS };
 static uint8_t   bgLupe = BL_AUS;
-static bool      bgLupeErst = true, bgLupeKurz = false, bgLupeSchuss = false, bgLupeTraf = false;   // erster Treffer am Bauwerk; schon bei diesem Schuss
+static bool      bgLupeErst = true, bgLupeKurz = false, bgLupeSchuss = false, bgLupeTraf = false;
 static uint32_t  bgLupeSeit = 0, bgLupeBis = 0, bgWackelSeit = 0, bgGrossBis = 0;
 static float     bgLupeX = 0, bgLupeY = 0;
 
 static const float BG_WINKEL[3] = { 28 * PI / 180, 45 * PI / 180, 66 * PI / 180 };
 static const uint8_t BG_VORRAT[BM_N] = { 0, 3, 3, 2, 1 };
 
-// ---- Bauwerke. # Stein, S harter Stein, H Holz, d Dach, f Fenster, T Tuer,
-// w Stoff, g Schatzkiste, F Fahne; die letzte Zeile steht auf dem Boden
+// ---- Buildings. # stone, S hard stone, H wood, d roof, f window, T door,
+// w cloth, g treasure chest, F flag; the last row stands on the ground
 static const char *const BG_BAU[BG_FEST] = {
-  // Haus
+  // house
   "......dd........" ".....dddd......." "....dddddd......" "...dddddddd....." "...########....."
   "...#ff##ff#....." "...#ff##ff#....." "...########....." "...#ff#TT##....." "...#ff#TT##....." "...####TT##.....",
-  // Turm
+  // tower
   ".......F........" ".....#.##.#....." ".....######....." "......####......" "......#ff#......" "......#ff#......"
   "......####......" "......####......" "......#ff#......" "......#ff#......" "......####......" "......#TT#......"
   ".....##TT##....." ".....##TT##.....",
-  // Scheune mit Speicher
+  // barn with silo
   "...........dd..." "....dd....dddd.." "...dddd...HHHH.." "..dddddd..HHHH.." ".dddddddd.HHHH.." ".HHHHHHHH.HffH.."
   ".HffHHffH.HffH.." ".HffHHffH.HHHH.." ".HHHTTHHH.HHHH.." ".HHHTTHHH.HggH.." ".HHHTTHHH.HHHH..",
-  // Burg
+  // castle
   "F..............F" "#.##........##.#" "####........####" "#ff#........#ff#" "#ff#........#ff#" "####........####"
   "####.#.##.#.####" "################" "######gg########" "######TTTT######" "######TTTT######" "######TTTT######",
-  // Hochhaus
+  // high-rise
   "........F......." "....########...." "....#ff##ff#...." "....#ff##ff#...." "....########...." "....#ff##ff#...."
   "....#ff##ff#...." "....########...." "....#ff##ff#...." "....#ff##ff#...." "....########...." "....#ff##ff#...."
   "....#ff##ff#...." "....########...." "....###TT###...." "....###TT###....",
-  // Piratenschiff
+  // pirate ship
   ".......F........" "....wwwHwww....." "....wwwHwww....." "....wwwHwww....." ".......H........" "..F.wwwHwww....."
   "..H.wwwHwww..F.." "..H....H.....H.." "HHH....H....HHH." "HHHHHHHHHHHHHHH." ".HHfHHfHHfHHHH.." ".HHHHHHggHHHH..."
   "..HHHHHHHHHH...." "...HHHHHHHH.....",
-  // Bruecke mit Tuermen
+  // bridge with towers
   "..dd........dd.." ".dddd......dddd." ".####......####." ".#ff#......#ff#." ".####......####." ".####.F..F.####."
   "################" "################" "##.###....###.##" "##..##....##..##" "##..##.gg.##..##" "##..##.HH.##..##",
-  // Pyramide
+  // pyramid
   ".......F........" "......SS........" ".....####......." "....##SS##......" "...###gg###....." "..####gg####...."
   ".#####SS#####..." "#######TT#####.." "#######TT######.",
-  // Schloss
+  // palace
   ".......dd......." "..F...dddd...F.." "..d...dddd...d.." ".ddd..####..ddd." "ddddd.#ff#.ddddd" ".###..#ff#..###."
   ".#f#..####..#f#." ".#f#.######.#f#." ".###.#ffff#.###." ".##############." ".##ff######ff##." ".##ff##TT##ff##."
   ".######TT######." ".######TT######.",
-  // Grosse Burg
+  // big castle
   "F......F.......F" "S.S...dddd...S.S" "SSS..dddddd..SSS" "SfS..######..SfS" "SfS..#ffff#..SfS" "SSS..######..SSS"
   "SSS.#.####.#.SSS" "SSS##########SSS" "SSS##ff##ff##SSS" "SSS##ff##ff##SSS" "SSS####gg####SSS" "SSSSSS#TT#SSSSSS"
   "SSSSSS#TT#SSSSSS" "SSSSSS#TT#SSSSSS" };
@@ -160,7 +141,7 @@ static int  bgZy(int r) { return BG_BODEN - (r + 1) * BG_Z; }
 static int  bgWurf(int n) { return (int)(esp_random() % (uint32_t)n); }
 static float bgWurff(float a, float b) { return a + (b - a) * bgWurf(1000) / 1000.0f; }
 
-static void bgTon(const char *pfad, uint8_t rang) {          // wichtige Toene schneiden unwichtige ab
+static void bgTon(const char *pfad, uint8_t rang) {
   uint32_t jetzt = millis();
   if (jetzt - bgTonSeit < 700 && rang <= bgTonRang) return;
   bgTonSeit = jetzt;
@@ -173,8 +154,8 @@ static void bgSetzen(int c, int r, uint8_t art) {
   bgZ[r][c] = { art, BG_STOFF[art].leben, 0 };
 }
 
-// ---- Statik: wer nicht getragen wird, faellt
-static void bgTraeger(uint8_t (*w)[BG_SP]) {                 // Weite bis zum naechsten getragenen Stein, 255 = keiner
+// ---- Statics: what has no support falls
+static void bgTraeger(uint8_t (*w)[BG_SP]) {                 // distance to the next supported block, 255 = none
   for (int r = 0; r < BG_ZL; r++) {
     for (int c = 0; c < BG_SP; c++) {
       w[r][c] = 255;
@@ -182,7 +163,7 @@ static void bgTraeger(uint8_t (*w)[BG_SP]) {                 // Weite bis zum na
       if (!r) w[r][c] = 0;
       else if (bgZ[r - 1][c].art && w[r - 1][c] <= BG_STOFF[bgZ[r - 1][c].art].haengt) w[r][c] = min(w[r - 1][c], BG_STOFF[bgZ[r][c].art].haengt);
     }
-    for (int k = 0; k < 2; k++)                              // einmal nach rechts, einmal nach links
+    for (int k = 0; k < 2; k++)
       for (int i = 1; i < BG_SP; i++) {
         int c = k ? BG_SP - 1 - i : i, n = k ? c + 1 : c - 1;
         if (bgZ[r][c].art && bgZ[r][n].art && w[r][n] <= BG_STOFF[bgZ[r][n].art].haengt && w[r][n] + 1 < w[r][c]) w[r][c] = w[r][n] + 1;
@@ -190,7 +171,7 @@ static void bgTraeger(uint8_t (*w)[BG_SP]) {                 // Weite bis zum na
   }
 }
 
-// Wuerfeln: Tuerme verschiedener Hoehe, dazwischen Mauern
+// Random: towers of different height with walls between them
 static void bgWuerfeln() {
   int c = bgWurf(2);
   bool kiste = false;
@@ -199,11 +180,11 @@ static void bgWuerfeln() {
     uint8_t wand = bgWurf(100) < 22 ? BA_HOLZ : bgWurf(100) < min(8 + (int)bgStufe, 40) ? BA_HART : BA_STEIN;
     for (int r = 0; r < h; r++)
       for (int i = 0; i < b; i++) bgSetzen(c + i, r, wand);
-    for (int r = 4; r + 2 < h; r += 4)                       // Fenster
+    for (int r = 4; r + 2 < h; r += 4)
       for (int i = 1; i < b - 1; i++) { bgSetzen(c + i, r, BA_GLAS); bgSetzen(c + i, r + 1, BA_GLAS); }
     if (b >= 4) for (int r = 0; r < 3; r++) { bgSetzen(c + b / 2 - 1, r, BA_TUER); bgSetzen(c + b / 2, r, BA_TUER); }
     if (!kiste && bgWurf(3) == 0) { bgSetzen(c + 1, 3, BA_KISTE); kiste = true; }
-    if (bgWurf(2)) {                                         // Dach oder Zinnen mit Fahne
+    if (bgWurf(2)) {
       for (int r = 0; r * 2 < b; r++)
         for (int i = r; i < b - r; i++) bgSetzen(c + i, h + r, BA_DACH);
     } else {
@@ -212,7 +193,7 @@ static void bgWuerfeln() {
       if (b > 2) bgSetzen(c + 2, h, wand);
     }
     c += b;
-    int l = bgWurf(4);                                       // Mauer bis zum naechsten Turm
+    int l = bgWurf(4);
     if (c + l > BG_SP - 3) l = 0;
     int m = 3 + bgWurf(3);
     for (int i = 0; i < l; i++, c++)
@@ -232,7 +213,7 @@ static void bgBauen() {
   } else {
     bgWuerfeln();
   }
-  static uint8_t w[BG_ZL][BG_SP];                            // was von Anfang an nicht haelt, gar nicht erst bauen
+  static uint8_t w[BG_ZL][BG_SP];
   bgTraeger(w);
   bgGanz = 0;
   for (int r = 0; r < BG_ZL; r++)
@@ -243,8 +224,8 @@ static void bgBauen() {
   bgSteht = bgGanz;
 }
 
-// ---- Malen
-static uint16_t bgMisch(uint16_t a, uint16_t b, int i, int n) {      // i von n Schritten von a nach b
+// ---- Drawing
+static uint16_t bgMisch(uint16_t a, uint16_t b, int i, int n) {      // i of n steps from a to b
   int r = (a >> 11) + ((b >> 11) - (a >> 11)) * i / n, g = (a >> 5 & 63) + ((b >> 5 & 63) - (a >> 5 & 63)) * i / n;
   return (uint16_t)(r << 11 | g << 5 | ((a & 31) + ((b & 31) - (a & 31)) * i / n));
 }
@@ -252,7 +233,7 @@ static uint16_t bgMisch(uint16_t a, uint16_t b, int i, int n) {      // i von n 
 static void bgZelleMalen(int c, int r) {
   const BgZelle &z = bgZ[r][c];
   const int x = bgZx(c), y = bgZy(r);
-  auto stein = [&](uint16_t f, uint16_t fuge) {              // Mauer: jede zweite Reihe versetzt
+  auto stein = [&](uint16_t f, uint16_t fuge) {
     tft.fillRect(x, y, BG_Z, BG_Z, f);
     tft.fillRect(x, y + 3, BG_Z, 1, fuge);
     tft.fillRect(x, y + 7, BG_Z, 1, fuge);
@@ -305,7 +286,7 @@ static void bgZelleMalen(int c, int r) {
       break;
     default: return;
   }
-  if (z.leben < BG_STOFF[z.art].leben) {                     // Risse
+  if (z.leben < BG_STOFF[z.art].leben) {
     const uint16_t S = rgb565(40, 34, 30);
     for (int k = 0; k < 4; k++) tft.drawPixel(x + 2 + k, y + 1 + k + (k & 1), S);
     if (z.leben * 2 <= BG_STOFF[z.art].leben) for (int k = 0; k < 4; k++) tft.drawPixel(x + 6 - k, y + 2 + k, S);
@@ -317,7 +298,7 @@ static void bgZelleMalen(int c, int r) {
   }
 }
 
-// Hintergrund und Bauwerk in diesem Rechteck wiederherstellen
+// Restore background and building in this rectangle
 static void bgGrund(int x, int y, int b, int h) {
   int x1 = min(x + b, (int)LCD_B), y1 = min(y + h, (int)LCD_H);
   x = max(x, 0);
@@ -331,25 +312,25 @@ static void bgGrund(int x, int y, int b, int h) {
 }
 static void bgZelleNeu(int c, int r) { bgGrund(bgZx(c), bgZy(r), BG_Z, BG_Z); bgNeu = true; }
 
-// Himmel, Huegel und Boden, jede Stufe anders; danach in bgHg aufheben
+// Sky, hills and ground, different per level; kept in bgHg
 static void bgLandschaft() {
-  static const uint8_t F[5][5][3] = {        // Himmel oben, Himmel unten, Huegel, Boden, Erde
-    { { 70, 150, 240 }, { 190, 225, 250 }, { 110, 180, 90 },  { 80, 170, 60 },   { 110, 75, 40 } },     // Tag
-    { { 70, 60, 140 },  { 255, 160, 90 },  { 120, 80, 100 },  { 90, 120, 60 },   { 90, 60, 40 } },      // Abend
-    { { 120, 170, 220 }, { 225, 235, 245 }, { 200, 215, 230 }, { 245, 248, 255 }, { 150, 165, 185 } },  // Schnee
-    { { 80, 170, 230 }, { 250, 225, 170 }, { 225, 180, 100 }, { 235, 195, 115 }, { 190, 145, 80 } },    // Wueste
-    { { 8, 10, 40 },    { 40, 50, 110 },   { 25, 45, 60 },    { 30, 75, 45 },    { 45, 32, 24 } } };    // Nacht
+  static const uint8_t F[5][5][3] = {        // sky top, sky bottom, hills, ground, soil
+    { { 70, 150, 240 }, { 190, 225, 250 }, { 110, 180, 90 },  { 80, 170, 60 },   { 110, 75, 40 } },     // day
+    { { 70, 60, 140 },  { 255, 160, 90 },  { 120, 80, 100 },  { 90, 120, 60 },   { 90, 60, 40 } },      // evening
+    { { 120, 170, 220 }, { 225, 235, 245 }, { 200, 215, 230 }, { 245, 248, 255 }, { 150, 165, 185 } },  // snow
+    { { 80, 170, 230 }, { 250, 225, 170 }, { 225, 180, 100 }, { 235, 195, 115 }, { 190, 145, 80 } },    // desert
+    { { 8, 10, 40 },    { 40, 50, 110 },   { 25, 45, 60 },    { 30, 75, 45 },    { 45, 32, 24 } } };    // night
   const int art = (bgStufe - 1) % 5;
   uint16_t f[5];
   for (int i = 0; i < 5; i++) f[i] = rgb565(F[art][i][0], F[art][i][1], F[art][i][2]);
   for (int y = 0; y < BG_BODEN; y += 6) tft.fillRect(0, y, LCD_B, 6, bgMisch(f[0], f[1], y, BG_BODEN));
-  if (art == 4) {                                            // Mond und Sterne
+  if (art == 4) {
     for (int i = 0; i < 34; i++) tft.fillRect((i * 71 + 13) % LCD_B, 50 + (i * 37) % 130, 1 + i % 2, 1 + i % 2, ST77XX_WHITE);
     tft.fillCircle(62, 78, 13, rgb565(250, 245, 210));
     tft.fillCircle(68, 74, 11, bgMisch(f[0], f[1], 74, BG_BODEN));
   } else {
     tft.fillCircle(58, 80, 13, art == 1 ? rgb565(255, 210, 90) : rgb565(255, 235, 110));
-    for (int i = 0; i < 2; i++) {                            // Wolken
+    for (int i = 0; i < 2; i++) {
       int x = 100 + i * 82, y = 70 + i * 22;
       const uint16_t W = art == 1 ? rgb565(255, 205, 170) : ST77XX_WHITE;
       tft.fillCircle(x, y, 8, W);
@@ -362,7 +343,7 @@ static void bgLandschaft() {
   tft.fillRect(0, BG_BODEN, LCD_B, LCD_H - BG_BODEN, f[4]);
   tft.fillRect(0, BG_BODEN, LCD_B, 7, f[3]);
   for (int x = 3; x < LCD_B; x += 9) tft.fillRect(x, BG_BODEN + 7, 5, 2, f[3]);
-  // feste Teile des Katapults: Gestell und Raeder
+  // Catapult frame and wheels
   const uint16_t H = rgb565(140, 88, 40), D = rgb565(90, 54, 22);
   const int X = BG_KAT_X;
   tft.fillRect(X - 24, 222, 46, 7, H);
@@ -422,10 +403,10 @@ static void bgKugelMalen(uint8_t art, int x, int y, bool klein = false) {
       tft.fillRect(x - 3, y - 3, 3, 2, HELL);
   }
 }
-// Dieselbe Munition gross, mitten im Bild: so sieht man, was man gewaehlt hat
+// The chosen ammunition, large
 static void bgKugelGross(uint8_t art, int x, int y, uint32_t ms) {
   const uint16_t DUNKEL = rgb565(96, 96, 104), GRAU = rgb565(130, 130, 136), HELL = rgb565(190, 190, 196), GELB = rgb565(255, 225, 70);
-  const int f = ms / 90 % 3;                                 // flackert
+  const int f = ms / 90 % 3;
   auto stein = [&](int sx, int sy, int r) {
     tft.fillCircle(sx, sy, r, DUNKEL);
     tft.fillCircle(sx - r / 10, sy - r / 10, r * 9 / 10, GRAU);
@@ -468,9 +449,9 @@ static void bgKugelGross(uint8_t art, int x, int y, uint32_t ms) {
     default: stein(x, y, 25);
   }
 }
-static int bgKugelR(uint8_t art) { return art == BM_RIESE ? 10 : art == BM_BOMBE || art == BM_FEUER ? 10 : 8; }   // zum Loeschen
+static int bgKugelR(uint8_t art) { return art == BM_RIESE ? 10 : art == BM_BOMBE || art == BM_FEUER ? 10 : 8; }
 
-// ---- Oben Munition und Fortschritt, unten die Kraft. Farbige Punkte zeigen den Taster dazu.
+// ---- Ammunition and progress on top, power below
 static void bgHud() {
   tft.fillRoundRect(22, 5, 196, 41, 9, ST77XX_BLACK);
   tft.fillCircle(29, 20, 4, ST77XX_RED);
@@ -496,7 +477,7 @@ static void bgBalken() {
   int n = bgSpannt ? (int)(bgKraft * 20 + 0.5f) : 0;
   for (int i = 0; i < 20; i++)
     tft.fillRect(48 + i * 8, 258, 6, 8, i >= n ? 0x2945 : i < 10 ? rgb565(60 + i * 19, 210, 40) : rgb565(250, 210 - (i - 10) * 20, 30));
-  if (bgMarke) tft.fillRect(47 + (bgMarke - 1) * 158 / 1000, 255, 2, 14, ST77XX_WHITE);      // so stark war es zuletzt
+  if (bgMarke) tft.fillRect(47 + (bgMarke - 1) * 158 / 1000, 255, 2, 14, ST77XX_WHITE);
 }
 
 static void bgStrich(int x0, int y0, int x1, int y1, float dick, uint16_t c) {
@@ -507,12 +488,12 @@ static void bgStrich(int x0, int y0, int x1, int y1, float dick, uint16_t c) {
   tft.fillTriangle(x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, c);
 }
 
-static void bgMerke(int x, int y, int b, int h) {            // im naechsten Bild wieder wegmachen
+static void bgMerke(int x, int y, int b, int h) {
   if (bgAltN < (int)(sizeof(bgAlt) / sizeof(bgAlt[0]))) bgAlt[bgAltN++] = { (int16_t)x, (int16_t)y, (int16_t)b, (int16_t)h };
 }
 
 static void bgArmMalen(uint32_t jetzt) {
-  float a = 150;                                             // Grad gegen rechts, 90 = steht senkrecht
+  float a = 150;                                             // degrees from the right, 90 = upright
   if (bgSpannt) a = 150 + 40 * bgKraft;
   else if (jetzt - bgWurfSeit < 260) a = 75;
   else if (bgPhase == BG_FLUG) a = 100;
@@ -531,8 +512,8 @@ static void bgArmMalen(uint32_t jetzt) {
   }
 }
 
-static void bgPunkteMalen() {                                // der Anfang der Flugbahn
-  if ((bgPhase != BG_ZIELEN && bgPhase != BG_FLUG) || bgLupe) return;     // in der Lupe stoeren sie
+static void bgPunkteMalen() {
+  if ((bgPhase != BG_ZIELEN && bgPhase != BG_FLUG) || bgLupe) return;
   float k = bgSpannt ? bgKraft : 0.45f, v = BG_V0 + (BG_V1 - BG_V0) * k;
   float vx = v * cosf(BG_WINKEL[bgWinkel]), vy = v * sinf(BG_WINKEL[bgWinkel]);
   for (int i = 1; i <= 5; i++) {
@@ -566,7 +547,7 @@ static void bgBewegtesMalen(uint32_t jetzt) {
     int d = bgUhr - k.seit, r = k.r * min(d + 60, 200) / 200;
     tft.fillCircle(k.x, k.y, r, d < 90 ? ST77XX_WHITE : rgb565(255, 150, 30));
     if (d >= 90) tft.fillCircle(k.x, k.y, r * 2 / 3, rgb565(255, 230, 80));
-    if (d >= 90 && bgLupe) {                                 // gross: Zacken statt nur einer Scheibe
+    if (d >= 90 && bgLupe) {
       for (int i = 0; i < 8; i++) {
         float w = i * PI / 4 + 0.3f;
         tft.fillCircle(k.x + (int)(r * 0.8f * cosf(w)), k.y + (int)(r * 0.8f * sinf(w)), r / 5, rgb565(255, 110, 20));
@@ -596,7 +577,7 @@ static void bgAltesWeg() {
   bgAltN = 0;
 }
 
-// Taster Weiss auf der Tafel: das naechste Spiel (auf den Tafeln aller drei Spiele)
+// White on the panel: next game (all three games)
 static void bgWechselBild(int x, int y, uint8_t spiel) {
   tft.fillCircle(x - 20, y, 6, ST77XX_WHITE);
   if (spiel == SPIEL_BURG) {
@@ -627,7 +608,7 @@ static void bgTafelMalen(bool start) {
     }
     bgWechselBild(MITTE_X, 178, SPIEL_STEINE);
   } else {
-    char z[8];                                               // so viele Schuesse waren es
+    char z[8];
     snprintf(z, sizeof(z), "%u", bgSchuesse);
     textMitte(z, MITTE_X, 119, &FreeSansBold24pt7b, ST77XX_WHITE);
     textMitte(bgSchuesse == 1 ? "try" : "tries", MITTE_X, 146, &FreeSansBold12pt7b, rgb565(255, 220, 40));
@@ -644,7 +625,7 @@ static void bgAllesMalen() {
   bgBalken();
 }
 
-// ---- Kaputtmachen
+// ---- Damage
 static void bgStaubNeu(float x, float y, float vx, float vy, uint8_t gr, uint16_t farbe, uint32_t ms) {
   for (auto &s : bgStaub) if (!s.da) { s = { true, x, y, vx, vy, gr, farbe, bgUhr + ms }; return; }
 }
@@ -659,14 +640,14 @@ static void bgKnallNeu(int x, int y, int r) {
   for (auto &k : bgKnall) if (!k.da) { k = { true, (int16_t)x, (int16_t)y, (uint8_t)r, bgUhr }; return; }
 }
 
-static void bgRaus(int c, int r, float vx, float vy, bool fliegt) {  // Stein aus dem Bauwerk nehmen
+static void bgRaus(int c, int r, float vx, float vy, bool fliegt) {  // Take a block out of the building
   uint8_t art = bgZ[r][c].art;
   if (!art) return;
   if (art != BA_SCHUTT && art != BA_FAHNE && bgSteht) { bgSteht--; bgHudNeu = true; }
   bgZ[r][c] = {};
   bgPruefen = true;
   bgZelleNeu(c, r);
-  if (art == BA_KISTE && bgPhase != BG_FERTIG) {             // Schatz: eine Riesenkugel dazu
+  if (art == BA_KISTE && bgPhase != BG_FERTIG) {
     if (bgVorrat[BM_RIESE] < 5) bgVorrat[BM_RIESE]++;
     bgHudNeu = true;
     for (int i = 0; i < 8; i++) bgStaubNeu(bgZx(c), bgZy(r), bgWurff(-90, 90), bgWurff(-150, -40), 3, rgb565(255, 215, 40), 600);
@@ -676,7 +657,7 @@ static void bgRaus(int c, int r, float vx, float vy, bool fliegt) {  // Stein au
   else bgStaubWolke(bgZx(c) + 4, bgZy(r) + 4, 2, rgb565(190, 180, 165));
 }
 
-// Schaden an einem Stein, wahr, wenn er weg ist
+// Damage a block, true if it is gone
 static bool bgSchlag(int c, int r, int schaden, float vx, float vy) {
   if (!bgFest(c, r) || schaden <= 0) return false;
   BgZelle &z = bgZ[r][c];
@@ -716,14 +697,14 @@ static void bgStatik() {
   if (n >= 8) bgTon(BURG_TON_EINSTURZ, 2);
 }
 
-// ---- Lupe und Zeitlupe beim Einschlag
+// ---- Zoom and slow motion
 static void bgLupeWeg() {
   bgLupe = BL_AUS;
   bgTempo = 1;
   tft.lupeAus();
 }
 
-// Trifft die Kugel in den naechsten BG_LUPE_VOR ms? Dann faengt die Lupe schon an.
+// Will the ball hit within BG_LUPE_VOR ms?
 static bool bgTrifftBald(const BgKugel &k, float &x, float &y) {
   const int R = k.art == BM_RIESE ? 9 : k.geteilt ? 3 : 5;
   float vy = k.vy;
@@ -739,28 +720,28 @@ static bool bgTrifftBald(const BgKugel &k, float &x, float &y) {
   return false;
 }
 
-static void bgLupeStart(uint8_t art, float x, float y) {     // einmal je Schuss
+static void bgLupeStart(uint8_t art, float x, float y) {
   if (bgLupe || bgLupeSchuss || bgPhase != BG_FLUG) return;
   bgLupe = BL_REIN;
   bgLupeKurz = !bgLupeErst && (art == BM_STEIN || art == BM_DREI);
   bgLupeSchuss = true;
   bgLupeErst = bgLupeTraf = false;
   bgLupeSeit = millis();
-  bgLupeBis = bgLupeSeit + 1100;                             // falls sie doch vorbeifliegt
+  bgLupeBis = bgLupeSeit + 1100;
   bgLupeX = x;
   bgLupeY = y;
 }
 
-static void bgLupeSuchen() {                                 // Kugeln in der Luft: trifft gleich eine?
+static void bgLupeSuchen() {
   float x, y;
   if (bgLupe || bgLupeSchuss || bgPhase != BG_FLUG) return;
   for (auto &k : bgKugel) if (k.da && bgTrifftBald(k, x, y)) { bgLupeStart(k.art, x, y); return; }
 }
 
-static void bgLupeTreffer(uint8_t art, float x, float y) {   // die Kugel hat getroffen
+static void bgLupeTreffer(uint8_t art, float x, float y) {
   uint32_t jetzt = millis();
   if (art == BM_RIESE) bgWackelSeit = jetzt;
-  bgLupeStart(art, x, y);                                    // falls es vorher nicht zu sehen war
+  bgLupeStart(art, x, y);
   if (!bgLupe || bgLupe == BL_RAUS || bgLupeTraf) return;
   bgLupeTraf = true;
   bgLupeBis = jetzt + (bgLupeKurz ? BG_LUPE_KURZ : BG_LUPE_HALT) + (art == BM_FEUER ? 300 : 0);
@@ -768,12 +749,12 @@ static void bgLupeTreffer(uint8_t art, float x, float y) {   // die Kugel hat ge
 
 static void bgLupeWeiter(uint32_t jetzt) {
   if (!bgLupe) return;
-  float t = 1;                                               // 0 = ganzes Bild, 1 = ganz nah
+  float t = 1;                                               // 0 = whole picture, 1 = close
   if (bgLupe == BL_REIN) {
     t = (jetzt - bgLupeSeit) / (float)BG_LUPE_REIN;
     if (t >= 1) { t = 1; bgLupe = BL_HALT; }
-    bgTempo = 1 - (1 - BG_ZEITLUPE) * t;                     // wird erst nach und nach langsam
-    t = t * t * (3 - 2 * t);                                 // weich an, weich aus
+    bgTempo = 1 - (1 - BG_ZEITLUPE) * t;
+    t = t * t * (3 - 2 * t);
   } else if (bgLupe == BL_HALT && (int32_t)(jetzt - bgLupeBis) >= 0) {
     bgLupe = BL_RAUS;
     bgLupeSeit = jetzt;
@@ -782,7 +763,7 @@ static void bgLupeWeiter(uint32_t jetzt) {
     if (t <= 0) { bgLupeWeg(); return; }
     bgTempo = 1 - (1 - BG_ZEITLUPE) * t;
   }
-  if (bgKugel[0].da && bgKugel[0].art == BM_RIESE) {         // der dicken Kugel hinterher
+  if (bgKugel[0].da && bgKugel[0].art == BM_RIESE) {
     bgLupeX += (bgKugel[0].x - bgLupeX) * 0.2f;
     bgLupeY += (bgKugel[0].y - bgLupeY) * 0.2f;
   }
@@ -791,7 +772,7 @@ static void bgLupeWeiter(uint32_t jetzt) {
   tft.lupe(1 + (BG_LUPE - 1) * t, (int)bgLupeX + (w ? bgWurf(2 * w + 1) - w : 0), (int)bgLupeY + (w ? bgWurf(2 * w + 1) - w : 0), BG_LUPE_Y0, BG_LUPE_Y1);
 }
 
-// Im Flug: Feuer zieht einen Schweif, die Lunte der Bombe sprueht
+// Trails: fire and fuse
 static void bgSchweif(const BgKugel &k) {
   if (bgWurf(100) >= 100 * bgTempo) return;
   if (k.art == BM_FEUER)
@@ -802,7 +783,7 @@ static void bgSchweif(const BgKugel &k) {
     bgStaubNeu(k.x + 4, k.y - 9, k.vx * 0.2f + bgWurff(-60, 60), bgWurff(-80, 0), 2, bgWurf(2) ? ST77XX_WHITE : rgb565(255, 210, 60), 150 + bgWurf(200));
 }
 
-// ---- Bewegen
+// ---- Movement
 static void bgKugelEnde(BgKugel &k) { k.da = false; }
 
 static void bgKugelTrifft(BgKugel &k, int c, int r) {
@@ -820,7 +801,7 @@ static void bgKugelTrifft(BgKugel &k, int c, int r) {
   BgZelle &z = bgZ[r][c];
   float braucht = z.leben * BG_STOFF[z.art].kost;
   bgTon(BURG_TON_TREFFER, 1);
-  if (k.schwung >= braucht) {                                // durch und weiter, langsamer
+  if (k.schwung >= braucht) {
     k.schwung -= braucht;
     float br = 1 - 0.13f * braucht / (k.art == BM_RIESE ? 3 : 1);
     bgRaus(c, r, k.vx * bgWurff(0.3f, 0.7f), k.vy * 0.3f - bgWurff(10, 70), bgWurf(100) < 65);
@@ -828,7 +809,7 @@ static void bgKugelTrifft(BgKugel &k, int c, int r) {
     k.vy *= br;
     return;
   }
-  for (int dr = -1; dr <= 1; dr++)                           // bleibt stecken: der Rest geht in die Nachbarn
+  for (int dr = -1; dr <= 1; dr++)
     for (int dc = -1; dc <= 1; dc++) bgSchlag(c + dc, r + dr, dr || dc ? 1 : max(1, (int)k.schwung), k.vx * 0.2f, -30);
   bgStaubWolke(k.x, k.y, 6, rgb565(170, 165, 160));
   bgKugelEnde(k);
@@ -844,7 +825,7 @@ static void bgKugelWeiter(BgKugel &k, float dt) {
     k.x += k.vx * d;
     k.y += k.vy * d;
     if (k.x > LCD_B + 14 || k.x < -14) { bgKugelEnde(k); return; }
-    if (k.art == BM_DREI && !k.geteilt && k.vy > -20) {      // oben teilt sie sich
+    if (k.art == BM_DREI && !k.geteilt && k.vy > -20) {
       k.geteilt = true;
       for (int s = -1; s <= 1; s += 2)
         for (auto &m : bgKugel) if (!m.da) { m = k; m.vx *= 1 + 0.16f * s; m.vy -= 14 * s; break; }
@@ -858,7 +839,7 @@ static void bgKugelWeiter(BgKugel &k, float dt) {
       k.vx *= 0.7f;
     }
     static const int8_t P[8][2] = { { 1, 0 }, { 0, 1 }, { 0, -1 }, { -1, 0 }, { 1, 1 }, { 1, -1 }, { -1, 1 }, { -1, -1 } };
-    for (int p = 0; p < 8 && k.da; p++) {                    // beruehrt der Rand der Kugel etwas?
+    for (int p = 0; p < 8 && k.da; p++) {                    // does the edge of the ball touch anything?
       float w = p < 4 ? R : R * 0.7f;
       int c = bgSpalte(k.x + P[p][0] * w), r = bgZeile(k.y + P[p][1] * w);
       if (bgFest(c, r)) bgKugelTrifft(k, c, r);
@@ -866,13 +847,13 @@ static void bgKugelWeiter(BgKugel &k, float dt) {
   }
 }
 
-static void bgBrockenLandet(BgBrocken &b, int c, int r) {    // r = erste freie Zeile ueber dem, worauf er faellt
+static void bgBrockenLandet(BgBrocken &b, int c, int r) {    // r = first free row above the landing spot
   b.da = false;
   if (b.vy > 110 && bgFest(c, r - 1) && bgZ[r - 1][c].art != BA_SCHUTT && bgWurf(100) < 45) bgSchlag(c, r - 1, 1, 0, 0);
   bool schutt = c >= 0 && c < BG_SP && r >= 0 && r < BG_ZL && bgPhase != BG_FERTIG && bgWurf(100) < 34 &&
                 b.art != BA_STOFF && b.art != BA_FAHNE && b.art != BA_GLAS;
   while (schutt && r > 0 && !bgFest(c, r - 1)) r--;
-  for (int s = -1; schutt && s <= 1; s += 2)                 // rutscht vom Haufen
+  for (int s = -1; schutt && s <= 1; s += 2)
     if (c + s >= 0 && c + s < BG_SP && r >= 2 && !bgFest(c + s, r) && !bgFest(c + s, r - 1) && !bgFest(c + s, r - 2)) {
       c += s;
       while (r > 0 && !bgFest(c, r - 1)) r--;
@@ -890,7 +871,7 @@ static void bgBrockenWeiter(BgBrocken &b, float dt) {
     b.y += b.vy * d;
     if (b.x < -BG_Z || b.x > LCD_B) { b.da = false; return; }
     int c = bgSpalte(b.x + 4), r = bgZeile(b.y + 7);
-    if (b.vx && bgFest(c, bgZeile(b.y + 3))) {   // seitlich dagegen
+    if (b.vx && bgFest(c, bgZeile(b.y + 3))) {
       if (fabsf(b.vx) > 130 && bgWurf(100) < 40) bgSchlag(c, bgZeile(b.y + 3), 1, b.vx * 0.3f, -20);
       b.x -= b.vx * d;
       b.vx *= -0.25f;
@@ -910,17 +891,17 @@ static void bgFeuerWeiter() {
       BgZelle &z = bgZ[r][c];
       if (!z.brand) continue;
       if (--z.brand == 0) { bgRaus(c, r, 0, 0, false); continue; }
-      if (z.brand == 12) {                                   // springt weiter, nach oben am liebsten
+      if (z.brand == 12) {
         if (bgWurf(100) < 72) bgZuenden(c, r + 1);
         if (bgWurf(100) < 48) bgZuenden(c - 1, r);
         if (bgWurf(100) < 48) bgZuenden(c + 1, r);
         if (bgWurf(100) < 28) bgZuenden(c, r - 1);
       }
-      if (z.brand % 3 == 0) bgZelleNeu(c, r);                // flackert
+      if (z.brand % 3 == 0) bgZelleNeu(c, r);
     }
 }
 
-// ---- Ablauf
+// ---- Flow
 static void bgPhaseSetzen(uint8_t p) {
   bgPhase = p;
   bgSeit = millis();
@@ -953,7 +934,7 @@ static void zeigeBurg() {
   if (wecken) panelWecken();
   if (zustand == LAEUFT) { zustand = PAUSE; statSpeichern(true); }
   bgRekord = nvs.isKey("burgstufe") ? max((int)nvs.getUShort("burgstufe", 1), 1) : 1;
-  bgStufe = 1;                                               // jedes Spiel von vorn
+  bgStufe = 1;
   bgStufeLaden();
   if (!bgHg) { blitz(BLITZ_FEHLER); zeigePlayer(); return; }
   anzeige = ANZ_BURG;
@@ -966,7 +947,7 @@ static void zeigeBurg() {
   if (wecken) blkBlende(BLK_HELL);
 }
 
-static void bgStarten() {                                    // Tafel weg, los geht's
+static void bgStarten() {
   if (bgPhase == BG_ERGEBNIS) bgStufeLaden();
   bgPhaseSetzen(BG_ZIELEN);
   bgAllesMalen();
@@ -996,14 +977,14 @@ static void bgSchuss() {
   float v = BG_V0 + (BG_V1 - BG_V0) * bgKraft, w = BG_WINKEL[bgWinkel];
   bgKugel[0] = { true, false, bgMun, 0, BG_KUGEL_X, BG_KUGEL_Y, v * cosf(w), -v * sinf(w),
                  bgMun == BM_RIESE ? 20 + v / 30 : bgMun == BM_DREI ? 2 + v / 80 : 3 + v / 50 };
-  if (bgMun != BM_STEIN && !--bgVorrat[bgMun]) bgMun = BM_STEIN;     // aufgebraucht: wieder Steine
+  if (bgMun != BM_STEIN && !--bgVorrat[bgMun]) bgMun = BM_STEIN;
   bgHudNeu = true;
   bgPhaseSetzen(BG_FLUG);
   bgTon(BURG_TON_SCHUSS, 1);
   rennTempo = 0;
 }
 
-static void bgMunGross() {                                   // neue Munition kurz gross zeigen
+static void bgMunGross() {
   bgHudNeu = bgNeu = true;
   if (bgPhase == BG_ZIELEN && !bgLupe) bgGrossBis = millis() + BG_GROSS_MS;
 }
@@ -1021,7 +1002,7 @@ static void burgTaste(uint8_t neu) {
   }
   if (bgPhase == BG_ERGEBNIS) { if (millis() - bgSeit > 500 && (neu & (T_GRUEN | T_ROT | T_WEISS))) bgStarten(); return; }
   if (bgPhase == BG_FERTIG) return;
-  if (bgPhase == BG_ZIELEN) bgLupeWeg();                     // wer weiterspielt, wartet nicht auf die Zeitlupe
+  if (bgPhase == BG_ZIELEN) bgLupeWeg();
   if (neu & T_GRUEN) bgSpannen(false);
   if (neu & T_ROT)   bgMunWeiter();
   if (neu & T_WEISS) { bgWinkel = (bgWinkel + 1) % 3; bgNeu = true; }
@@ -1032,7 +1013,7 @@ static void burgTipp(int x, int y) {
   if (bgPhase == BG_ERGEBNIS) { burgTaste(T_GRUEN); return; }
   if (bgPhase == BG_FERTIG) return;
   if (bgPhase == BG_ZIELEN) bgLupeWeg();
-  if (y < 48) {                                              // Munition direkt waehlen
+  if (y < 48) {                                              // Choose ammunition directly
     int k = (x - 36) / 29;
     if (!bgSpannt && x >= 36 && k < BM_N && (k == BM_STEIN || bgVorrat[k])) { bgMun = k; bgMunGross(); }
     return;
@@ -1040,7 +1021,7 @@ static void burgTipp(int x, int y) {
   if (bgSpannt && bgSpannTipp) bgSchuss(); else bgSpannen(true);
 }
 
-static void bgGeschafft() {                                  // genug kaputt: der Rest faellt von selbst
+static void bgGeschafft() {
   bgSpannt = false;
   logbuch.printf("Castle %u: %u shots\n", bgStufe, bgSchuesse);
   bgStufe = bgStufe < 999 ? bgStufe + 1 : 1;
@@ -1073,11 +1054,11 @@ static void burgUpdate() {
   }
   if (rennPhase == 11 && jetzt - rennSeit > 500 && bgPhase != BG_FERTIG) rennPhase = 10;
 
-  bool lebt = false;                                         // bewegt sich etwas?
+  bool lebt = false;                                         // anything moving?
   bgLupeSuchen();
   for (auto &k : bgKugel) if (k.da) { bgKugelWeiter(k, dt); if (k.da) bgSchweif(k); lebt = true; }
   if (bgKugel[0].da && ++bgSpurTakt % (bgLupe ? 6 : 2) == 0) bgSpurDazu((int)bgKugel[0].x, (int)bgKugel[0].y);
-  bgFeuerWeiter();                                           // brennt auch in Zeitlupe normal weiter, sonst sieht man nichts davon
+  bgFeuerWeiter();
   if (bgPruefen) bgStatik();
   for (auto &b : bgBrocken) if (b.da) { bgBrockenWeiter(b, dt); lebt = true; }
   for (auto &s : bgStaub) {
@@ -1088,7 +1069,7 @@ static void burgUpdate() {
     s.y += s.vy * dt;
     if ((int32_t)(bgUhr - s.bis) >= 0 || s.y > BG_BODEN + 4) s.da = false;
   }
-  for (auto &k : bgKnall) if (k.da) {                        // verdeckt die Steine, darum in der Lupe kuerzer
+  for (auto &k : bgKnall) if (k.da) {
     lebt = true;
     if (bgUhr - k.seit > (bgLupe ? 130 : 260)) {
       k.da = false;
@@ -1106,7 +1087,7 @@ static void burgUpdate() {
   if (bgPhase == BG_FERTIG) {
     lebt = true;
     static uint32_t naechster = 0;
-    if ((int32_t)(jetzt - naechster) >= 0 && jetzt - bgSeit < 1500) {      // lauter kleine Explosionen im Rest
+    if ((int32_t)(jetzt - naechster) >= 0 && jetzt - bgSeit < 1500) {
       naechster = jetzt + 110;
       int n = 0, cx = -1, cy = 0;
       for (int r = 0; r < BG_ZL; r++)
@@ -1128,7 +1109,7 @@ static void burgUpdate() {
       return;
     }
   }
-  if (!lebt && !bgNeu && !bgHudNeu) return;                  // steht alles, bleibt das Bild
+  if (!lebt && !bgNeu && !bgHudNeu) return;
   bgNeu = false;
   bgAltesWeg();
   bgBewegtesMalen(jetzt);

@@ -20,10 +20,10 @@ pip install -r tools/pictures/requirements.txt
 You also need `ffmpeg` and an Anthropic API key in a file `.env` in the project folder: `ANTHROPIC_API_KEY=...`
 
 ```
-python tools/pictures/album.py A0001 --holen --malen --je-folge --bringen
+python tools/pictures/album.py A0001 --fetch --paint --per-track --push
 ```
 
-`--holen` copies the album from the rocket to `karte/`, `--malen` paints the album picture, `--je-folge` adds up to 3 pictures per track, `--bringen` sends them to the rocket. If `speakerrocket.local` is not found, set `BOX=http://<ip>`.
+`--fetch` copies the album from the rocket to `karte/`, `--paint` paints the album picture, `--per-track` adds up to 3 pictures per track, `--push` sends them to the rocket. If `speakerrocket.local` is not found, set `BOX=http://<ip>`.
 
 Try the drawing part without a key: `python tools/pictures/szenen.py` writes the example scenes to `karte/`.
 

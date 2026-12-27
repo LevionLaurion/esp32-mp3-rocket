@@ -1,16 +1,12 @@
-"""Folgen lokal abschreiben: Whisper (faster-whisper) auf der Grafikkarte.
+"""Transcribe tracks locally with Whisper (faster-whisper).
 
-    python tools/pictures/abschrift.py            alle MP3 in karte/, fertige bleiben
-    python tools/pictures/abschrift.py A0004      nur ein Album
-    python tools/pictures/abschrift.py --neu ...  auch fertige noch einmal
+    python tools/pictures/abschrift.py            all MP3s in karte/, skips finished ones
+    python tools/pictures/abschrift.py A0004      one album
+    python tools/pictures/abschrift.py --redo     again, even if finished
 
-Je Folge entstehen neben der MP3:
-    <name>.abschrift.json   Abschnitte mit Zeit (von, bis in s, text)
-    <name>.abschrift.txt    lesbar, je Zeile [mm:ss] Text
-
-Nur lokal: der Text der Hoerspiele bleibt auf diesem Rechner (.gitignore).
-Eigennamen fuer die Erkennung kann man je Album in hinweis.txt schreiben. Automatisch erkannt, also mit Fehlern, besonders bei Namen und
-wenn Musik oder Geraeusche drueberliegen.
+Writes <name>.abschrift.json (segments with times) and .abschrift.txt next to the MP3.
+Names that Whisper gets wrong can go into hinweis.txt in the album folder.
+The language is detected, or set WHISPER_LANG=en.
 """
 import glob
 import json
@@ -25,13 +21,13 @@ KARTE = os.path.join(os.path.dirname(os.path.dirname(HIER)), 'karte')
 
 
 def hinweis(mp3):
-    """Namen, die Whisper sonst gern verhoert: hinweis.txt im Albumordner (kann fehlen)."""
+    """Names for Whisper from hinweis.txt, optional."""
     datei = os.path.join(os.path.dirname(mp3), 'hinweis.txt')
     return open(datei, encoding='utf-8').read().strip() if os.path.exists(datei) else None
 
 
 def cuda_bibliotheken():
-    """cuBLAS und cuDNN aus den pip-Paketen nvidia-*-cu12 auffindbar machen."""
+    """Find cuBLAS and cuDNN from the pip packages nvidia-*-cu12 (Windows)."""
     for sp in site.getsitepackages() + [site.getusersitepackages()]:
         for teil in ('cublas', 'cudnn', 'cuda_nvrtc', 'cuda_runtime'):
             d = os.path.join(sp, 'nvidia', teil, 'bin')
@@ -45,7 +41,7 @@ def zeit(s):
 
 
 def lade_ton(mp3):
-    """MP3 mit ffmpeg zu 16 kHz mono (float32), unabhaengig von PyAV."""
+    """MP3 to 16 kHz mono (float32) with ffmpeg."""
     import subprocess
     import numpy as np
     roh = subprocess.run(['ffmpeg', '-nostdin', '-v', 'error', '-i', mp3, '-f', 's16le', '-ac', '1',
@@ -56,8 +52,8 @@ def lade_ton(mp3):
 def abschreiben(modell, mp3):
     t0 = time.time()
     teile, info = modell.transcribe(
-        lade_ton(mp3), language='de', beam_size=5, vad_filter=True,
-        condition_on_previous_text=False,       # verhindert endlose Wiederholungen nach Musik
+        lade_ton(mp3), language=os.environ.get('WHISPER_LANG') or None, beam_size=5, vad_filter=True,
+        condition_on_previous_text=False,       # avoids endless repeats after music
         initial_prompt=hinweis(mp3))
     abschnitte = [{'von': round(s.start, 2), 'bis': round(s.end, 2), 'text': s.text.strip()} for s in teile]
     basis = mp3[:-4]
@@ -72,31 +68,31 @@ def abschreiben(modell, mp3):
     dt = time.time() - t0
     woerter = sum(len(a['text'].split()) for a in abschnitte)
     print(f'{os.path.basename(mp3)[:60]}: {info.duration / 60:.1f} min in {dt:.0f} s, '
-          f'{len(abschnitte)} Abschnitte, {woerter} Woerter', flush=True)
+          f'{len(abschnitte)} segments, {woerter} words', flush=True)
 
 
 def abschreiben_alben(alben=('A*',), neu=False):
-    """Alle Folgen der Alben abschreiben, fertige bleiben (ausser neu)."""
+    """Transcribe all tracks, skip finished ones (unless neu)."""
     dateien = []
     for al in alben:
         dateien += sorted(glob.glob(os.path.join(KARTE, al, '*.mp3')))
     offen = [d for d in dateien if neu or not os.path.exists(d[:-4] + '.abschrift.json')]
-    print(f'{len(dateien)} Folgen, {len(offen)} abzuschreiben', flush=True)
+    print(f'{len(dateien)} tracks, {len(offen)} to transcribe', flush=True)
     if not offen:
         return
     cuda_bibliotheken()
     from faster_whisper import WhisperModel
     try:
         modell = WhisperModel(MODELL, device='cuda', compute_type='float16')
-    except Exception as e:                       # ohne Grafikkarte geht es, nur viel langsamer
-        print('Grafikkarte geht nicht:', e, '- nehme den Prozessor', flush=True)
+    except Exception as e:                       # works without a GPU, just much slower
+        print('No GPU:', e, '- using the CPU', flush=True)
         modell = WhisperModel(MODELL, device='cpu', compute_type='int8')
     for d in offen:
         abschreiben(modell, d)
-    del modell                                   # Grafikspeicher frei fuer Ollama
+    del modell                                   # free the GPU for Ollama
 
 
 if __name__ == '__main__':
-    sys.stdout.reconfigure(encoding='utf-8', errors='replace')   # Umlaute auch in der Windows-Konsole
+    sys.stdout.reconfigure(encoding='utf-8', errors='replace')
     a = sys.argv[1:]
-    abschreiben_alben([x for x in a if not x.startswith('--')] or ['A*'], '--neu' in a)
+    abschreiben_alben([x for x in a if not x.startswith('--')] or ['A*'], '--redo' in a)
