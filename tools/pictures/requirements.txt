@@ -1,0 +1,7 @@
+pillow
+numpy
+requests
+mutagen
+python-dotenv
+anthropic
+faster-whisper
