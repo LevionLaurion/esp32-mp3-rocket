@@ -1,0 +1,11 @@
+Fire extinguisher: five coarse parts to glue, one color each
+
+0.2 mm layers, supports OFF, print each plate as it lies. No AMS needed. Finished D37, 37.8 high.
+
+1. plate_black_foot_and_head.3mf, plate_red_bottle.3mf, plate_yellow_flame.3mf, plate_silver_handle.3mf.
+2. Stick the sticker (25 mm, thinner than 0.4 mm) into the foot, then glue the bottle on top.
+3. Glue the flame into the recess at the front, then the head with the nozzle above the flame,
+   then the handle with its long end to the back.
+4. GLUING IS MANDATORY: flame, head and handle are small enough to swallow.
+5. Before play, pull and twist every part hard. If anything moves or cracks: throw it away.
+6. Not for children under 3 or children who still put things in their mouth.
