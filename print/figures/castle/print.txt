@@ -1,0 +1,8 @@
+Leaning chess tower with half a football (card for the castle game)
+
+1. Print plate_grey_tower.3mf and plate_white_football.3mf, each in its own color.
+   PLA, 0.2 mm layers (first layer too), 3 walls, 25 % infill, supports OFF.
+2. For the tower, set a pause at 1.0 mm in the slicer: layer 5 finished, before layer 6.
+   Stick the sticker (thinner than 0.4 mm) flat into the recess, then continue.
+3. Glue the flat side of the football into its seat on the tower, let it dry, pull on it hard.
+   The ball on its own is a small part that can be swallowed.

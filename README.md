@@ -36,7 +36,7 @@ ESP32-S3 N16R8 · 240x280 touch display (ST7789V2, CST816T) · PN532 NFC reader 
 
 Optional: a nicer [web app](server/README.md) for a NUC or Raspberry Pi at home.
 
-Music is not included. Code comments and the on-device texts are in German.
+Music is not included. Most code comments are still in German.
 
 ## Safety
 

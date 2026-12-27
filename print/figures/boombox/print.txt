@@ -1,0 +1,11 @@
+Boombox standing on a record (card for club music)
+
+1. Print plate_blue_boombox.3mf: PLA, 0.2 mm layers (first layer too), 4 walls,
+   100 % infill, supports OFF. One part, base D36, 40 high, about 25 g. Any color you like.
+2. Set a pause at 1.0 mm in the slicer: layer 5 finished, before layer 6.
+   Stick the sticker (25 mm, thinner than 0.4 mm) flat into the recess, then continue.
+3. Before play, drop a test piece five times from 85 cm onto a hard floor, also onto the
+   handle, twist and pull it hard, and check for sharp edges. Throw it away if it cracks.
+4. Not for children under 3 or children who still put things in their mouth.
+5. Do not make the body narrower: it is wide enough that a broken-off piece should not fit into
+   the small parts cylinder (D31.7), with only about 1 mm to spare.

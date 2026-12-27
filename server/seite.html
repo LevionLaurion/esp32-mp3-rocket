@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>spacerocket</title>
 <link rel="manifest" href="/manifest.webmanifest">
@@ -140,7 +140,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 </style></head><body>
 <header><h1><img src="/icon.svg" alt="">spacerocket</h1><span id="netz">…</span></header>
 <main>
-<div id="weg">Die Rakete ist nicht erreichbar. Sie ist aus oder nicht im WLAN; einschalten geht nur an der Rakete selbst. Namen und Bilder lassen sich trotzdem pflegen.</div>
+<div id="weg">The rocket cannot be reached. It is off or not on WiFi; it can only be switched on at the rocket itself. You can still edit names and pictures.</div>
 
 <!-- ============================================================ Player -->
 <div class="reiter an box" id="r-player">
@@ -152,46 +152,46 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <div class="balken" style="margin-top:14px"><div id="pFort"></div></div>
 <div class="zeiten"><span id="pFolge"></span><span id="pRest"></span></div>
 <div class="steuer">
-<button id="pZurueck" aria-label="Folge zurück">&#9198;</button>
-<button class="haupt" id="pToggle" aria-label="Wiedergabe">&#9654;</button>
-<button id="pWeiter" aria-label="Nächste Folge">&#9197;</button>
+<button id="pZurueck" aria-label="Previous track">&#9198;</button>
+<button class="haupt" id="pToggle" aria-label="Play or pause">&#9654;</button>
+<button id="pWeiter" aria-label="Next track">&#9197;</button>
 </div>
 <div class="zeile" style="margin:12px 0 0;flex-wrap:wrap;justify-content:flex-start" id="pChips"></div>
 <div class="fehler" id="pMsg"></div>
 </section>
 
 <section>
-<h2><span>Lautstärke <b id="vZahl" style="color:var(--txt)"></b></span></h2>
-<div class="laut"><button data-vol="-1" aria-label="leiser">&minus;</button><input type="range" id="vRegler" min="0" max="12" step="1" aria-label="Lautstärke"><button data-vol="1" aria-label="lauter">+</button><button id="vSperre"></button></div>
+<h2><span>Volume <b id="vZahl" style="color:var(--txt)"></b></span></h2>
+<div class="laut"><button data-vol="-1" aria-label="quieter">&minus;</button><input type="range" id="vRegler" min="0" max="12" step="1" aria-label="Volume"><button data-vol="1" aria-label="louder">+</button><button id="vSperre"></button></div>
 </section>
 
 <section>
-<div class="zeile" style="margin:0"><span id="pHeuteT">Heute gehört</span><b id="pHeute">–</b></div>
+<div class="zeile" style="margin:0"><span id="pHeuteT">Listened today</span><b id="pHeute">–</b></div>
 <div class="balken blau" style="margin-top:8px" id="pHeuteB"><div></div></div>
 </section>
 
 <section id="lKarte" style="display:none">
-<h2>Licht <span id="lZahl"></span></h2>
+<h2>Light <span id="lZahl"></span></h2>
 <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-<button data-licht="">Normal</button><button data-licht="lampe">Lampe</button><button data-licht="lava">Lavalampe</button><button data-licht="feuer">Lagerfeuer</button>
+<button data-licht="">Normal</button><button data-licht="lampe">Lamp</button><button data-licht="lava">Lava lamp</button><button data-licht="feuer">Campfire</button>
 </div>
-<div id="lHell" style="margin-top:10px"><label for="lRegler" id="lWas" class="mut klein">Helligkeit</label><input type="range" id="lRegler" min="1" max="10"></div>
+<div id="lHell" style="margin-top:10px"><label for="lRegler" id="lWas" class="mut klein">Brightness</label><input type="range" id="lRegler" min="1" max="10"></div>
 <div id="lFarben" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:8px"></div>
-<button id="lKnister" style="display:none;width:100%;margin-top:8px">Knistern</button>
+<button id="lKnister" style="display:none;width:100%;margin-top:8px">Crackling</button>
 <div id="lLampe" style="display:none">
-<div class="mut klein" style="margin-top:10px">Farbe</div>
+<div class="mut klein" style="margin-top:10px">Color</div>
 <div id="lPalette" style="display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:6px"></div>
-<div class="mut klein" style="margin-top:10px">Effekt</div>
+<div class="mut klein" style="margin-top:10px">Effect</div>
 <div id="lEffekt" style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"></div>
-<div class="mut klein" style="margin-top:10px">Was leuchtet</div>
-<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button data-teil="ring">Ring</button><button data-teil="kuppel">Kuppel</button></div>
-<div class="mut klein" style="margin-top:10px">Geht von selbst aus <span id="lRest"></span></div>
+<div class="mut klein" style="margin-top:10px">What is lit</div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px"><button data-teil="ring">Ring</button><button data-teil="kuppel">Dome</button></div>
+<div class="mut klein" style="margin-top:10px">Turns off by itself <span id="lRest"></span></div>
 <div id="lZeit" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:6px"></div>
 </div>
 <div class="fehler" id="lMsg"></div>
 </section>
 <section>
-<h2>Folgen</h2>
+<h2>Tracks</h2>
 <ul class="liste" id="pFolgen"></ul>
 </section>
 </div>
@@ -199,7 +199,7 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <!-- ============================================================= Alben -->
 <div class="reiter box" id="r-alben">
 <div class="wahl" id="aFilter"></div>
-<h3>Auf der Rakete</h3>
+<h3>On the rocket</h3>
 <div id="aJetzt"></div>
 <div id="aListe"></div>
 <div class="fehler" id="aMsg"></div>
@@ -207,61 +207,61 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 
 <!-- =============================================================== NFC -->
 <div class="reiter" id="r-nfc">
-<h3>Auf der Rakete</h3>
+<h3>On the rocket</h3>
 <div id="nLiegt"></div>
-<h3>Figuren</h3>
+<h3>Figures</h3>
 <div id="nFiguren"></div>
-<h3>Steuerkarten</h3>
+<h3>Control cards</h3>
 <div id="nKarten"></div>
-<div class="fuss" style="margin:10px 4px"><button id="nNeu">+ Karte anlegen</button></div>
-<p class="mut klein" style="margin:14px 4px">Antippen klappt eine Karte auf. Karte oder Figur auflegen, dann hier einrichten. „Auflegen“ wirkt, als läge die Karte auf der Rakete. „Karte anlegen“ macht eine Karte, die es gar nicht geben muss. Eine Figur spielt nur ihre Alben: aufgelegt das zuletzt gehörte weiter, Wischen blättert durch ihre Alben. Jede andere Karte startet die Musik, abnehmen pausiert.</p>
+<div class="fuss" style="margin:10px 4px"><button id="nNeu">+ Add card</button></div>
+<p class="mut klein" style="margin:14px 4px">Tap a card to open it. Place a card or figure, then set it up here. “Place” acts as if the card were on the rocket. “Add card” makes a card that does not need to exist. A figure plays only its own albums: placing it resumes the last one, swiping browses its albums. Any other card starts the music, removing it pauses.</p>
 </div>
 
 <!-- =========================================================== Sperren -->
 <div class="reiter box" id="r-sperren">
 <section>
-<h2>Heute</h2>
+<h2>Today</h2>
 <div class="kacheln">
-<div class="kachel" id="kHoer"><b>–</b><span>min Hörspiel</span><div class="balken blau"><div></div></div><small></small></div>
-<div class="kachel" id="kSpiel"><b>–</b><span>min Spiele</span><div class="balken blau"><div></div></div><small></small></div>
-<div class="kachel" id="kGesamt"><b>–</b><span>min gesamt</span><div class="balken blau"><div></div></div><small></small></div>
+<div class="kachel" id="kHoer"><b>–</b><span>min listening</span><div class="balken blau"><div></div></div><small></small></div>
+<div class="kachel" id="kSpiel"><b>–</b><span>min games</span><div class="balken blau"><div></div></div><small></small></div>
+<div class="kachel" id="kGesamt"><b>–</b><span>min total</span><div class="balken blau"><div></div></div><small></small></div>
 </div>
 <div class="zeile" style="margin:12px 0 0"><span id="sStand">…</span><span class="chip" id="sChip"></span></div>
 <div class="mut klein" id="sSumme" style="margin-top:6px"></div>
 </section>
 <section>
-<h2>Lautstärke</h2>
-<div class="schalter"><div><div>Tasten an der Box sperren</div><div class="mut klein">Lauter und leiser geht dann nur noch hier.</div></div><button id="sVolSperre"></button></div>
-<label style="margin-top:16px">Höchstens <b id="sVolMaxZ" style="color:var(--txt)"></b> von 12</label>
+<h2>Volume</h2>
+<div class="schalter"><div><div>Lock the buttons on the box</div><div class="mut klein">The volume can then only be changed here.</div></div><button id="sVolSperre"></button></div>
+<label style="margin-top:16px">Maximum <b id="sVolMaxZ" style="color:var(--txt)"></b> of 12</label>
 <input type="range" id="sVolMax" min="1" max="12" step="1">
-<label>Jetzt <b id="sVolZ" style="color:var(--txt)"></b></label>
+<label>Now <b id="sVolZ" style="color:var(--txt)"></b></label>
 <input type="range" id="sVol" min="0" max="12" step="1">
 </section>
 <section>
-<h2>Ruhemodus</h2>
-<div class="schalter"><div><div>Box dunkel</div><div class="mut klein">Bild und Lichter bleiben aus, der Ton läuft weiter. Eine Taste weckt die Box für 30 Sekunden.</div></div><button id="sRuhe"></button></div>
-<div class="mut klein" id="sRuheAlt" style="display:none;margin-top:6px">Den Ruhemodus kennt erst die neue Firmware; die Box läuft noch mit der alten.</div>
+<h2>Quiet mode</h2>
+<div class="schalter"><div><div>Keep the box dark</div><div class="mut klein">Display and lights stay off, the sound keeps playing. Any button wakes the box for 30 seconds.</div></div><button id="sRuhe"></button></div>
+<div class="mut klein" id="sRuheAlt" style="display:none;margin-top:6px">Quiet mode needs newer firmware; the box still runs an older one.</div>
 <div class="fehler" id="sRuheMsg"></div>
 </section>
 <section>
-<h2>Hörzeit</h2>
+<h2>Time limits</h2>
 <form id="sFrm">
-<label>Hörspiel je Tag in Minuten (0 = ohne Limit)</label>
+<label>Listening per day in minutes (0 = no limit)</label>
 <input name="maxMin" type="number" min="0" max="1440" required inputmode="numeric">
 <div class="wahl" style="margin-top:8px" data-fuer="maxMin"></div>
-<label>Spiele je Tag in Minuten (0 = ohne Limit)</label>
+<label>Games per day in minutes (0 = no limit)</label>
 <input name="maxSpielMin" type="number" min="0" max="1440" inputmode="numeric">
 <div class="wahl" style="margin-top:8px" data-fuer="maxSpielMin"></div>
-<label>Hörspiel und Spiele zusammen je Tag (0 = ohne Limit)</label>
+<label>Listening and games together per day (0 = no limit)</label>
 <input name="maxGesamtMin" type="number" min="0" max="1440" inputmode="numeric">
 <div class="wahl" style="margin-top:8px" data-fuer="maxGesamtMin"></div>
-<div class="mut klein" id="sAlt" style="display:none;margin-top:6px">Die Limits für Spiele und für beides zusammen kennt erst die neue Firmware; die Box läuft noch mit der alten.</div>
+<div class="mut klein" id="sAlt" style="display:none;margin-top:6px">The limits for games and for both together need newer firmware; the box still runs an older one.</div>
 <div class="zwei">
-<div><label>Ruhezeit von</label><input name="ruheVon" type="time" required></div>
-<div><label>bis (gleich = keine)</label><input name="ruheBis" type="time" required></div>
+<div><label>Quiet hours from</label><input name="ruheVon" type="time" required></div>
+<div><label>to (same = none)</label><input name="ruheBis" type="time" required></div>
 </div>
-<div class="mut klein" style="margin-top:6px">Die Ruhezeit hält nur die Wiedergabe an, Spiele nicht.</div>
-<div class="fuss"><button class="haupt" type="submit">Speichern</button></div>
+<div class="mut klein" style="margin-top:6px">Quiet hours stop playback only, not games.</div>
+<div class="fuss"><button class="haupt" type="submit">Save</button></div>
 <div class="fehler" id="sMsg"></div>
 </form>
 </section>
@@ -270,64 +270,64 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <!-- ======================================================== Auswertung -->
 <div class="reiter" id="r-auswertung">
 <section>
-<h2>Spielzeiten</h2>
-<div class="kacheln"><div class="kachel"><b id="zHeute">–</b><span>min heute</span></div><div class="kachel"><b id="zSumme">–</b><span>min in <span id="zTageN">7</span> Tagen</span></div><div class="kachel"><b id="zSchnitt">–</b><span>min je Tag</span></div></div>
+<h2>Usage</h2>
+<div class="kacheln"><div class="kachel"><b id="zHeute">–</b><span>min today</span></div><div class="kachel"><b id="zSumme">–</b><span>min in <span id="zTageN">7</span> days</span></div><div class="kachel"><b id="zSchnitt">–</b><span>min per day</span></div></div>
 <div class="mut klein" id="zTeile" style="margin-top:8px"></div>
 <div id="zTage" style="margin-top:14px"></div>
-<div class="mut klein" style="margin-top:6px"><span style="color:var(--acc2)">&#9632;</span> Hörspiel <span style="color:var(--warn)">&#9632;</span> Spiele</div>
+<div class="mut klein" style="margin-top:6px"><span style="color:var(--acc2)">&#9632;</span> Listening <span style="color:var(--warn)">&#9632;</span> Games</div>
 </section>
 <section>
-<h2>Alben</h2>
+<h2>Albums</h2>
 <div id="zAlben"></div>
-<div class="zeile mut klein" style="margin-top:12px"><span>Meistgehörte Folge</span><span id="zTop" style="text-align:right">–</span></div>
+<div class="zeile mut klein" style="margin-top:12px"><span>Most played track</span><span id="zTop" style="text-align:right">–</span></div>
 </section>
 <section>
-<h2><span>Logbuch</span><button class="flach" id="lNeu" style="min-height:32px;padding:2px 10px;font-size:13px">neu laden</button></h2>
-<div class="wahl" id="lWahl"><button data-f="w" class="akt">Wiedergabe</button><button data-f="k">Karten</button><button data-f="s">System</button><button data-f="">Alles</button></div>
-<div id="log" class="mut">Noch nicht geladen.</div>
-<div class="mut klein" style="margin-top:8px">Neueste Zeile oben. Uhrzeiten gibt es für die Zeilen seit dem letzten Start; davor stehen die Zeitmarken der Starts.</div>
+<h2><span>Log</span><button class="flach" id="lNeu" style="min-height:32px;padding:2px 10px;font-size:13px">reload</button></h2>
+<div class="wahl" id="lWahl"><button data-f="w" class="akt">Playback</button><button data-f="k">Cards</button><button data-f="s">System</button><button data-f="">All</button></div>
+<div id="log" class="mut">Not loaded yet.</div>
+<div class="mut klein" style="margin-top:8px">Newest line on top. Lines since the last start have a time of day; older ones only show the time of each start.</div>
 </section>
-<section class="box"><button id="zReset">Statistik löschen</button></section>
+<section class="box"><button id="zReset">Delete statistics</button></section>
 </div>
 
 <!-- ============================================================= Gerät -->
 <div class="reiter" id="r-geraet">
 <section>
-<h2>Wetter</h2>
-<div class="wetter"><span class="temp" id="wTemp">–</span><div><div id="wText">noch keine Daten</div><div class="mut klein" id="wInfo"></div></div></div>
+<h2>Weather</h2>
+<div class="wetter"><span class="temp" id="wTemp">–</span><div><div id="wText">no data yet</div><div class="mut klein" id="wInfo"></div></div></div>
 </section>
 <section class="box">
-<h2>Ort und Anzeige</h2>
+<h2>Place and display</h2>
 <form id="gFrm">
-<label>Ort (Anzeigename)</label><input name="ort" maxlength="23">
+<label>Place (display name)</label><input name="ort" maxlength="23">
 <div class="zwei">
-<div><label>Breite</label><input name="lat" type="number" step="any" min="-90" max="90" required></div>
-<div><label>Länge</label><input name="lon" type="number" step="any" min="-180" max="180" required></div>
+<div><label>Latitude</label><input name="lat" type="number" step="any" min="-90" max="90" required></div>
+<div><label>Longitude</label><input name="lon" type="number" step="any" min="-180" max="180" required></div>
 </div>
-<label>Wetteranzeige nach Sekunden ohne Wiedergabe (0 = nie)</label>
+<label>Show the weather after seconds without playback (0 = never)</label>
 <input name="idleSek" type="number" min="0" max="3600" required inputmode="numeric">
-<div class="fuss"><button class="haupt" type="submit">Speichern</button></div>
+<div class="fuss"><button class="haupt" type="submit">Save</button></div>
 <div class="fehler" id="gMsg"></div>
 </form>
 </section>
 <section>
-<h2>Rakete</h2>
+<h2>Rocket</h2>
 <table id="gInfo"></table>
-<div class="fuss" style="flex-wrap:wrap"><button id="gNamen">Alben neu einlesen</button><button id="gSchirm">Bildschirm zeigen</button></div>
+<div class="fuss" style="flex-wrap:wrap"><button id="gNamen">Rescan albums</button><button id="gSchirm">Show the screen</button></div>
 <img id="gBild" alt="" style="display:none;width:100%;margin-top:12px;border-radius:10px;image-rendering:pixelated">
 <div class="fehler" id="gInfoMsg"></div>
-<div class="mut klein" style="margin-top:6px"><a href="/api/log">Logbuch als Text</a> · <a href="/box">Seite aus der Firmware</a></div>
+<div class="mut klein" style="margin-top:6px"><a href="/api/log">Log as text</a> · <a href="/box">Page from the firmware</a></div>
 </section>
 </div>
 </main>
 
 <nav id="nav">
 <button data-r="player" class="an"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>Player</button>
-<button data-r="alben"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h12v2H4zm0 4h12v2H4zm0 4h8v2H4zm14-4v6.2a2.5 2.5 0 1 0 2 2.4V12h2v-2z"/></svg>Alben</button>
+<button data-r="alben"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 6h12v2H4zm0 4h12v2H4zm0 4h8v2H4zm14-4v6.2a2.5 2.5 0 1 0 2 2.4V12h2v-2z"/></svg>Albums</button>
 <button data-r="nfc"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 15a4 4 0 0 0 0-6M13 17a7 7 0 0 0 0-10"/></svg>NFC</button>
-<button data-r="sperren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Sperren</button>
-<button data-r="auswertung"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>Auswertung</button>
-<button data-r="geraet"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c3 2.5 4.5 6 4.5 10v4h-9v-4C7.500 8 9 4.500 12 2zm0 7a1.800 1.800 0 1 0 0 3.600A1.800 1.800 0 0 0 12 9zM7.500 13l-3 5h3zm9 0l3 5h-3zM10 18h4l-2 4z"/></svg>Gerät</button>
+<button data-r="sperren"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>Limits</button>
+<button data-r="auswertung"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 20V10h4v10zm6 0V4h4v16zm6 0v-7h4v7z"/></svg>Stats</button>
+<button data-r="geraet"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2c3 2.5 4.5 6 4.5 10v4h-9v-4C7.500 8 9 4.500 12 2zm0 7a1.800 1.800 0 1 0 0 3.600A1.800 1.800 0 0 0 12 9zM7.500 13l-3 5h3zm9 0l3 5h-3zM10 18h4l-2 4z"/></svg>Device</button>
 </nav>
 
 <dialog id="dlg"><form method="dialog" id="dFrm"></form></dialog>
@@ -336,13 +336,13 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('/sw.js');
 const $=id=>document.getElementById(id);
 const h=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const WMO={0:"klar",1:"überwiegend klar",2:"teils bewölkt",3:"bedeckt",45:"Nebel",48:"Reifnebel",51:"leichter Niesel",53:"Niesel",55:"starker Niesel",56:"gefrierender Niesel",57:"gefrierender Niesel",61:"leichter Regen",63:"Regen",65:"starker Regen",66:"gefrierender Regen",67:"gefrierender Regen",71:"leichter Schneefall",73:"Schneefall",75:"starker Schneefall",77:"Schneegriesel",80:"leichte Schauer",81:"Schauer",82:"starke Schauer",85:"Schneeschauer",86:"starke Schneeschauer",95:"Gewitter",96:"Gewitter mit Hagel",99:"Gewitter mit Hagel"};
-const ZUST={bereit:"Bereit",laeuft:"Läuft",pause:"Pause"};
-const ART={musik:"Musik",spiel:"Spielkarte",wetter:"Wetterkarte",rennen:"Rennkarte",burg:"Burgkarte",steine:"Steinekarte",lava:"Lavalampe",feuer:"Lagerfeuer"};
-const FEUER=[["Wie echt","#ee4e04","#ffb028"],["Blau","#0e5af0","#46beff"],["Grün","#14b428","#96f046"],["Violett","#b41cc8","#ff6ed2"]];   // wie FEUER_FARBEN in src/feuer_farben.h
-const LAVA=[["Rot und Gelb","#eb280a","#ffbe28"],["Grün","#14be46","#c8ff5a"],["Rosa","#e11482","#ff96d2"],["Blau","#145afa","#82ebff"]];   // wie LAVA_FARBEN in src/lava.h
-const SPERRE=["","Tageslimit erreicht: die Box pausiert bis morgen.","Ruhezeit: die Box pausiert."];
-const WT=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const WMO={0:"clear",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"freezing fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"light showers",81:"showers",82:"heavy showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
+const ZUST={bereit:"Ready",laeuft:"Playing",pause:"Paused"};
+const ART={musik:"Music",spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",lava:"Lava lamp",feuer:"Campfire"};
+const FEUER=[["Realistic","#ee4e04","#ffb028"],["Blue","#0e5af0","#46beff"],["Green","#14b428","#96f046"],["Purple","#b41cc8","#ff6ed2"]];   // wie FEUER_FARBEN in src/feuer_farben.h
+const LAVA=[["Red and yellow","#eb280a","#ffbe28"],["Green","#14be46","#c8ff5a"],["Pink","#e11482","#ff96d2"],["Blue","#145afa","#82ebff"]];   // wie LAVA_FARBEN in src/lava.h
+const SPERRE=["","Daily limit reached: the box pauses until tomorrow.","Quiet hours: the box is paused."];
+const WT=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const SCHLOSS_ZU='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
 const SCHLOSS_AUF='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.500-2"/></svg>';
 const TAG_SVG='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.800" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M9 15a4 4 0 0 0 0-6M13 17a7 7 0 0 0 0-10"/></svg>';
@@ -372,11 +372,11 @@ const artVon=u=>{const k=st&&(st.karten||[]).find(k=>k.uid===u);return k?k.art:"
 function kartenName(u){
   const k=karte(u);if(k.name)return k.name;
   const f=figur(u);
-  if(f){const r=[...new Set(f.alben.map(o=>album(o).reihe).filter(Boolean))];if(r.length===1)return r[0];return "Figur";}
-  const a=artVon(u);return a==="musik"?"Musikkarte":ART[a];
+  if(f){const r=[...new Set(f.alben.map(o=>album(o).reihe).filter(Boolean))];if(r.length===1)return r[0];return "Figure";}
+  const a=artVon(u);return a==="musik"?"Music card":ART[a];
 }
 const coverUrl=o=>album(o).cover?"/app/cover/"+o:"/icon.svg";
-const titelVon=(o,i,datei)=>album(o).folgen[i]||(datei||"").replace(/\.mp3$/i,"").replace(/^\d+\s+/,"").split(" - ")[0]||("Folge "+(i+1));
+const titelVon=(o,i,datei)=>album(o).folgen[i]||(datei||"").replace(/\.mp3$/i,"").replace(/^\d+\s+/,"").split(" - ")[0]||("Track "+(i+1));
 
 async function ladeMeta(neu){
   const m=await api("/app/daten"+(neu?"?neu=1":""));
@@ -388,30 +388,30 @@ async function ladeMeta(neu){
 // --------------------------------------------------------------- Status
 function zeige(s){
   st=s;document.body.classList.remove("weg");
-  $("netz").className="da";$("netz").textContent=s.wlan.verbunden?s.wlan.rssi+" dBm":"kein WLAN";
+  $("netz").className="da";$("netz").textContent=s.wlan.verbunden?s.wlan.rssi+" dBm":"no WiFi";
   const o=s.albums[s.album],a=o?album(o):null;
   // Player
   $("pBild").src=o?coverUrl(o):"/icon.svg";
-  $("pAlbum").textContent=a?a.name:(s.trackCount?"Musik":"SD-Fehler");
+  $("pAlbum").textContent=a?a.name:(s.trackCount?"Music":"SD card error");
   $("pReihe").textContent=a?a.reihe:"";
-  $("pTitel").textContent=s.trackCount?titelVon(o,s.track,s.trackName):"keine Folgen";
+  $("pTitel").textContent=s.trackCount?titelVon(o,s.track,s.trackName):"no tracks";
   $("pFort").style.width=(s.len?100-100*s.rest/s.len:0)+"%";
-  $("pFolge").textContent=s.trackCount?`Folge ${s.track+1} von ${s.trackCount}`:"";
-  $("pRest").textContent=s.trackCount?"noch "+mmss(s.rest):"";
+  $("pFolge").textContent=s.trackCount?`Track ${s.track+1} of ${s.trackCount}`:"";
+  $("pRest").textContent=s.trackCount?mmss(s.rest)+" left":"";
   $("pToggle").innerHTML=s.zustand==="laeuft"?"&#10074;&#10074;":"&#9654;";
   $("pZurueck").disabled=!s.trackCount||s.track<1;
   const chips=[`<span class="chip ${s.zustand==="laeuft"?"gruen":""}">${ZUST[s.zustand]||h(s.zustand)}</span>`];
   if(s.nfc&&s.nfc.liegtAuf&&s.nfc.uid)chips.push(`<span class="chip gelb"><span class="puls"></span>${h(kartenName(s.nfc.uid))}</span>`);
-  if(s.schlaf)chips.push('<span class="chip">Einschlafen</span>');
-  if(s.ruhe)chips.push('<span class="chip">Ruhemodus</span>');
-  if(s.sperre)chips.push(`<span class="chip rot">${s.sperre===1?"Tageslimit":"Ruhezeit"}</span>`);
-  if(s.spielSperre)chips.push('<span class="chip rot">Spiele gesperrt</span>');
-  const sp=s.spiel>=0?"Merkspiel":s.rennen>=0?"Autorennen":s.burg>=0?"Abrissspiel":s.steine>=0?"Steine":"";
+  if(s.schlaf)chips.push('<span class="chip">Falling asleep</span>');
+  if(s.ruhe)chips.push('<span class="chip">Quiet mode</span>');
+  if(s.sperre)chips.push(`<span class="chip rot">${s.sperre===1?"Daily limit":"Quiet hours"}</span>`);
+  if(s.spielSperre)chips.push('<span class="chip rot">Games locked</span>');
+  const sp=s.spiel>=0?"Memory game":s.rennen>=0?"Racing game":s.burg>=0?"Castle game":s.steine>=0?"Falling blocks":"";
   if(sp)chips.push(`<span class="chip gelb">${sp}</span>`);
-  if(s.lampe)chips.push('<span class="chip gelb">Lampe</span>');
-  if(s.lava)chips.push('<span class="chip gelb">Lavalampe</span>');
-  if(s.feuer)chips.push('<span class="chip gelb">Lagerfeuer</span>');
-  if(s.aus)chips.push('<span class="chip">Bild aus</span>');
+  if(s.lampe)chips.push('<span class="chip gelb">Lamp</span>');
+  if(s.lava)chips.push('<span class="chip gelb">Lava lamp</span>');
+  if(s.feuer)chips.push('<span class="chip gelb">Campfire</span>');
+  if(s.aus)chips.push('<span class="chip">Display off</span>');
   $("pChips").innerHTML=chips.join("");
   if(s.sperre)$("pMsg").textContent=SPERRE[s.sperre];else if(SPERRE.includes($("pMsg").textContent))$("pMsg").textContent="";
   // Lautstaerke
@@ -419,18 +419,18 @@ function zeige(s){
   $("vZahl").textContent=s.vol+" / "+vm;
   if($("vSperre").dataset.zu!==String(!!s.volSperre)){$("vSperre").dataset.zu=String(!!s.volSperre);
     $("vSperre").innerHTML=s.volSperre?SCHLOSS_ZU:SCHLOSS_AUF;$("vSperre").classList.toggle("akt",!!s.volSperre);
-    $("vSperre").setAttribute("aria-label",s.volSperre?"Tasten an der Box gesperrt, antippen gibt frei":"Tasten an der Box frei, antippen sperrt");}
+    $("vSperre").setAttribute("aria-label",s.volSperre?"Buttons on the box are locked, tap to unlock":"Buttons on the box are unlocked, tap to lock");}
   if(!zieht){for(const id of["vRegler","sVol"]){$(id).max=vm;$(id).value=s.vol;}$("sVolMax").value=vm;$("sVolMaxZ").textContent=vm;}
   $("sVolZ").textContent=s.vol;
-  $("sVolSperre").textContent=s.volSperre?"Gesperrt":"Frei";
+  $("sVolSperre").textContent=s.volSperre?"Locked":"Unlocked";
   $("sVolSperre").classList.toggle("akt",!!s.volSperre);
   const ruheDa=s.ruhe!==undefined;                       // erst die Firmware mit Ruhemodus meldet das Feld
   $("sRuhe").disabled=!ruheDa;$("sRuheAlt").style.display=ruheDa?"none":"";
-  $("sRuhe").textContent=s.ruhe?"An":"Aus";$("sRuhe").classList.toggle("akt",!!s.ruhe);
+  $("sRuhe").textContent=s.ruhe?"On":"Off";$("sRuhe").classList.toggle("akt",!!s.ruhe);
   zeigeHeute();zeigeLicht();
   const fk=metaV+"/"+o+"/"+s.trackCount+"/"+s.track;
   if(fk!==gez.folgen){gez.folgen=fk;
-    $("pFolgen").innerHTML=Array.from({length:s.trackCount},(_,i)=>`<li data-track="${i}" class="${i===s.track?"akt":""}"><span class="nr">${i+1}</span><span class="t">${h(titelVon(o,i,i===s.track?s.trackName:""))}</span></li>`).join("")||'<li class="mut">keine Folgen</li>';}
+    $("pFolgen").innerHTML=Array.from({length:s.trackCount},(_,i)=>`<li data-track="${i}" class="${i===s.track?"akt":""}"><span class="nr">${i+1}</span><span class="t">${h(titelVon(o,i,i===s.track?s.trackName:""))}</span></li>`).join("")||'<li class="mut">no tracks</li>';}
   zeigeAlben();zeigeNfc();zeigeGeraet();
   // Namen fehlen (Seite ohne Rakete geladen, neues Album): nachholen, hoechstens alle 30 s
   if((meta.da===false||s.albums.some(o=>!meta.alben.some(a=>a.ordner===o)))&&Date.now()-metaZeit>30000){metaZeit=Date.now();ladeMeta().catch(()=>{});}
@@ -444,27 +444,27 @@ function zeigeHeute(){
     k.classList.toggle("voll",!!(da&&lim&&m>=lim));
     k.querySelector(".balken").style.visibility=da&&lim?"":"hidden";
     k.querySelector(".balken div").style.width=lim?Math.min(100,100*m/lim)+"%":"0";
-    k.querySelector("small").textContent=!da?"neue Firmware":lim?(m>=lim?"Limit erreicht":`noch ${lim-m} von ${lim}`):"ohne Limit";};
+    k.querySelector("small").textContent=!da?"newer firmware":lim?(m>=lim?"limit reached":`${lim-m} of ${lim} left`):"no limit";};
   kachel("kHoer",hoer,c.maxMin||0,true);kachel("kSpiel",spiel,c.maxSpielMin||0,neu);kachel("kGesamt",hoer+spiel,c.maxGesamtMin||0,true);
   const lim=c.maxMin||0;
-  $("pHeuteT").textContent=neu&&spiel?`Heute gehört · gespielt ${spiel} min`:"Heute gehört";
-  $("pHeute").textContent=lim?`${hoer} von ${lim} min`:`${hoer} min`;
+  $("pHeuteT").textContent=neu&&spiel?`Listened today · played ${spiel} min`:"Listened today";
+  $("pHeute").textContent=lim?`${hoer} of ${lim} min`:`${hoer} min`;
   $("pHeuteB").style.display=lim?"":"none";
   $("pHeuteB").firstElementChild.style.width=lim?Math.min(100,100*hoer/lim)+"%":"0";
-  const teile=[];if(st.sperre)teile.push(st.sperre===1?"Tageslimit: keine Wiedergabe mehr":"Ruhezeit: keine Wiedergabe");
-  if(st.spielSperre)teile.push("Limit: keine Spiele mehr");
-  $("sStand").textContent=teile.join(" · ")||"Die Box darf spielen.";
-  $("sChip").textContent=teile.length?(st.sperre===2?"Ruhezeit":"gesperrt"):"frei";
+  const teile=[];if(st.sperre)teile.push(st.sperre===1?"Daily limit: no more playback":"Quiet hours: no playback");
+  if(st.spielSperre)teile.push("Limit: no more games");
+  $("sStand").textContent=teile.join(" · ")||"The box may play.";
+  $("sChip").textContent=teile.length?(st.sperre===2?"quiet hours":"locked"):"unlocked";
   $("sChip").className="chip "+(teile.length?"rot":"gruen");
   if(stat){const h1=stat.hoerGesamtMin!==undefined?stat.hoerGesamtMin:stat.alben.reduce((n,a)=>n+a.min,0),sp=stat.spielGesamtMin;
-    $("sSumme").textContent=`Seit dem letzten Löschen der Statistik: alle Alben ${dauer(h1)}`+(sp!==undefined?` · Spiele ${dauer(sp)} · zusammen ${dauer(h1+sp)}`:"");}
+    $("sSumme").textContent=`Since the statistics were last deleted: all albums ${dauer(h1)}`+(sp!==undefined?` · games ${dauer(sp)} · together ${dauer(h1+sp)}`:"");}
   $("zHeute").textContent=hoer+spiel;
 }
 
 async function status(){
   if(document.hidden)return;
   try{zeige(await api("/api/status"));}
-  catch(e){document.body.classList.add("weg");$("netz").className="";$("netz").textContent="nicht erreichbar";}
+  catch(e){document.body.classList.add("weg");$("netz").className="";$("netz").textContent="not reachable";}
 }
 
 // ---------------------------------------------------------------- Player
@@ -488,11 +488,11 @@ function lFarbenMalen(art){          // vier Farben, je nachdem ob Lava oder Feu
   $("lFarben").innerHTML=(art==="feuer"?FEUER:LAVA).map(([n,a,b],i)=>`<button data-stimmung="${i}" aria-label="${n}" title="${n}" style="background:linear-gradient(${a},${b});border-width:3px"></button>`).join("");
 }
 // Lampe ganz einstellen: erst die Firmware, die lampeSet meldet (Farbe, Effekt, Ring, Kuppel, Zeit)
-const LFARBEN=[["Warmweiß","ffc878"],["Neutralweiß","ffe6c8"],["Kaltweiß","ffffff"],["Rot","ff0000"],["Orange","ff6400"],["Gelb","ffc800"],["Grün","00ff3c"],["Türkis","00ffc8"],["Blau","0050ff"],["Violett","a000ff"],["Rosa","ff3ca0"]];
-const LEFFEKT=["Dauerlicht","Atmen","Farbwechsel","Kerze"],LZEIT=[[0,"bleibt an"],[15,"15 min"],[30,"30 min"],[60,"60 min"]];
+const LFARBEN=[["Warm white","ffc878"],["Neutral white","ffe6c8"],["Cool white","ffffff"],["Red","ff0000"],["Orange","ff6400"],["Yellow","ffc800"],["Green","00ff3c"],["Turquoise","00ffc8"],["Blue","0050ff"],["Purple","a000ff"],["Pink","ff3ca0"]];
+const LEFFEKT=["Steady","Breathing","Color cycle","Candle"],LZEIT=[[0,"stays on"],[15,"15 min"],[30,"30 min"],[60,"60 min"]];
 let lZeitWahl=0;
 $("lPalette").innerHTML=LFARBEN.map(([n,f])=>`<button data-rgb="${f}" aria-label="${n}" title="${n}" style="background:#${f};border-width:3px"></button>`).join("")
-  +'<input type="color" id="lFrei" aria-label="eigene Farbe" title="eigene Farbe" style="width:100%;min-height:46px;padding:0;border-radius:10px">';
+  +'<input type="color" id="lFrei" aria-label="custom color" title="custom color" style="width:100%;min-height:46px;padding:0;border-radius:10px">';
 $("lEffekt").innerHTML=LEFFEKT.map((n,i)=>`<button data-effekt="${i}">${n}</button>`).join("");
 $("lZeit").innerHTML=LZEIT.map(([m,n])=>`<button data-min="${m}">${n}</button>`).join("");
 function zeigeLampe(){
@@ -505,7 +505,7 @@ function zeigeLampe(){
   document.querySelectorAll("[data-teil]").forEach(b=>b.classList.toggle("akt",!!e[b.dataset.teil]));
   if(!e.rest)lZeitWahl=0;
   document.querySelectorAll("[data-min]").forEach(b=>b.classList.toggle("akt",e.rest?lZeitWahl>0&&+b.dataset.min===lZeitWahl:+b.dataset.min===0));
-  $("lRest").textContent=e.rest?"· noch "+e.rest+" min":"";
+  $("lRest").textContent=e.rest?"· "+e.rest+" min left":"";
 }
 $("lPalette").onclick=meldung("lMsg",e=>{const b=e.target.closest("[data-rgb]");if(b)return cmd({do:"lampe",rgb:b.dataset.rgb});});
 $("lFrei").onchange=meldung("lMsg",()=>cmd({do:"lampe",rgb:$("lFrei").value.slice(1)}));
@@ -518,7 +518,7 @@ function zeigeLicht(){
   $("lKarte").style.display=s.lavaFarbe===undefined?"none":"";
   document.querySelectorAll("[data-licht]").forEach(b=>b.classList.toggle("akt",b.dataset.licht===art));
   $("lHell").style.display=art?"":"none";$("lFarben").style.display=bunt?"grid":"none";if(bunt)lFarbenMalen(art);
-  $("lWas").textContent=art==="feuer"?"Größe":"Helligkeit";
+  $("lWas").textContent=art==="feuer"?"Size":"Brightness";
   document.querySelector('[data-licht="feuer"]').style.display=s.feuerFarbe===undefined?"none":"";
   $("lKnister").style.display=art==="feuer"?"":"none";$("lKnister").classList.toggle("akt",!!s.feuerTon);
   if(!lZieht){$("lRegler").value=s[art]||1;$("lZahl").textContent=art?s[art]+" / 10":"";}
@@ -544,26 +544,26 @@ function zeigeAlben(){
   const reihen=[...new Set(ord.map(o=>album(o).reihe).filter(Boolean))];
   if(aFilter.startsWith("r:")&&!reihen.includes(aFilter.slice(2))||aFilter.startsWith("k:")&&!fig.some(f=>f.uid===aFilter.slice(2)))aFilter="";
   const chip=(f,txt,n,bild)=>`<button data-f="${h(f)}" class="${f===aFilter?"akt":""}">${bild?`<img src="/app/figur/${h(bild)}" alt="">`:""}${h(txt)} <span style="opacity:.6">${n}</span></button>`;
-  $("aFilter").innerHTML=chip("","Alle",ord.length)
+  $("aFilter").innerHTML=chip("","All",ord.length)
     +reihen.map(r=>chip("r:"+r,r,ord.filter(o=>album(o).reihe===r).length)).join("")
     +fig.map(f=>chip("k:"+f.uid,"\u25C9 "+kartenName(f.uid),f.alben.filter(o=>ord.includes(o)).length,karte(f.uid).bild)).join("");
   const passt=o=>!aFilter||(aFilter[0]==="r"?album(o).reihe===aFilter.slice(2):(fig.find(f=>f.uid===aFilter.slice(2))||{alben:[]}).alben.includes(o));
   // gleiche Karte wie im Reiter NFC: zugeklappt Bild, Name, Art; aufgeklappt die Folgen
   const kachel=(a,i)=>{
     const auf=aOffen.has(a.ordner),lauft=a.ordner===jetzt,chips=[];
-    if(lauft)chips.push(`<span class="chip gelb"><span class="puls"></span>${st.zustand==="laeuft"?"läuft":"gewählt"} · Folge ${st.track+1}</span>`);
-    chips.push(`<span class="chip">${a.folgen.length?a.folgen.length+" Folgen":"Album"}</span>`);
+    if(lauft)chips.push(`<span class="chip gelb"><span class="puls"></span>${st.zustand==="laeuft"?"playing":"selected"} · Track ${st.track+1}</span>`);
+    chips.push(`<span class="chip">${a.folgen.length?a.folgen.length+" tracks":"Album"}</span>`);
     if(a.reihe&&lauft)chips.push(`<span class="chip">${h(a.reihe)}</span>`);
-    const rumpf=auf?`<div class="rumpf"><ul class="liste">`+(a.folgen.map((t,n)=>`<li data-album="${i}" data-folge="${n}" class="${lauft&&st.track===n?"akt":""}"><span class="nr">${n+1}</span><span class="t">${h(t)}</span></li>`).join("")||'<li class="mut">Folgen noch nicht eingelesen</li>')
-      +`</ul><div class="zeile" style="margin:10px 0 0"><span class="uid">${h(a.ordner)}</span></div><div class="fuss"><button class="haupt" data-album="${i}">&#9654; Abspielen</button><button data-edit="${h(a.ordner)}">&#9998; Umbenennen</button></div></div>`:"";
+    const rumpf=auf?`<div class="rumpf"><ul class="liste">`+(a.folgen.map((t,n)=>`<li data-album="${i}" data-folge="${n}" class="${lauft&&st.track===n?"akt":""}"><span class="nr">${n+1}</span><span class="t">${h(t)}</span></li>`).join("")||'<li class="mut">Tracks not scanned yet</li>')
+      +`</ul><div class="zeile" style="margin:10px 0 0"><span class="uid">${h(a.ordner)}</span></div><div class="fuss"><button class="haupt" data-album="${i}">&#9654; Play</button><button data-edit="${h(a.ordner)}">&#9998; Rename</button></div></div>`:"";
     return `<div class="tag ${lauft?"liegt":""} ${auf?"auf":""}"><div class="kopf" data-auf="${h(a.ordner)}"><div class="pic cover"><img loading="lazy" src="${coverUrl(a.ordner)}" alt=""></div>
 <div><div class="name">${h(a.name)}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;};
   const ji=ord.indexOf(jetzt);                     // das gewaehlte Album steht immer oben, nicht noch einmal unten
-  $("aJetzt").innerHTML=!st?'<div class="leer">Die Rakete ist nicht erreichbar.</div>':ji>=0?kachel(album(jetzt),ji):'<div class="leer">Kein Album gewählt.</div>';
+  $("aJetzt").innerHTML=!st?'<div class="leer">The rocket cannot be reached.</div>':ji>=0?kachel(album(jetzt),ji):'<div class="leer">No album selected.</div>';
   const gruppen=new Map();
-  ord.forEach((o,i)=>{if(o===jetzt||!passt(o))return;const a=album(o),r=a.reihe||"Weitere";if(!gruppen.has(r))gruppen.set(r,[]);gruppen.get(r).push([a,i]);});
+  ord.forEach((o,i)=>{if(o===jetzt||!passt(o))return;const a=album(o),r=a.reihe||"Other";if(!gruppen.has(r))gruppen.set(r,[]);gruppen.get(r).push([a,i]);});
   $("aListe").innerHTML=[...gruppen].map(([r,l])=>`<h3>${h(r)}</h3>`+l.map(([a,i])=>kachel(a,i)).join("")).join("")
-    ||`<div class="leer">${ord.length?(aFilter?"Kein weiteres Album in diesem Filter.":"Kein weiteres Album."):"Noch keine Alben bekannt."}</div>`;
+    ||`<div class="leer">${ord.length?(aFilter?"No other album in this filter.":"No other album."):"No albums known yet."}</div>`;
 }
 $("aFilter").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;aFilter=b.dataset.f;zeigeAlben();};
 async function spiele(idx,folge){
@@ -581,10 +581,10 @@ function albumDialog(o){
   const a=album(o);
   $("dFrm").innerHTML=`<h2>Album <span class="uid">${h(o)}</span></h2>
 <label>Name</label><input name="name" maxlength="60" value="${h(a.name)}">
-<label>Reihe oder Interpret</label><input name="reihe" maxlength="60" value="${h(a.reihe)}">
-<div class="mut klein" style="margin-top:8px">Name leer lassen = wieder der Name aus den Dateien auf der Karte.</div>
+<label>Series or artist</label><input name="reihe" maxlength="60" value="${h(a.reihe)}">
+<div class="mut klein" style="margin-top:8px">Leave the name empty to use the name from the files on the card again.</div>
 <div class="fehler" id="dMsg"></div>
-<div class="fuss"><button value="x" formnovalidate>Abbrechen</button><button class="haupt" value="ok">Speichern</button></div>`;
+<div class="fuss"><button value="x" formnovalidate>Cancel</button><button class="haupt" value="ok">Save</button></div>`;
   $("dFrm").onsubmit=async e=>{
     if(e.submitter&&e.submitter.value!=="ok")return;
     e.preventDefault();const f=e.target.elements;
@@ -600,17 +600,17 @@ let nOffen=new Set();
 function tagKarte(u,neu){
   const k=karte(u),f=figur(u),a=artVon(u),liegt=st&&st.nfc&&st.nfc.liegtAuf&&st.nfc.uid===u,auf=nOffen.has(u);
   const chips=[];
-  if(liegt)chips.push('<span class="chip gelb"><span class="puls"></span>'+(st.nfc.web?"liegt auf (Web)":"liegt auf")+'</span>');
-  chips.push(`<span class="chip">${neu?"neu":f?"Figur · "+f.alben.length+" Alben":ART[a]||h(a)}</span>`);
+  if(liegt)chips.push('<span class="chip gelb"><span class="puls"></span>'+(st.nfc.web?"placed (web)":"placed")+'</span>');
+  chips.push(`<span class="chip">${neu?"new":f?"Figure · "+f.alben.length+" albums":ART[a]||h(a)}</span>`);
   const jetzt=st?st.albums[st.album]:"";
   // auflegen und abnehmen von hier: erst ab der Firmware, die nfc.web meldet; eine echte Karte nimmt nur die Hand weg
-  const knopf=!st||!st.nfc||st.nfc.web===undefined?"":!liegt?`<button class="haupt" data-auf="${h(u)}">Auflegen</button>`:st.nfc.web?`<button class="haupt" data-ab="1">Abnehmen</button>`:"";
+  const knopf=!st||!st.nfc||st.nfc.web===undefined?"":!liegt?`<button class="haupt" data-auf="${h(u)}">Place</button>`:st.nfc.web?`<button class="haupt" data-ab="1">Remove</button>`:"";
   const rumpf=auf?`<div class="rumpf">`+(f?`<ul class="liste">`+f.alben.map(o=>{const al=album(o),i=st.albums.indexOf(o);
-    return `<li ${i>=0?`data-album="${i}"`:""} class="${o===jetzt?"akt":""}"><img class="bild" loading="lazy" src="${coverUrl(o)}" alt=""><span class="t">${h(al.name)}<br><span class="mut klein">${i<0?"nicht auf der Karte":al.folgen.length+" Folgen"}</span></span></li>`;}).join("")+"</ul>"
-    :`<div class="mut klein" style="padding:10px 0 0">${a==="musik"?"Startet die Musik, abnehmen pausiert.":a==="spiel"?"Startet das Merkspiel.":a==="wetter"?"Zeigt das Wetter.":a==="burg"?"Startet das Abrissspiel.":a==="steine"?"Startet das Steinespiel.":a==="lava"?"Macht die Rakete zur Lavalampe, abnehmen geht in den Standby.":a==="feuer"?"Zündet das Lagerfeuer an, abnehmen geht in den Standby.":"Startet das Autorennen."}</div>`)
-    +`<div class="zeile" style="margin:10px 0 0"><span class="uid">${h(u)}</span></div><div class="fuss"><button data-karte="${h(u)}">&#9998; ${neu?"Einrichten":"Bearbeiten"}</button>${knopf}</div></div>`:"";
+    return `<li ${i>=0?`data-album="${i}"`:""} class="${o===jetzt?"akt":""}"><img class="bild" loading="lazy" src="${coverUrl(o)}" alt=""><span class="t">${h(al.name)}<br><span class="mut klein">${i<0?"not on the SD card":al.folgen.length+" tracks"}</span></span></li>`;}).join("")+"</ul>"
+    :`<div class="mut klein" style="padding:10px 0 0">${a==="musik"?"Starts the music, removing it pauses.":a==="spiel"?"Starts the memory game.":a==="wetter"?"Shows the weather.":a==="burg"?"Starts the castle game.":a==="steine"?"Starts the falling blocks game.":a==="lava"?"Turns the rocket into a lava lamp, removing it goes to standby.":a==="feuer"?"Lights the campfire, removing it goes to standby.":"Starts the racing game."}</div>`)
+    +`<div class="zeile" style="margin:10px 0 0"><span class="uid">${h(u)}</span></div><div class="fuss"><button data-karte="${h(u)}">&#9998; ${neu?"Set up":"Edit"}</button>${knopf}</div></div>`:"";
   return `<div class="tag ${liegt?"liegt":""} ${auf?"auf":""}"><div class="kopf" data-tag="${h(u)}"><div class="pic">${k.bild?`<img src="/app/figur/${h(k.bild)}" alt="">`:TAG_SVG}</div>
-<div><div class="name">${h(neu?"Neue Karte":kartenName(u))}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;
+<div><div class="name">${h(neu?"New card":kartenName(u))}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;
 }
 function zeigeNfc(){
   const fig=st?(st.figuren||[]):[],kar=st?(st.karten||[]):[],n=st&&st.nfc||{};
@@ -618,13 +618,13 @@ function zeigeNfc(){
   if(k===gez.nfc)return;gez.nfc=k;
   const bekannt=u=>fig.some(f=>f.uid===u)||kar.some(x=>x.uid===u)||karte(u).name;
   const oben=n.liegtAuf&&n.uid?n.uid:"";          // die aufliegende Karte steht immer oben, nicht noch einmal unten
-  if(!st)$("nLiegt").innerHTML='<div class="leer">Die Rakete ist nicht erreichbar.</div>';
+  if(!st)$("nLiegt").innerHTML='<div class="leer">The rocket cannot be reached.</div>';
   else if(oben)$("nLiegt").innerHTML=tagKarte(oben,!bekannt(oben));
-  else $("nLiegt").innerHTML=`<div class="leer">Keine Karte aufgelegt.${n.uid&&!bekannt(n.uid)?`<br><span class="klein">Zuletzt: <span class="uid">${h(n.uid)}</span></span><br><button data-karte="${h(n.uid)}" style="margin-top:10px">Diese Karte einrichten</button>`:""}</div>`;
+  else $("nLiegt").innerHTML=`<div class="leer">No card placed.${n.uid&&!bekannt(n.uid)?`<br><span class="klein">Last: <span class="uid">${h(n.uid)}</span></span><br><button data-karte="${h(n.uid)}" style="margin-top:10px">Set up this card</button>`:""}</div>`;
   const figU=fig.map(f=>f.uid);
-  $("nFiguren").innerHTML=figU.filter(u=>u!==oben).map(u=>tagKarte(u)).join("")||`<div class="leer">${figU.length?"Die Figur liegt auf.":"Noch keine Figur eingerichtet."}</div>`;
+  $("nFiguren").innerHTML=figU.filter(u=>u!==oben).map(u=>tagKarte(u)).join("")||`<div class="leer">${figU.length?"The figure is on the rocket.":"No figure set up yet."}</div>`;
   const rest=[...new Set([...kar.map(x=>x.uid),...Object.keys(meta.karten).filter(u=>karte(u).name)])].filter(u=>!figU.includes(u));
-  $("nKarten").innerHTML=rest.filter(u=>u!==oben).map(u=>tagKarte(u)).join("")||`<div class="leer">${rest.length?"Die Karte liegt auf.":"Noch keine Steuerkarten."}</div>`;
+  $("nKarten").innerHTML=rest.filter(u=>u!==oben).map(u=>tagKarte(u)).join("")||`<div class="leer">${rest.length?"The card is on the rocket.":"No control cards yet."}</div>`;
 }
 $("r-nfc").onclick=async e=>{
   const b=e.target.closest("[data-karte]");if(b)return kartenDialog(b.dataset.karte);
@@ -643,19 +643,19 @@ function kartenDialog(u,neue){
   const k=karte(u),f=figur(u);let art=artVon(u),bild=k.bild||"";
   const hat=f?f.alben:[];
   const zeichne=()=>{
-    $("dSeg").innerHTML=Object.entries(ART).map(([a,t])=>`<button type="button" data-art="${a}" class="${a===art?"akt":""}">${a==="musik"?"Musik / Figur":t}</button>`).join("");
+    $("dSeg").innerHTML=Object.entries(ART).map(([a,t])=>`<button type="button" data-art="${a}" class="${a===art?"akt":""}">${a==="musik"?"Music / figure":t}</button>`).join("");
     $("dAlben").style.display=art==="musik"?"":"none";
-    $("dBilder").innerHTML=`<button type="button" data-bild="" class="${bild?"":"akt"}">kein Bild</button>`+meta.bilder.map(b=>`<button type="button" data-bild="${h(b.pfad)}" class="${b.pfad===bild?"akt":""}" title="${h(b.figur+" "+b.ansicht)}"><img loading="lazy" src="/app/figur/${h(b.pfad)}" alt="${h(b.figur+" "+b.ansicht)}"></button>`).join("");
+    $("dBilder").innerHTML=`<button type="button" data-bild="" class="${bild?"":"akt"}">no picture</button>`+meta.bilder.map(b=>`<button type="button" data-bild="${h(b.pfad)}" class="${b.pfad===bild?"akt":""}" title="${h(b.figur+" "+b.ansicht)}"><img loading="lazy" src="/app/figur/${h(b.pfad)}" alt="${h(b.figur+" "+b.ansicht)}"></button>`).join("");
   };
-  $("dFrm").innerHTML=`<h2>${neue?"Karte anlegen":`Karte <span class="uid">${h(u)}</span>`}</h2>
-<label>Name</label><input name="name" maxlength="60" value="${h(k.name||"")}" ${neue?'required placeholder="z. B. Burg ohne Aufkleber"':`placeholder="${h(kartenName(u))}"`}>
-${neue?`<label>Nummer (so lassen, oder die UID eines Aufklebers eintragen)</label><input name="uid" value="${h(u)}" pattern="[0-9A-Fa-f]{4,15}" maxlength="15" required>`:""}
-<label>Bild (aus print/figures)</label><div class="bilder" id="dBilder"></div>
-<label>Aufgabe</label><div class="seg" id="dSeg"></div>
-<div id="dAlben"><label>Spielt als Figur nur diese Alben (keins = normale Musikkarte)</label>
+  $("dFrm").innerHTML=`<h2>${neue?"Add card":`Card <span class="uid">${h(u)}</span>`}</h2>
+<label>Name</label><input name="name" maxlength="60" value="${h(k.name||"")}" ${neue?'required placeholder="e.g. castle without a sticker"':`placeholder="${h(kartenName(u))}"`}>
+${neue?`<label>Number (leave as is, or enter the UID of a sticker)</label><input name="uid" value="${h(u)}" pattern="[0-9A-Fa-f]{4,15}" maxlength="15" required>`:""}
+<label>Picture (from print/figures)</label><div class="bilder" id="dBilder"></div>
+<label>What it does</label><div class="seg" id="dSeg"></div>
+<div id="dAlben"><label>As a figure, play only these albums (none = normal music card)</label>
 <div class="haken">${ordnerVon().map(o=>`<label><input type="checkbox" value="${h(o)}"${hat.includes(o)?" checked":""}> <span>${h(album(o).name)}<br><span class="mut klein">${h(album(o).reihe)}</span></span></label>`).join("")}</div></div>
 <div class="fehler" id="dMsg"></div>
-<div class="fuss"><button value="x" formnovalidate>Abbrechen</button>${!neue&&istErfunden(u)?`<button value="weg" formnovalidate>Löschen</button>`:""}<button class="haupt" value="ok">Speichern</button></div>`;
+<div class="fuss"><button value="x" formnovalidate>Cancel</button>${!neue&&istErfunden(u)?`<button value="weg" formnovalidate>Delete</button>`:""}<button class="haupt" value="ok">Save</button></div>`;
   zeichne();
   $("dSeg").onclick=e=>{const b=e.target.closest("[data-art]");if(b){art=b.dataset.art;zeichne();}};
   $("dBilder").onclick=e=>{const b=e.target.closest("[data-bild]");if(b){bild=b.dataset.bild;zeichne();}};
@@ -663,10 +663,10 @@ ${neue?`<label>Nummer (so lassen, oder die UID eines Aufklebers eintragen)</labe
     const weg=e.submitter&&e.submitter.value==="weg",feld=e.target.elements;
     if(e.submitter&&e.submitter.value!=="ok"&&!weg)return;
     e.preventDefault();
-    if(weg){if(!confirm("Diese Karte löschen?"))return;art="musik";bild="";}
+    if(weg){if(!confirm("Delete this card?"))return;art="musik";bild="";}
     if(neue){
       const nr=feld.uid.value.trim().toUpperCase();
-      if(nr!==u&&(karte(nr).name||figur(nr)||artVon(nr)!=="musik")){$("dMsg").textContent="Diese Nummer gibt es schon.";return;}
+      if(nr!==u&&(karte(nr).name||figur(nr)||artVon(nr)!=="musik")){$("dMsg").textContent="This number already exists.";return;}
       u=nr;
     }
     const neu=art==="musik"&&!weg?[...$("dAlben").querySelectorAll("input:checked")].map(x=>x.value):[];
@@ -679,7 +679,7 @@ ${neue?`<label>Nummer (so lassen, oder die UID eines Aufklebers eintragen)</labe
       if(weg&&st&&st.nfc&&st.nfc.neu!==undefined){if(da)await cmd({do:"karte",uid:u,art:"vergessen"});}
       else if(art!==artVon(u)||art==="musik"&&!neu.length&&st&&!da)await cmd({do:"karte",uid:u,art});
       $("dlg").close();
-    }catch(err){$("dMsg").textContent=(st?"":"Name gespeichert. Die Aufgabe nicht: ")+err.message;}
+    }catch(err){$("dMsg").textContent=(st?"":"Name saved, but not what it does: ")+err.message;}
   };
   $("dlg").showModal();
 }
@@ -692,14 +692,14 @@ function fuelle(c){
   const neu=c.maxSpielMin!==undefined;$("sAlt").style.display=neu?"none":"";
   for(const n of["maxSpielMin","maxGesamtMin"]){s[n].disabled=!neu;s[n].value=neu?c[n]:"";}
   $("sFrm").querySelectorAll("[data-fuer]").forEach(w=>{const n=w.dataset.fuer,da=n==="maxMin"||neu;
-    w.innerHTML=da?[0,30,60,90,120].map(m=>`<button type="button" data-min="${m}" class="${m===c[n]?"akt":""}">${m?m+" min":"ohne Limit"}</button>`).join(""):"";});
+    w.innerHTML=da?[0,30,60,90,120].map(m=>`<button type="button" data-min="${m}" class="${m===c[n]?"akt":""}">${m?m+" min":"no limit"}</button>`).join(""):"";});
   g.ort.value=c.ort;g.lat.value=c.lat;g.lon.value=c.lon;g.idleSek.value=c.idleSek;
   zeigeHeute();
 }
 async function settings(){try{fuelle(await api("/api/settings"));}catch(e){}}
 async function speichern(msg,body){
   $(msg).style.color="";$(msg).textContent="…";
-  try{fuelle(await api("/api/settings",body));$(msg).style.color="var(--ok)";$(msg).textContent="gespeichert";setTimeout(()=>{if($(msg).textContent==="gespeichert")$(msg).textContent="";},2500);status();}
+  try{fuelle(await api("/api/settings",body));$(msg).style.color="var(--ok)";$(msg).textContent="saved";setTimeout(()=>{if($(msg).textContent==="saved")$(msg).textContent="";},2500);status();}
   catch(e){$(msg).textContent=e.message;}
 }
 $("sFrm").onsubmit=e=>{e.preventDefault();const f=e.target.elements;
@@ -720,37 +720,37 @@ function zeigeStat(s){
   const mx=Math.max(1,...tage.map(ges)),sum=tage.reduce((n,t)=>n+ges(t),0),hoer=tage.reduce((n,t)=>n+t.min,0);
   $("zSumme").textContent=sum;$("zTageN").textContent=tage.length||0;
   $("zSchnitt").textContent=tage.length?Math.round(sum/tage.length):"–";
-  $("zTeile").textContent=sum>hoer?`davon Hörspiel ${hoer} min, Spiele ${sum-hoer} min`:"";
+  $("zTeile").textContent=sum>hoer?`listening ${hoer} min, games ${sum-hoer} min`:"";
   $("zTage").innerHTML=tage.map(t=>{const d=new Date(t.datum+"T12:00");
-    return `<div class="tagz"><span class="mut">${WT[d.getDay()]} ${d.getDate()}.${d.getMonth()+1}.</span><div class="balken blau" style="display:flex"><div style="width:${100*t.min/mx}%"></div><div style="width:${100*(t.spiel||0)/mx}%;background:var(--warn)"></div></div><span class="n">${t.min}${t.spiel?" + "+t.spiel:""} min</span></div>`;}).join("")||'<div class="mut">Noch nichts gehört.</div>';
+    return `<div class="tagz"><span class="mut">${WT[d.getDay()]} ${d.getDate()}</span><div class="balken blau" style="display:flex"><div style="width:${100*t.min/mx}%"></div><div style="width:${100*(t.spiel||0)/mx}%;background:var(--warn)"></div></div><span class="n">${t.min}${t.spiel?" + "+t.spiel:""} min</span></div>`;}).join("")||'<div class="mut">Nothing played yet.</div>';
   zeigeHeute();
   const al=[...s.alben].sort((a,b)=>b.min-a.min),am=Math.max(1,...al.map(a=>a.min));
   $("zAlben").innerHTML=al.map(a=>{const x=album(a.name);
-    return `<div style="margin:10px 0"><div class="zeile" style="margin:0 0 4px"><span>${h(x.name)}<span class="mut klein"> ${h(x.reihe)}</span></span><span class="mut klein" style="white-space:nowrap">${dauer(a.min)}</span></div><div class="balken"><div style="width:${100*a.min/am}%"></div></div></div>`;}).join("")||'<div class="mut">Noch nichts gehört.</div>';
+    return `<div style="margin:10px 0"><div class="zeile" style="margin:0 0 4px"><span>${h(x.name)}<span class="mut klein"> ${h(x.reihe)}</span></span><span class="mut klein" style="white-space:nowrap">${dauer(a.min)}</span></div><div class="balken"><div style="width:${100*a.min/am}%"></div></div></div>`;}).join("")||'<div class="mut">Nothing played yet.</div>';
   $("zTop").textContent=s.top?`${album(s.top.album).name} · ${titelVon(s.top.album,s.top.folge-1,"")} · ${dauer(s.top.min)}`:"–";
 }
 async function stats(){try{zeigeStat(await api("/api/stats"));}catch(e){}}
-$("zReset").onclick=async()=>{if(!confirm("Statistik wirklich löschen?"))return;try{zeigeStat(await api("/api/stats/reset",{ok:1}));}catch(e){alert(e.message);}};
+$("zReset").onclick=async()=>{if(!confirm("Really delete the statistics?"))return;try{zeigeStat(await api("/api/stats/reset",{ok:1}));}catch(e){alert(e.message);}};
 
 function logZeile(z){
   let m;
-  if((m=z.match(/^Audio: \/(A\d{4})\/(.+?\.mp3)(?: ab Byte \d+)? (laeuft|FEHLER)/i))){
+  if((m=z.match(/^Audio: \/(A\d{4})\/(.+?\.mp3)(?: from byte \d+)? (playing|ERROR)/i))){
     const a=album(m[1]),t=m[2].replace(/\.mp3$/i,"").split(" - ")[0];
-    return["w",`▶ ${a.name} · ${t}${m[3]==="FEHLER"?" · FEHLER":""}`];}
-  if((m=z.match(/^NFC-Log (\S+) ([0-9A-F]{4,15}) (.*)$/)))return["k",`${kartenName(m[2])}: ${m[3]==="an"?"aufgelegt":m[3]}`];
-  if((m=z.match(/^NFC-Log (\S+) (.*)$/)))return["k",m[2]];
-  if((m=z.match(/^Figur ([0-9A-F]{4,15}): Album (A\d{4})/)))return["k",`${kartenName(m[1])} wählt ${album(m[2]).name}`];
-  if(/^(Karte|Figur) /.test(z))return["k",z];
-  if(/^(=== Start|Uhr:)/.test(z))return["z",z.replace(/^=== /,"")];
+    return["w",`▶ ${a.name} · ${t}${m[3]==="ERROR"?" · ERROR":""}`];}
+  if((m=z.match(/^NFC log (\S+) ([0-9A-F]{4,15}) (.*)$/)))return["k",`${kartenName(m[2])}: ${m[3]==="on"?"placed":m[3]==="off"?"removed":m[3]}`];
+  if((m=z.match(/^NFC log (\S+) (.*)$/)))return["k",m[2]];
+  if((m=z.match(/^Figure ([0-9A-F]{4,15}): Album (A\d{4})/)))return["k",`${kartenName(m[1])} selects ${album(m[2]).name}`];
+  if(/^(Card|Figure) /.test(z))return["k",z];
+  if(/^(=== Start|Clock:)/.test(z))return["z",z.replace(/^=== /,"")];
   return["s",z];
 }
 // Zeilen im Ring tragen vorn die Sekunden seit dem Start. Steht dort auch die
 // Uhr ("  10 Uhr: 21.12.2026 12:10:22"), wird daraus je Zeile eine Uhrzeit.
 function zeigeLog(){
   if(logText===null)return;
-  const roh=logText.split("\n"),ab=roh.findIndex(z=>z.startsWith("--- seit diesem Start"));
+  const roh=logText.split("\n"),ab=roh.findIndex(z=>z.startsWith("--- since this start"));
   let basis=null;
-  for(const z of roh.slice(ab+1)){const m=z.match(/^\s*(\d+) Uhr: \d+\.\d+\.\d+ (\d+):(\d+):(\d+)/);
+  for(const z of roh.slice(ab+1)){const m=z.match(/^\s*(\d+) Clock: \d+\.\d+\.\d+ (\d+):(\d+):(\d+)/);
     if(m&&ab>=0){basis=m[2]*3600+m[3]*60+ +m[4]-m[1];break;}}
   // die Uhr-Zeile ist aus dem Ring gelaufen: Uhrzeit und Laufzeit aus dem Status, auf die Minute genau
   if(basis===null&&st&&st.zeit)basis=t2m(st.zeit)*60-st.laufSek;
@@ -762,12 +762,12 @@ function zeigeLog(){
     const[k,txt]=logZeile(t);
     if(!logFilter||k===logFilter||k==="z")aus.push([k,zeit+txt]);
   });
-  $("log").innerHTML=aus.slice(-400).reverse().map(([k,t])=>`<div class="${k}">${h(t)}</div>`).join("")||'<div class="mut">Keine Einträge.</div>';
+  $("log").innerHTML=aus.slice(-400).reverse().map(([k,t])=>`<div class="${k}">${h(t)}</div>`).join("")||'<div class="mut">No entries.</div>';
 }
 async function ladeLog(){
-  $("log").textContent="lädt …";
+  $("log").textContent="loading …";
   try{const r=await fetch("/api/log");if(!r.ok)throw new Error("HTTP "+r.status);logText=await r.text();zeigeLog();}
-  catch(e){$("log").textContent="Logbuch nicht lesbar: die Rakete ist nicht erreichbar.";}
+  catch(e){$("log").textContent="Cannot read the log: the rocket is not reachable.";}
 }
 $("lNeu").onclick=ladeLog;
 $("lWahl").onclick=e=>{const b=e.target.closest("[data-f]");if(!b)return;logFilter=b.dataset.f;
@@ -779,15 +779,15 @@ function zeigeGeraet(){
   if(w.gueltig){
     $("wTemp").textContent=Math.round(w.temp)+"°";
     $("wText").textContent=(WMO[w.code]||"Code "+w.code)+" · "+Math.round(w.tmin)+"° / "+Math.round(w.tmax)+"°";
-    $("wInfo").textContent=(s.ort||"")+" · vor "+w.alterMin+" min"+(w.fehler?" · zuletzt: "+w.fehler:"");
-  }else{$("wTemp").textContent="–";$("wText").textContent="noch keine Wetterdaten";$("wInfo").textContent=w.fehler||"";}
-  const z=[["Uhrzeit der Box",s.zeit||"keine"],["WLAN",s.wlan.verbunden?`${s.wlan.rssi} dBm · ${s.wlan.ip}`:"getrennt"],
-    ["Läuft seit",dauer(Math.floor(s.laufSek/60))],["Letzter Start",s.start||"–"],
-    ["Speicherkarte",s.sdGesamtKB?`${(s.sdFreiKB/1048576).toFixed(1)} von ${(s.sdGesamtKB/1048576).toFixed(1)} GB frei`:"nicht lesbar"],
-    ["Alben",s.albums.length],["NFC-Leser",s.nfc&&s.nfc.ok?"antwortet":"stumm"],["Touch",s.touch?"ok":"fehlt"]];
+    $("wInfo").textContent=(s.ort||"")+" · "+w.alterMin+" min ago"+(w.fehler?" · last error: "+w.fehler:"");
+  }else{$("wTemp").textContent="–";$("wText").textContent="no weather data yet";$("wInfo").textContent=w.fehler||"";}
+  const z=[["Time on the box",s.zeit||"none"],["WiFi",s.wlan.verbunden?`${s.wlan.rssi} dBm · ${s.wlan.ip}`:"disconnected"],
+    ["Running for",dauer(Math.floor(s.laufSek/60))],["Last start",s.start||"–"],
+    ["SD card",s.sdGesamtKB?`${(s.sdFreiKB/1048576).toFixed(1)} of ${(s.sdGesamtKB/1048576).toFixed(1)} GB free`:"not readable"],
+    ["Albums",s.albums.length],["NFC reader",s.nfc&&s.nfc.ok?"responding":"silent"],["Touch",s.touch?"ok":"missing"]];
   $("gInfo").innerHTML=z.map(([a,b])=>`<tr><td>${h(a)}</td><td>${h(b)}</td></tr>`).join("");
 }
-$("gNamen").onclick=meldung("gInfoMsg",async()=>{$("gInfoMsg").textContent="liest …";await ladeMeta(true);$("gInfoMsg").textContent="";});
+$("gNamen").onclick=meldung("gInfoMsg",async()=>{$("gInfoMsg").textContent="reading …";await ladeMeta(true);$("gInfoMsg").textContent="";});
 $("gSchirm").onclick=()=>{const b=$("gBild");b.style.display="";b.src="/api/bild?t="+Date.now();};
 
 // ----------------------------------------------------------------- Reiter

@@ -114,16 +114,16 @@ static void logbuchDatei(const char *fmt, ...) {
 
 static const char *logGrund(esp_reset_reason_t r) {
   switch (r) {
-    case ESP_RST_POWERON:   return "Strom an";
-    case ESP_RST_EXT:       return "Reset-Pin";
-    case ESP_RST_SW:        return "Neustart";
-    case ESP_RST_PANIC:     return "ABSTURZ";
-    case ESP_RST_INT_WDT:   return "HAENGER (Interrupt-Waechter)";
-    case ESP_RST_TASK_WDT:  return "HAENGER (Task-Waechter)";
-    case ESP_RST_WDT:       return "HAENGER (Waechter)";
-    case ESP_RST_DEEPSLEEP: return "Tiefschlaf";
-    case ESP_RST_BROWNOUT:  return "SPANNUNG EINGEBROCHEN";
-    default:                return "unbekannt";
+    case ESP_RST_POWERON:   return "power on";
+    case ESP_RST_EXT:       return "reset pin";
+    case ESP_RST_SW:        return "restart";
+    case ESP_RST_PANIC:     return "CRASH";
+    case ESP_RST_INT_WDT:   return "HANG (interrupt watchdog)";
+    case ESP_RST_TASK_WDT:  return "HANG (task watchdog)";
+    case ESP_RST_WDT:       return "HANG (watchdog)";
+    case ESP_RST_DEEPSLEEP: return "deep sleep";
+    case ESP_RST_BROWNOUT:  return "BROWNOUT";
+    default:                return "unknown";
   }
 }
 
@@ -150,7 +150,7 @@ static void logbuchBegin() {
   char z[200];
   if (alt) {
     logStand[sizeof(logStand) - 1] = 0;
-    snprintf(z, sizeof(z), "=== Start: %s, vorher %lu s gelaufen, Heap min %lu, zuletzt: %s",
+    snprintf(z, sizeof(z), "=== Start: %s, ran %lu s before, heap min %lu, last: %s",
              logGrundTxt, (unsigned long)logLaufSek, (unsigned long)logHeapMin, logStand);
   } else {
     snprintf(z, sizeof(z), "=== Start: %s", logGrundTxt);
@@ -160,17 +160,17 @@ static void logbuchBegin() {
   if (alt && schlimm) {
     uint32_t steht = logPuls - logOrtMs;
     logOrt[sizeof(logOrt) - 1] = 0;
-    snprintf(z, sizeof(z), "Wegmarke: loop() zuletzt bei \"%s\", dort seit %lu ms%s", logOrt,
-             (unsigned long)steht, steht < 3000 ? " (lief also, Kern 0 war dicht)" : " (stand still)");
+    snprintf(z, sizeof(z), "Marker: loop() last at \"%s\", there for %lu ms%s", logOrt,
+             (unsigned long)steht, steht < 3000 ? " (still running, core 0 was busy)" : " (stuck)");
     zeile(z);
     if (logUsbSeit) {
-      snprintf(z, sizeof(z), "Wegmarke: dabei in der USB-Ausgabe seit %lu ms",
+      snprintf(z, sizeof(z), "Marker: inside USB output for %lu ms",
                (unsigned long)(logPuls - logUsbSeit));
       zeile(z);
     }
-    zeile("--- letzte Zeilen davor:");
+    zeile("--- last lines before:");
     logRingLesen([&](const char *p, size_t n) { usbRaus((const uint8_t *)p, n); if (f) f.write((const uint8_t *)p, n); });
-    zeile("--- Ende der letzten Zeilen");
+    zeile("--- end of the last lines");
   }
 
   size_t adr = 0, gr = 0;
@@ -178,16 +178,16 @@ static void logbuchBegin() {
     static esp_core_dump_summary_t s;
     if (esp_core_dump_get_summary(&s) == ESP_OK) {
       s.exc_task[sizeof(s.exc_task) - 1] = 0;
-      snprintf(z, sizeof(z), "Speicherabzug: Task %s, PC 0x%08lx, Ursache %lu, Adresse 0x%08lx",
+      snprintf(z, sizeof(z), "Core dump: task %s, PC 0x%08lx, cause %lu, address 0x%08lx",
                s.exc_task, (unsigned long)s.exc_pc, (unsigned long)s.ex_info.exc_cause,
                (unsigned long)s.ex_info.exc_vaddr);
       zeile(z);
-      int n = snprintf(z, sizeof(z), "Ruecksprung%s:", s.exc_bt_info.corrupted ? " (beschaedigt)" : "");
+      int n = snprintf(z, sizeof(z), "Backtrace%s:", s.exc_bt_info.corrupted ? " (corrupted)" : "");
       for (uint32_t i = 0; i < s.exc_bt_info.depth && i < 16 && n < (int)sizeof(z) - 12; i++)
         n += snprintf(z + n, sizeof(z) - n, " 0x%08lx", (unsigned long)s.exc_bt_info.bt[i]);
       zeile(z);
     } else {
-      zeile("Speicherabzug vorhanden, aber nicht lesbar");
+      zeile("Core dump present but not readable");
     }
     esp_core_dump_image_erase();
   }

@@ -1,0 +1,23 @@
+Small campfire: three parts to plug together and glue, one color each
+
+All PETG (not PLA, PETG is tougher), 0.2 mm layers (first layer too), 6 walls, 100 % infill,
+supports OFF. No AMS needed. Finished about 36 x 36, 39.5 high, 13.5 g.
+
+1. plate_grey_stones.3mf: stones with peg, 7 g. One pause at 1.0 mm: layer 5 finished, before layer 6.
+   Stick the sticker (25 mm, thinner than 0.4 mm) flat into the recess, then continue.
+2. plate_brown_wood.3mf: logs, a good 2 g.
+3. plate_orange_flames.3mf: flames, clear orange, a good 4 g.
+4. Dry fit: logs onto the peg (fits only one way round), then place the flames turned about 55 degrees
+   counterclockwise. Do NOT turn them until they click yet.
+5. Glue: glue for PETG (2-part epoxy, for example) on both contact faces and the peg, logs on,
+   flames on, then turn clockwise until they click. Let it cure.
+6. GLUING IS MANDATORY: logs and flames are small enough to swallow, and without glue
+   the joint is not strong enough sideways.
+7. Before play, pull and twist the flames and logs hard, and drop a test piece five times from 85 cm
+   onto a hard floor, also onto the tip. If anything moves or cracks: throw it away.
+   Check again from time to time.
+8. Not for children under 3 or children who still put things in their mouth.
+
+Calculated (estimate, glued, target 2): flame tip sideways 60 N 2.5x, log sideways 60 N 2.3x,
+lifting a log 50 N 2.9x. A poor print does not quite hold this (0.77x to 0.95x). Not glued, it fails
+sideways. Drops and the glue joint itself are not calculated.

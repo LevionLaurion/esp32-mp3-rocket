@@ -1,0 +1,9 @@
+Round comic-style giraffe (card for children's songs)
+
+1. Print plate_yellow_giraffe.3mf: PLA, 0.2 mm layers (first layer too), 4 walls,
+   100 % infill, supports OFF. One part, base D36, 41.4 high, about 17 g.
+2. Set a pause at 1.0 mm in the slicer: layer 5 finished, before layer 6.
+   Stick the sticker (25 mm, thinner than 0.4 mm) flat into the recess, then continue.
+3. Before play, drop a test piece five times from 85 cm onto a hard floor, also onto the head,
+   twist and pull head, ears, horns and eyes hard, and check for sharp edges. Throw it away if it cracks.
+4. Not for children under 3 or children who still put things in their mouth.

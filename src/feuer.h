@@ -54,20 +54,20 @@ static void zeigeFeuer() {
     void *platz = szene ? heap_caps_malloc(sizeof(FeuerBild), MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) : nullptr;   // im PSRAM viel langsamer
     feuer = platz ? new (platz) FeuerBild() : nullptr;
     if (feuer) feuer->start(esp_random(), szene);
-    else { free(szene); logbuch.println("Lagerfeuer: kein Speicher"); tft.fillScreen(0); }
+    else { free(szene); logbuch.println("Campfire: out of memory"); tft.fillScreen(0); }
   }
   feuerTonFehlt = false;
   feuerFarbeSetzen(feuerFarbe);
   feuerBild = millis();
   feuerZeichne();
-  logbuch.println("Lagerfeuer an");
+  logbuch.println("Campfire on");
   if (wecken) blkBlende(BLK_HELL);
 }
 
 // Zurueck zum Player. Erst ANZ_IDLE, sonst laesst zeigePlayer() bei der Webseite das Feuer stehen
 static void feuerEnde() {
   if (anzeige != ANZ_FEUER) return;
-  logbuch.println("Lagerfeuer aus");
+  logbuch.println("Campfire off");
   anzeige = ANZ_IDLE;
   zeigePlayer();
 }
@@ -112,5 +112,5 @@ static void feuerUpdate() {
   static uint32_t summe = 0, n = 0;                    // Messwert einmal ins Logbuch
   static bool gemeldet = false;
   summe += micros() - t0;
-  if (++n >= 200 && !gemeldet) { logbuch.printf("Lagerfeuer: %u us je Bild gerechnet\n", (unsigned)(summe / n)); gemeldet = true; }
+  if (++n >= 200 && !gemeldet) { logbuch.printf("Campfire: %u us per frame\n", (unsigned)(summe / n)); gemeldet = true; }
 }

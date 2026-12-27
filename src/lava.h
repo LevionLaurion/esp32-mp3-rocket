@@ -58,14 +58,14 @@ static void zeigeLava() {
   lavaFarbeSetzen(lavaFarbe);
   lavaBild = millis();
   lavaZeichne();
-  logbuch.println("Lavalampe an");
+  logbuch.println("Lava lamp on");
   if (wecken) blkBlende(BLK_HELL);
 }
 
 // Zurueck zum Player. Erst ANZ_IDLE, sonst laesst zeigePlayer() bei der Webseite die Lava stehen
 static void lavaEnde() {
   if (anzeige != ANZ_LAVA) return;
-  logbuch.println("Lavalampe aus");
+  logbuch.println("Lava lamp off");
   anzeige = ANZ_IDLE;
   zeigePlayer();
 }
@@ -90,5 +90,5 @@ static void lavaUpdate() {
   static uint32_t summe = 0, n = 0;                    // Messwert einmal ins Logbuch
   static bool gemeldet = false;
   summe += micros() - t0;
-  if (++n >= 200 && !gemeldet) { logbuch.printf("Lavalampe: %u us je Bild gerechnet\n", (unsigned)(summe / n)); gemeldet = true; }
+  if (++n >= 200 && !gemeldet) { logbuch.printf("Lava lamp: %u us per frame\n", (unsigned)(summe / n)); gemeldet = true; }
 }

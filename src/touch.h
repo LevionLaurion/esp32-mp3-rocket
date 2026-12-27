@@ -37,13 +37,13 @@ static void touchBegin() {
   Wire.begin(PIN_TP_SDA, PIN_TP_SCL, 100000);
   uint8_t id = 0;
   touchOk = tpLies(0xA7, &id, 1);
-  if (!touchOk) { logbuch.println("Touch: antwortet nicht"); return; }
+  if (!touchOk) { logbuch.println("Touch: no response"); return; }
   Wire.beginTransmission(TP_ADR);                 // nicht von selbst einschlafen
   Wire.write(0xFE);
   Wire.write(0x01);
   Wire.endTransmission();
   attachInterrupt(PIN_TP_IRQ, tpIsr, FALLING);
-  logbuch.printf("Touch: Chip %02X\n", id);
+  logbuch.printf("Touch: chip %02X\n", id);
 }
 
 static TouchGeste touchUpdate() {

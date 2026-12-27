@@ -246,7 +246,7 @@ struct Konfig {
   uint8_t  volMax;            // Lautstaerke-Deckel 1..12
   uint16_t ruheVon, ruheBis;  // Minuten seit Mitternacht, gleich = keine Ruhezeit
 };
-static Konfig cfg = { KONFIG_VER, 51.96f, 7.63f, "Muenster", 30, 0, 12, 0, 0 };
+static Konfig cfg = { KONFIG_VER, 52.52f, 13.41f, "Berlin", 30, 0, 12, 0, 0 };
 
 // ------------------------------------------------------ Statistik (NVS)
 // Hoersekunden je Tag (Ring, [0] = heute), je Album und je Folge. Alben
@@ -383,7 +383,7 @@ static size_t sendeSicher(WiFiClient &c, const uint8_t *p, size_t n) {
       if (s < 0 && errno != EAGAIN) { c.stop(); break; }          // Gegenseite hat geschlossen
     } else if (r < 0) { c.stop(); break; }
     if (millis() - t0 > WEB_STOCKT_MS) {
-      logbuch.printf("Web: %s nimmt nichts mehr ab, Antwort aufgegeben\n", c.remoteIP().toString().c_str());
+      logbuch.printf("Web: %s stopped reading, response dropped\n", c.remoteIP().toString().c_str());
       c.stop();
       break;
     }
@@ -629,7 +629,7 @@ static void playerLesen(const char *ordner) {
     a = !strncmp(z, "club", 4) ? PLAYER_CLUB : !strncmp(z, "kinder", 6) ? PLAYER_KINDER : PLAYER_KEIN;
   }
   player.setze(a, PLAYER_CLUB_BIN, PLAYER_KINDER_BIN);
-  if (a) logbuch.printf("Musikplayer: %s\n", a == PLAYER_CLUB ? "club" : "kinder");
+  if (a) logbuch.printf("Player skin: %s\n", a == PLAYER_CLUB ? "club" : "kinder");
 }
 static int       coverVon = -1;           // Album im Puffer, -1 = keins
 static bool      coverDa  = false;        // ... und ob es ein Bild hat
@@ -692,7 +692,7 @@ static void bilderLesen() {
       bilderZeit[bilderN++] = { (uint8_t)fo, (uint8_t)bi, (uint16_t)ab };
   }
   f.close();
-  logbuch.printf("bilder.txt: %d Bilder\n", bilderN);
+  logbuch.printf("bilder.txt: %d pictures\n", bilderN);
 }
 
 static int bildGewuenscht() {
@@ -736,7 +736,7 @@ static bool leseCover(int w) {
   uint16_t bpp  = h[28] | (h[29] << 8);
   uint32_t comp = h[30] | (h[31] << 8) | (h[32] << 16) | ((uint32_t)h[33] << 24);
   if (bw < 32 || bw > 480 || bh < 32 || bh > 480 || bpp != 24 || comp != 0) {
-    logbuch.printf("cover.bmp: Format passt nicht (%ldx%ld, %u Bit)\n",
+    logbuch.printf("cover.bmp: wrong format (%ldx%ld, %u bit)\n",
                   (long)bw, (long)bh, bpp);
     f.close(); return false;
   }
@@ -790,8 +790,8 @@ static void lebenLaden(int w) {
   if (ff) {
     bool ok = film.laden(ff, COVER_W, COVER_H);
     ff.close();
-    if (ok) logbuch.printf("film.bin: %d Bilder, %u KB\n", film.anzahl(), (unsigned)(film.groesse() / 1024));
-    else    logbuch.println("film.bin: passt nicht");
+    if (ok) logbuch.printf("film.bin: %d frames, %u KB\n", film.anzahl(), (unsigned)(film.groesse() / 1024));
+    else    logbuch.println("film.bin: wrong format");
   } else {
     film.leeren();
   }
@@ -807,7 +807,7 @@ static void lebenLaden(int w) {
   txt[n] = 0;
   bildleben.laden(txt);
   free(txt);
-  logbuch.printf("anim.txt: %d Effekte\n", bildleben.anzahl());
+  logbuch.printf("anim.txt: %d effects\n", bildleben.anzahl());
 }
 
 // Ambilight (licht.h zeigt es): Grundfarbe je Ring-LED vom passenden Bildrand
@@ -956,7 +956,7 @@ static bool ladeCover() {
       else { coverDa = leseCover(-1); lebenLaden(-1); }
     }
     if (coverDa) ambiBild();
-    if (w >= 0) logbuch.printf("Bild %d_%d geladen in %lu ms\n", w >> 4, w & 15, (unsigned long)(millis() - t0));
+    if (w >= 0) logbuch.printf("Picture %d_%d loaded in %lu ms\n", w >> 4, w & 15, (unsigned long)(millis() - t0));
   }
   return coverDa;
 }
@@ -1124,9 +1124,9 @@ static void drawCover() {
   }
 
   // Warum nichts geht, steht als Band unten im Bild
-  const char *band = !trackCount                ? "SD-Karte fehlt"
-                     : sperreAktiv == SPERRE_TAG  ? "Morgen wieder"
-                     : sperreAktiv == SPERRE_RUHE ? "Ruhezeit"
+  const char *band = !trackCount                ? "No SD card"
+                     : sperreAktiv == SPERRE_TAG  ? "See you tomorrow"
+                     : sperreAktiv == SPERRE_RUHE ? "Quiet hours"
                                                   : nullptr;
   if (band) {
     tft.fillRoundRect(COVER_X + 30, COVER_Y + COVER_H - 42, COVER_W - 60, 32, 10, ST77XX_BLACK);
@@ -1280,7 +1280,7 @@ static void schlafSetzen(bool an) {
   if (an == schlafModus) return;
   schlafModus = an;
   blitz(0xFF6A00);
-  logbuch.printf("Einschlafmodus %s\n", an ? "an" : "aus");
+  logbuch.printf("Sleep mode %s\n", an ? "on" : "off");
   if (anzeige == ANZ_PLAYER) { drawCover(); blkBlende(an ? BLK_SCHLAF : BLK_HELL); }
 }
 
@@ -1346,7 +1346,7 @@ static bool playToggle() {
 // die Abspielreihenfolge - unabhaengig davon, in welcher Reihenfolge die
 // Eintraege physisch im FAT-Verzeichnis liegen.
 static void ladeTitel(const char *pfad) {
-  wegmarke("album: titel lesen");
+  wegmarke("album: read tracks");
   trackCount = 0;
   File dir = SD.open(pfad);
   while (dir && trackCount < TRACK_MAX) {
@@ -1380,11 +1380,11 @@ static void ladeTitel(const char *pfad) {
     if (!e.isDirectory() && p && strcasecmp(p, ".mp3") == 0) mehr++;
     e.close();
   }
-  if (mehr) logbuch.printf("ACHTUNG: %s hat %d Folgen zu viel, die Box liest nur %d (TRACK_MAX)\n", pfad, mehr, TRACK_MAX);
+  if (mehr) logbuch.printf("WARNING: %s has %d tracks too many, the box reads only %d (TRACK_MAX)\n", pfad, mehr, TRACK_MAX);
   if (dir) dir.close();
-  wegmarke("album: liste");
+  wegmarke("album: list");
   for (uint8_t i = 0; i < trackCount; i++)
-    logbuch.printf("  %d: %s  ca. %d s\n", i + 1, trackName[i], trackLen[i]);
+    logbuch.printf("  %d: %s  approx. %d s\n", i + 1, trackName[i], trackLen[i]);
 }
 
 // Album wechseln: Ordnerinhalt laden und Anzeige auf Anfang stellen
@@ -1427,8 +1427,8 @@ static void albenSuchen() {
     e.close();
   }
   if (root) root.close();
-  logbuch.printf("SD: %d Alben gefunden\n", albumCount);
-  if (mehr) logbuch.printf("ACHTUNG: %d Alben zu viel auf der Karte, die Box liest nur %d (ALBUM_MAX)\n", mehr, ALBUM_MAX);
+  logbuch.printf("SD: %d albums found\n", albumCount);
+  if (mehr) logbuch.printf("WARNING: %d albums too many on the card, the box reads only %d (ALBUM_MAX)\n", mehr, ALBUM_MAX);
 }
 
 static void sdBegin() {
@@ -1436,24 +1436,24 @@ static void sdBegin() {
   // Erst schnell versuchen - der Takt entscheidet ueber die Wartezeit im
   // Laufwerkmodus. Klappt es nicht, langsam nachfassen.
   if (!SD.begin(PIN_SD_CS, SPI, 20000000)) {
-    logbuch.println("SD: 20 MHz fehlgeschlagen, versuche 4 MHz");
+    logbuch.println("SD: 20 MHz failed, trying 4 MHz");
     if (!SD.begin(PIN_SD_CS, SPI, 4000000)) {
-      logbuch.println("SD: keine Karte");
+      logbuch.println("SD: no card");
       return;
     }
   }
   sdOk = true;
-  logbuch.printf("SD: %u MB, frei %u MB\n", (unsigned)(SD.totalBytes() >> 20),
+  logbuch.printf("SD: %u MB, %u MB free\n", (unsigned)(SD.totalBytes() >> 20),
                  (unsigned)((SD.totalBytes() - SD.usedBytes()) >> 20));
 
   albenSuchen();
   if (albumCount) {
     ladeAlbum(0);                          // erstes Album ist der Start
   } else {
-    logbuch.println("SD: keine Albumordner, lese Wurzelverzeichnis");
+    logbuch.println("SD: no album folders, reading the root folder");
     ladeTitel("/");                        // alte flache Karten weiter lesbar
   }
-  logbuch.printf("SD: %d Titel geladen\n", trackCount);
+  logbuch.printf("SD: %d tracks loaded\n", trackCount);
 }
 
 // Eine Zeile ins Kartenprotokoll. Ohne gestellte Uhr steht dort die
@@ -1468,7 +1468,7 @@ static void nfcLogAdd(const char *txt) {
   nfcLogNext = (nfcLogNext + 1) % NFCLOG_MAX;
   if (nfcLogAnz < NFCLOG_MAX) nfcLogAnz++;
   nfcLogVersion++;
-  logbuch.printf("NFC-Log %s %s\n", e.zeit, e.txt);
+  logbuch.printf("NFC log %s %s\n", e.zeit, e.txt);
 }
 
 // Der Leser hat einen eigenen Task auf Kern 0: eine Abfrage dauert bis zu
@@ -1609,10 +1609,10 @@ static void zeigeNeu() {
       tft.fillRect(106 + (int)(r * cosf(w)), 69 + (int)(r * sinf(w)), 3, 3, gelb);
     }
   tft.fillCircle(105, 70, 5, gelb);
-  textMitte("Neuer NFC", MITTE_X, 146, &FreeSansBold18pt7b, ST77XX_WHITE);
+  textMitte("New card", MITTE_X, 146, &FreeSansBold18pt7b, ST77XX_WHITE);
   textMitte(nfcUidTxt, MITTE_X, 176, &FreeSansBold9pt7b, gelb);
-  textMitte("Aufgabe auf der", MITTE_X, 212, &FreeSansBold9pt7b, grau);
-  textMitte("Webseite einrichten", MITTE_X, 234, &FreeSansBold9pt7b, grau);
+  textMitte("Set it up on", MITTE_X, 212, &FreeSansBold9pt7b, grau);
+  textMitte("the web page", MITTE_X, 234, &FreeSansBold9pt7b, grau);
   if (wecken) blkBlende(BLK_HELL);
 }
 
@@ -1621,7 +1621,7 @@ static void nfcKarte() {
   uint8_t art = kartenArt(nfcUidTxt);
   if (debugAn) {                           // im Debugbild nur mitschreiben
     nfcEin = !nfcEin;
-    snprintf(zeile, sizeof(zeile), "%s %s", nfcUidTxt, nfcEin ? "an" : "aus");
+    snprintf(zeile, sizeof(zeile), "%s %s", nfcUidTxt, nfcEin ? "on" : "off");
     nfcLogAdd(zeile);
     return;
   }
@@ -1629,7 +1629,7 @@ static void nfcKarte() {
   if (anzeige == ANZ_FEUER && art != KARTE_FEUER) anzeige = ANZ_IDLE;
   if (anzeige == ANZ_NEU) anzeige = ANZ_IDLE;
   if (!karteBekannt(nfcUidTxt)) {          // noch keine Aufgabe: nur melden, nichts abspielen
-    snprintf(zeile, sizeof(zeile), "%.14s neu", nfcUidTxt);
+    snprintf(zeile, sizeof(zeile), "%.14s new", nfcUidTxt);
     nfcLogAdd(zeile);
     if (imSpiel()) blitz(BLITZ_FEHLER); else zeigeNeu();
     return;
@@ -1648,7 +1648,7 @@ static void nfcKarte() {
   }
   musikMerken();
   nfcEin = true;
-  snprintf(zeile, sizeof(zeile), "%s an", nfcUidTxt);
+  snprintf(zeile, sizeof(zeile), "%s on", nfcUidTxt);
   nfcLogAdd(zeile);
   uint32_t reihe = figurAlben(nfcUidTxt);
   if (reihe && albumCount && !albumInReihe(albumCur, reihe)) {
@@ -1661,7 +1661,7 @@ static void nfcKarte() {
       if (zustand == LAEUFT) statSpeichern(true);
       stelleMerken();
       ladeAlbum(ziel);
-      logbuch.printf("Figur %s: Album %s\n", nfcUidTxt, albumDir[ziel]);
+      logbuch.printf("Figure %s: Album %s\n", nfcUidTxt, albumDir[ziel]);
     }
   }
   bool darf = trackCount && !sperreAktiv;
@@ -1677,16 +1677,16 @@ static void nfcUpdate() {
     Still still(p.web);                    // von der Webseite: weckt im Ruhemodus nicht
     switch (p.art) {
       case NFC_LESER:
-        snprintf(z, sizeof(z), "Leser V%d.%d", (int)((nfcVersion >> 16) & 0xFF), (int)((nfcVersion >> 8) & 0xFF));
+        snprintf(z, sizeof(z), "Reader V%d.%d", (int)((nfcVersion >> 16) & 0xFF), (int)((nfcVersion >> 8) & 0xFF));
         nfcLogAdd(z);
         break;
       case NFC_STUMM:
-        nfcLogAdd("Leser stumm");
+        nfcLogAdd("Reader silent");
         break;
       case NFC_WEG:
         if (nfcWeb && !p.web) break;       // die echte ist weg, es gilt aber die vom Web
         nfcLiegtAuf = nfcWeb = false;
-        nfcLogAdd("Karte weg");
+        nfcLogAdd("Card removed");
         // Musikkarte abgenommen: Pause, wieder auflegen spielt weiter. Alles andere: Standby
         if (!debugAn && kartenArt(nfcUidTxt) == KARTE_MUSIK && karteBekannt(nfcUidTxt)) {
           if (animModus == ANIM_EIN) animSofortEnde();
@@ -1749,7 +1749,7 @@ void audio_info(const char *s) {
   static uint32_t zuletzt = 0;
   if ((strstr(s, "rror") || strstr(s, "not found") || strstr(s, "ail")) && millis() - zuletzt > 5000) {
     zuletzt = millis();
-    logbuch.printf("Audio-Meldung: %.80s\n", s);
+    logbuch.printf("Audio message: %.80s\n", s);
   }
 }
 
@@ -1767,7 +1767,7 @@ static void audioBegin() {
   audioMux = xSemaphoreCreateMutex();
   audio = new Audio();
   if (!audio->setPinout(PIN_I2S_BCLK, PIN_I2S_LRC, PIN_I2S_DOUT)) {
-    logbuch.println("Audio: I2S-Pins nicht setzbar");
+    logbuch.println("Audio: cannot set the I2S pins");
     delete audio; audio = nullptr;
     return;
   }
@@ -1776,7 +1776,7 @@ static void audioBegin() {
   audio->setVolume(vol);
   audioVol = vol;
   xTaskCreatePinnedToCore(audioTask, "audio", 8192, nullptr, 3, nullptr, 0);
-  logbuch.println("Audio: bereit");
+  logbuch.println("Audio: ready");
 }
 
 static void audioStop() {
@@ -1806,7 +1806,7 @@ static void tonSpielen(const char *pfad) {
   audioPausiert = false;
   xSemaphoreGive(audioMux);
   if (folge) stelleHolen();
-  if (!ok) logbuch.printf("Ton %s: FEHLER\n", pfad);
+  if (!ok) logbuch.printf("Sound %s: ERROR\n", pfad);
 }
 static bool tonLaeuft(const char *pfad) { return audioTrack == TON_START && !strcmp(tonJetzt, pfad); }
 static void tonStop() { if (audioTrack == TON_START) audioStop(); }
@@ -1867,8 +1867,8 @@ static bool audioSpiele(uint8_t n) {
   posSek   = ab > 0 ? weiterSek : 0;       // Bild je Folge gleich zur Startstelle waehlen
   posTitel = audioTrack;
   posAlbum = albumCur;
-  if (ab > 0) logbuch.printf("Audio: %s ab Byte %ld %s\n", pfad, (long)ab, ok ? "laeuft" : "FEHLER");
-  else        logbuch.printf("Audio: %s %s\n", pfad, ok ? "laeuft" : "FEHLER");
+  if (ab > 0) logbuch.printf("Audio: %s from byte %ld %s\n", pfad, (long)ab, ok ? "playing" : "ERROR");
+  else        logbuch.printf("Audio: %s %s\n", pfad, ok ? "playing" : "ERROR");
   return ok;
 }
 
@@ -1892,7 +1892,7 @@ static void audioSync() {
       weiterTitel = -1;
       rest = trackLen[cur];
       zustand = BEREIT;
-      logbuch.println("Einschlafmodus: Folge zu Ende, Box wird dunkel");
+      logbuch.println("Sleep mode: track finished, the box goes dark");
       displayAus();                        // beendet auch den Einschlafmodus
       return;
     }
@@ -2110,7 +2110,7 @@ static void albumWechsel(int richtung) {
 #define WAHL_JE_MAX   6         // Kreise je Reihe im engsten Raster
 #define WAHL_REIHEN   7         // so viele Reihen passen im engsten Raster
 static_assert((ALBUM_MAX + WAHL_JE_MAX - 1) / WAHL_JE_MAX + (TRACK_MAX + WAHL_JE_MAX - 1) / WAHL_JE_MAX <= WAHL_REIHEN,
-              "ALBUM_MAX/TRACK_MAX: so viele Kreise passen nicht in die Auswahl, siehe wahlRaster");
+              "ALBUM_MAX/TRACK_MAX: that many circles do not fit the picker, see wahlRaster");
 static uint8_t albenIdx[ALBUM_MAX];
 static int     albenN = 0;
 static struct { int je, r, dx, dy, y0; } wahl;      // Raster der Kreise
@@ -2220,12 +2220,12 @@ static uint32_t datumHeute() {           // JJJJMMTT, 0 = keine Uhrzeit
 static const char *cfgPruefen(Konfig &k) {
   k.ort[sizeof(k.ort) - 1] = 0;
   if (k.ver != KONFIG_VER)                          return "Version";
-  if (!(k.lat >= -90.0f && k.lat <= 90.0f))        return "Breite -90..90";
-  if (!(k.lon >= -180.0f && k.lon <= 180.0f))      return "Laenge -180..180";
-  if (k.idleSek > 3600)                             return "Wetteranzeige 0..3600 s";
-  if (k.maxMin > 1440)                              return "Hoerdauer 0..1440 min";
-  if (k.volMax < 1 || k.volMax > 12)                return "Lautstaerke 1..12";
-  if (k.ruheVon >= 1440 || k.ruheBis >= 1440)       return "Ruhezeit 0..1439 min";
+  if (!(k.lat >= -90.0f && k.lat <= 90.0f))        return "Latitude -90..90";
+  if (!(k.lon >= -180.0f && k.lon <= 180.0f))      return "Longitude -180..180";
+  if (k.idleSek > 3600)                             return "Weather display 0..3600 s";
+  if (k.maxMin > 1440)                              return "Listening time 0..1440 min";
+  if (k.volMax < 1 || k.volMax > 12)                return "Volume 1..12";
+  if (k.ruheVon >= 1440 || k.ruheBis >= 1440)       return "Quiet hours 0..1439 min";
   return nullptr;
 }
 
@@ -2254,7 +2254,7 @@ static void nvsLaden() {
   nvs.begin("sr", false);
   Konfig k;
   if (nvs.getBytes("cfg", &k, sizeof(k)) == sizeof(k) && !cfgPruefen(k)) cfg = k;
-  else logbuch.println("NVS: keine Einstellungen, nehme Vorgaben");
+  else logbuch.println("NVS: no settings, using defaults");
 
   Statistik s;
   if (nvs.getBytes("stat", &s, sizeof(s)) == sizeof(s) && s.ver == STAT_VER) statistik = s;
@@ -2377,7 +2377,7 @@ static uint8_t sperrGrund() {
 // Je Sekunde: Sperre neu bewerten, laufende Wiedergabe freundlich anhalten
 static void sperrePruefen() {
   if (imSpiel() && spielGesperrt()) {
-    logbuch.println("Spielzeit: Limit erreicht, zurueck zum Player");
+    logbuch.println("Game time: limit reached, back to the player");
     blitz(BLITZ_FEHLER);
     zeigePlayer();
   }
@@ -2401,7 +2401,7 @@ static Wetter wetterKopie(uint32_t *ver = nullptr) {
 }
 
 static void wetterFehler(const char *txt) {
-  logbuch.printf("Wetter: %s\n", txt);
+  logbuch.printf("Weather: %s\n", txt);
   xSemaphoreTake(wetterMux, portMAX_DELAY);
   strncpy(wetter.fehler, txt, sizeof(wetter.fehler) - 1);
   wetter.fehler[sizeof(wetter.fehler) - 1] = 0;
@@ -2438,12 +2438,12 @@ static bool wetterHolen() {
   http.end();
 
   JsonDocument doc;
-  if (deserializeJson(doc, body)) { wetterFehler("JSON unlesbar"); return false; }
+  if (deserializeJson(doc, body)) { wetterFehler("JSON not readable"); return false; }
   JsonObject c  = doc["current"];
   JsonArray  mx = doc["daily"]["temperature_2m_max"];
   JsonArray  mn = doc["daily"]["temperature_2m_min"];
   if (c.isNull() || mx.size() < 1 || mn.size() < 1 || c["temperature_2m"].isNull()) {
-    wetterFehler("Felder fehlen"); return false;
+    wetterFehler("fields missing"); return false;
   }
 
   Wetter w = {};
@@ -2454,8 +2454,8 @@ static bool wetterHolen() {
   w.tmax = mx[0].as<float>();
   w.tmin = mn[0].as<float>();
   w.stand = millis();
-  logbuch.printf("Wetter: %.1f C, Code %d, %s, %.1f..%.1f\n",
-                w.temp, w.code, w.tag ? "Tag" : "Nacht", w.tmin, w.tmax);
+  logbuch.printf("Weather: %.1f C, code %d, %s, %.1f..%.1f\n",
+                w.temp, w.code, w.tag ? "day" : "night", w.tmin, w.tmax);
 
   xSemaphoreTake(wetterMux, portMAX_DELAY);
   wetter = w;
@@ -2621,7 +2621,7 @@ static void ruheSetzen(bool an) {
   if (an == ruheModus) return;
   ruheModus = an;
   nvs.putUChar("ruhe", an ? 1 : 0);
-  logbuch.printf("Ruhemodus %s\n", an ? "an" : "aus");
+  logbuch.printf("Quiet mode %s\n", an ? "on" : "off");
   if (an) bedientSeit = millis() - RUHE_WACH_MS;
   else if (ruheDunkel && anzeige == ANZ_AUS) zeigePlayer();
 }
@@ -2881,7 +2881,7 @@ static void animSchloss(int hub) {
 #define ZIFFER_Y      112                  // Grundlinie der Ziffer
 static void animCountdown(int n, bool ein) {
   tft.fillRect(0, 0, LCD_B, ZIFFER_Y + 4, ST77XX_BLACK);   // nur Kopf und Ziffer
-  textMitte(ein ? "START IN" : "ENDE IN", MITTE_X, 32, &FreeSansBold12pt7b, C_MUTED);
+  textMitte(ein ? "START IN" : "OFF IN", MITTE_X, 32, &FreeSansBold12pt7b, C_MUTED);
   char z[4];
   snprintf(z, sizeof(z), "%d", n);
   textMitte(z, MITTE_X, ZIFFER_Y, &FreeSansBold24pt7b, n <= 3 ? ST77XX_RED : ST77XX_GREEN, 2);
@@ -3005,16 +3005,16 @@ static void spielKopf() {
   }
   if (spielBest) {
     char z[16];
-    snprintf(z, sizeof(z), "Rekord %d", spielBest);
+    snprintf(z, sizeof(z), "Best %d", spielBest);
     textMitte(z, MITTE_X, 104, &FreeSansBold9pt7b, C_VOL_FG);
   }
 }
 
 static void spielFuss() {
-  const char *t = spielPhase == Merkspiel::VOR || spielPhase == Merkspiel::ZEIGEN ? "Schau!"
-                  : spielPhase == Merkspiel::EINGABE                              ? "Du!"
-                  : spielPhase == Merkspiel::RICHTIG                              ? "Super!"
-                  : spielPhase == Merkspiel::FALSCH                               ? "Oh!"
+  const char *t = spielPhase == Merkspiel::VOR || spielPhase == Merkspiel::ZEIGEN ? "Watch!"
+                  : spielPhase == Merkspiel::EINGABE                              ? "Your turn!"
+                  : spielPhase == Merkspiel::RICHTIG                              ? "Great!"
+                  : spielPhase == Merkspiel::FALSCH                               ? "Oops!"
                                                                                   : "";
   tft.fillRect(0, SPIEL_KREIS_Y + 30, LCD_B, KACHEL_Y - SPIEL_KREIS_Y - 30, ST77XX_BLACK);
   textMitte(t, MITTE_X, 204, &FreeSansBold12pt7b, C_MUTED);
@@ -3802,9 +3802,9 @@ static void rnTafel(bool start) {
     snprintf(z, sizeof(z), "%u", rnPunkte);
     textMitte(z, MITTE_X, 130, &FreeSansBold24pt7b, ST77XX_WHITE);
   }
-  if (!start && rnNeuRekord) textMitte("Rekord!", MITTE_X, 170, &FreeSansBold12pt7b, rgb565(255, 220, 40));
+  if (!start && rnNeuRekord) textMitte("New best!", MITTE_X, 170, &FreeSansBold12pt7b, rgb565(255, 220, 40));
   else if (rnRekord) {
-    snprintf(z, sizeof(z), "Rekord %u", rnRekord);
+    snprintf(z, sizeof(z), "Best %u", rnRekord);
     textMitte(z, MITTE_X, 172, &FreeSansBold9pt7b, C_VOL_FG);
   }
   if (start) {                             // Weiss: hinueber zum Abrissspiel (burg.h)
@@ -4577,7 +4577,7 @@ static void musikMerken() { zuletztSetzen(SPIEL_KEINS); }
 // Im Ruhemodus bleibt die Box beim Einschalten dunkel, wecken darf man sie.
 static bool spielWieder(bool start) {
   if (!spielZuletzt || debugAn || (start && ruheModus) || spielGesperrt() || sperrGrund() != FREI) return false;
-  logbuch.printf("%s: wieder im Spiel (%u)\n", start ? "Start" : "Standby", spielZuletzt);
+  logbuch.printf("%s: back in the game (%u)\n", start ? "Start" : "Standby", spielZuletzt);
   if (spielZuletzt == SPIEL_RENNEN) zeigeRennen();
   else if (spielZuletzt == SPIEL_BURG) zeigeBurg();
   else if (spielZuletzt == SPIEL_STEINE) zeigeSteine();
@@ -4605,7 +4605,7 @@ static void spielKarteWeg() {
 
 // Lavalampe, Lagerfeuer oder neue Karte abgenommen: Standby. Laeuft Musik, zeigt das Bild sie
 static void inStandby() {
-  logbuch.println("Karte weg: Standby");
+  logbuch.println("Card removed: standby");
   anzeige = ANZ_IDLE;                      // sonst laesst zeigePlayer() bei der Webseite das Bild stehen
   if (zustand == LAEUFT) zeigePlayer(); else spielPause();
 }
@@ -4641,7 +4641,7 @@ RTC_NOINIT_ATTR static uint32_t standMagic;
 RTC_NOINIT_ATTR static uint8_t  standAlbum, standTitel, standVol;
 
 static void ganzAus() {
-  logbuch.println("Metalltaster: ganz aus");
+  logbuch.println("Metal button: fully off");
   tft.lupeAus();
   animStop();
   if (zustand == LAEUFT) zustand = PAUSE;
@@ -4672,7 +4672,7 @@ static void ganzAus() {
 
   while (tastenJetzt) { feedLoopWDT(); delay(20); }   // erst loslassen
   while (!(tastenJetzt & T_METALL)) { feedLoopWDT(); delay(20); }
-  logbuch.println("Metalltaster: an");
+  logbuch.println("Metal button: on");
   lichtModus = LICHT_BOGEN;                // leuchtet schon waehrend des Neustarts
   delay(350);
   esp_restart();
@@ -4855,22 +4855,22 @@ static bool argZahl(const char *name, float *out) {
 static void handleCmd() {
   String was = server.arg("do");
   int n = server.hasArg("n") ? server.arg("n").toInt() : -1;
-  const char *sperrTxt = sperreAktiv == SPERRE_TAG ? "Tageslimit erreicht" : "Ruhezeit";
+  const char *sperrTxt = sperreAktiv == SPERRE_TAG ? "Daily limit reached" : "Quiet hours";
   // Im Ruhemodus weckt die Webseite das dunkle Bild nicht - ausser sie
   // drueckt selbst eine Taste oder tippt aufs Bild (taste, tipp).
   Still still(was != "taste" && was != "tipp");
 
   if (was == "toggle") {
-    if (!playToggle()) { sendeFehler(trackCount ? 409 : 400, trackCount ? sperrTxt : "keine Titel"); return; }
+    if (!playToggle()) { sendeFehler(trackCount ? 409 : 400, trackCount ? sperrTxt : "no tracks"); return; }
   } else if (was == "play") {
-    if (zustand != LAEUFT && !playToggle()) { sendeFehler(trackCount ? 409 : 400, trackCount ? sperrTxt : "keine Titel"); return; }
+    if (zustand != LAEUFT && !playToggle()) { sendeFehler(trackCount ? 409 : 400, trackCount ? sperrTxt : "no tracks"); return; }
   } else if (was == "pause") {
     if (zustand == LAEUFT) playToggle();
   } else if (was == "debug") {
     debugAn = !debugAn;
     if (debugAn) zeigeDebug(); else zeigePlayer();
   } else if (was == "next") {
-    if (!trackCount) { sendeFehler(400, "keine Titel"); return; }
+    if (!trackCount) { sendeFehler(400, "no tracks"); return; }
     nextTrack();
   } else if (was == "volup") {
     volSetzen(vol + 1);
@@ -4881,15 +4881,15 @@ static void handleCmd() {
     volSetzen(n);
   } else if (was == "volsperre") {         // an=1/0, ohne an: umschalten
     volGesperrt = server.hasArg("an") ? server.arg("an") == "1" : !volGesperrt;
-    logbuch.printf("Lautstaerke an der Box %s\n", volGesperrt ? "gesperrt" : "frei");
+    logbuch.printf("Volume on the box %s\n", volGesperrt ? "locked" : "unlocked");
   } else if (was == "album") {
-    if (n < 0 || n >= albumCount) { sendeFehler(400, "Album unbekannt"); return; }
+    if (n < 0 || n >= albumCount) { sendeFehler(400, "unknown album"); return; }
     if (zustand == LAEUFT) statSpeichern(true);
     ladeAlbum(n);
     musikMerken();
     zeigePlayer();
   } else if (was == "track") {
-    if (n < 0 || n >= trackCount) { sendeFehler(400, "Folge unbekannt"); return; }
+    if (n < 0 || n >= trackCount) { sendeFehler(400, "unknown track"); return; }
     musikMerken();
     waehleTrack(n);
   } else if (was == "karte") {             // Karte (zuletzt gelesene oder uid=) bekommt eine Aufgabe
@@ -4897,44 +4897,44 @@ static void handleCmd() {
     int art = -1;
     for (int i = 0; i < KARTE_ARTEN; i++) if (server.arg("art") == KARTEN_NAME[i]) art = i;
     if (server.arg("art") == "vergessen") art = KARTE_ARTEN;
-    if (!u.length() || u.length() > 15 || art < 0) { sendeFehler(400, "Karte oder Art fehlt"); return; }
+    if (!u.length() || u.length() > 15 || art < 0) { sendeFehler(400, "card or type missing"); return; }
     kartenSetzen(u.c_str(), art);
-    if (art < KARTE_ARTEN && (kartenArt(u.c_str()) != art || !karteBekannt(u.c_str()))) { sendeFehler(409, "kein Platz fuer noch eine Steuerkarte"); return; }
-    logbuch.printf("Karte %s: %s\n", u.c_str(), art == KARTE_ARTEN ? "vergessen" : KARTEN_NAME[art]);
+    if (art < KARTE_ARTEN && (kartenArt(u.c_str()) != art || !karteBekannt(u.c_str()))) { sendeFehler(409, "no room for another control card"); return; }
+    logbuch.printf("Card %s: %s\n", u.c_str(), art == KARTE_ARTEN ? "forgotten" : KARTEN_NAME[art]);
     if (anzeige == ANZ_NEU && nfcLiegtAuf && u == nfcUidTxt && karteBekannt(nfcUidTxt)) nfcKarte();   // legt sofort los
   } else if (was == "figur") {             // Karte (zuletzt gelesene oder uid=) wird Figur fuer alben=A0001,A0003 (leer = keine)
     String u = server.hasArg("uid") ? server.arg("uid") : String(nfcUidTxt);
-    if (!u.length() || u.length() > 15) { sendeFehler(400, "Karte fehlt"); return; }
+    if (!u.length() || u.length() > 15) { sendeFehler(400, "card missing"); return; }
     String a = server.arg("alben");
     uint32_t m = 0;
     for (int i = 0; i < (int)a.length(); i++)
       if (a[i] == 'A') { int n = atoi(a.c_str() + i + 1); if (n >= 1 && n <= 32) m |= 1u << (n - 1); }
     if (m) kartenSetzen(u.c_str(), KARTE_ARTEN);   // eine Figur ist immer Musik, kein eigener Eintrag
     figurSetzen(u.c_str(), m);
-    if (figurAlben(u.c_str()) != m) { sendeFehler(409, "kein Platz fuer noch eine Figur"); return; }
-    logbuch.printf("Figur %s: %s\n", u.c_str(), a.c_str());
+    if (figurAlben(u.c_str()) != m) { sendeFehler(409, "no room for another figure"); return; }
+    logbuch.printf("Figure %s: %s\n", u.c_str(), a.c_str());
     if (m && anzeige == ANZ_NEU && nfcLiegtAuf && u == nfcUidTxt) nfcKarte();
   } else if (was == "auflegen") {          // Karte uid= auflegen, ohne dass es sie geben muss
     String u = server.arg("uid");
     bool gut = u.length() >= 4 && u.length() <= 15;
     for (int i = 0; i < (int)u.length(); i++) gut = gut && ((u[i] >= '0' && u[i] <= '9') || (u[i] >= 'A' && u[i] <= 'F'));
-    if (!gut) { sendeFehler(400, "Karte fehlt"); return; }
-    if (animLaeuft()) { sendeFehler(409, "Die Rakete startet gerade"); return; }
+    if (!gut) { sendeFehler(400, "card missing"); return; }
+    if (animLaeuft()) { sendeFehler(409, "The rocket is taking off right now"); return; }
     nfcMelde(NFC_KARTE, u.c_str(), true);
     nfcUpdate();                           // wirkt sofort, die Antwort zeigt es schon
     uint8_t art = kartenArt(u.c_str());
     if (!karteBekannt(u.c_str())) art = KARTE_WETTER;                  // neu: zeigt nur die Meldung
-    if (!debugAn && art == KARTE_MUSIK && zustand != LAEUFT) { sendeFehler(409, trackCount ? sperrTxt : "keine Titel"); return; }
-    if (!debugAn && art != KARTE_MUSIK && art != KARTE_WETTER && art != KARTE_LAVA && art != KARTE_FEUER && !imSpiel()) { sendeFehler(409, "Spielzeit aufgebraucht"); return; }
+    if (!debugAn && art == KARTE_MUSIK && zustand != LAEUFT) { sendeFehler(409, trackCount ? sperrTxt : "no tracks"); return; }
+    if (!debugAn && art != KARTE_MUSIK && art != KARTE_WETTER && art != KARTE_LAVA && art != KARTE_FEUER && !imSpiel()) { sendeFehler(409, "No play time left today"); return; }
   } else if (was == "abnehmen") {          // nur die von der Webseite, eine echte liegt ja da
-    if (nfcLiegtAuf && !nfcWeb) { sendeFehler(409, "Die Karte liegt wirklich auf der Rakete"); return; }
+    if (nfcLiegtAuf && !nfcWeb) { sendeFehler(409, "The real card is on the rocket"); return; }
     if (nfcLiegtAuf) { nfcMelde(NFC_WEG, "", true); nfcUpdate(); }
   } else if (was == "lampe" || was == "lava" || was == "feuer") {   // an=1/0, n = 1..10, bei lava und feuer farbe=0..3, bei feuer ton=0/1
     int an = server.hasArg("an") ? server.arg("an").toInt() : -1;
     int farbe = server.hasArg("farbe") ? server.arg("farbe").toInt() : -1;
-    if (server.hasArg("n") && (n < 1 || n > LAMPE_STUFEN)) { sendeFehler(400, "Helligkeit 1..10"); return; }
-    if (farbe >= (was == "feuer" ? FEUER_FARBEN_N : LAVA_FARBEN_N)) { sendeFehler(400, "Farbe unbekannt"); return; }
-    if (an == 1 && (imSpiel() || animLaeuft() || debugAn)) { sendeFehler(409, "Gerade nicht: erst das Spiel beenden"); return; }
+    if (server.hasArg("n") && (n < 1 || n > LAMPE_STUFEN)) { sendeFehler(400, "Brightness 1..10"); return; }
+    if (farbe >= (was == "feuer" ? FEUER_FARBEN_N : LAVA_FARBEN_N)) { sendeFehler(400, "unknown color"); return; }
+    if (an == 1 && (imSpiel() || animLaeuft() || debugAn)) { sendeFehler(409, "Not now: finish the game first"); return; }
     if (was == "lava") lavaWeb(an, n, farbe);
     else if (was == "feuer") feuerWeb(an, n, farbe, server.hasArg("ton") ? server.arg("ton").toInt() == 1 : -1);
     else {
@@ -4945,16 +4945,16 @@ static void handleCmd() {
         String h = server.arg("rgb");
         char *ende = nullptr;
         uint32_t v = strtoul(h.c_str(), &ende, 16);
-        if (h.length() != 6 || *ende) { sendeFehler(400, "rgb als RRGGBB"); return; }
-        if (!v) { sendeFehler(400, "Schwarz leuchtet nicht"); return; }
+        if (h.length() != 6 || *ende) { sendeFehler(400, "rgb as RRGGBB"); return; }
+        if (!v) { sendeFehler(400, "Black does not glow"); return; }
         rgb[0] = v >> 16; rgb[1] = v >> 8; rgb[2] = v;
       }
       int effekt = server.hasArg("effekt") ? server.arg("effekt").toInt() : lampeEffekt;
       bool ring = server.hasArg("ring") ? server.arg("ring").toInt() == 1 : lampeRing;
       bool kuppel = server.hasArg("kuppel") ? server.arg("kuppel").toInt() == 1 : lampeKuppel;
       int minuten = server.hasArg("min") ? server.arg("min").toInt() : -1;
-      if (effekt < 0 || effekt >= LAMPE_EFFEKTE) { sendeFehler(400, "Effekt unbekannt"); return; }
-      if (!ring && !kuppel) { sendeFehler(400, "Ring oder Kuppel muss leuchten"); return; }
+      if (effekt < 0 || effekt >= LAMPE_EFFEKTE) { sendeFehler(400, "unknown effect"); return; }
+      if (!ring && !kuppel) { sendeFehler(400, "Ring or dome must be lit"); return; }
       if (server.hasArg("min") && (minuten < 0 || minuten > 240)) { sendeFehler(400, "min 0..240"); return; }
       bool neu = effekt != lampeEffekt || ring != lampeRing || kuppel != lampeKuppel;
       for (int c = 0; c < 3; c++) { neu = neu || rgb[c] != lampeRgb[c]; lampeRgb[c] = rgb[c]; }
@@ -4968,7 +4968,7 @@ static void handleCmd() {
   } else if (was == "logloeschen") {       // Logbuch im Flash leeren
     logbuchLoeschen();
   } else if (was == "laufwerk") {          // Neustart als USB-Laufwerk
-    logbuch.println("Web: Neustart als Laufwerk");
+    logbuch.println("Web: restarting as a USB drive");
     laufwerkWunsch = LAUFWERK_MAGIC;
     server.send(200, "application/json", "{}");
     delay(200);
@@ -4979,7 +4979,7 @@ static void handleCmd() {
   } else if (was == "tipp") {              // Touch, x und y in Displaypunkten
     gesteVerarbeiten({ G_TIPP, (int)server.arg("x").toInt(), (int)server.arg("y").toInt() });
   } else {
-    sendeFehler(400, "unbekanntes Kommando"); return;
+    sendeFehler(400, "unknown command"); return;
   }
 
   JsonDocument doc;
@@ -5010,7 +5010,7 @@ static void handleSettings() {
     if (server.hasArg("maxGesamtMin")) { ok &= argZahl("maxGesamtMin", &v); ok &= v >= 0 && v <= 1440; l.maxGesamtMin = (uint16_t)v; }
     int ruheNeu = -1;                      // -1 = nicht mitgeschickt
     if (server.hasArg("ruhe")) { ok &= argZahl("ruhe", &v); ok &= v == 0 || v == 1; ruheNeu = (int)v; }
-    if (!ok) { sendeFehler(400, "Zahl unlesbar oder ausserhalb 0..1440"); return; }
+    if (!ok) { sendeFehler(400, "number not readable or outside 0..1440"); return; }
     const char *f = cfgPruefen(k);
     if (f) { sendeFehler(400, f); return; }
     if (l.maxSpielMin != limits.maxSpielMin || l.maxGesamtMin != limits.maxGesamtMin) {
@@ -5026,7 +5026,7 @@ static void handleSettings() {
     volSetzen(vol);                        // neuen Deckel sofort anwenden
     if (ortNeu && wetterTaskH) xTaskNotifyGive(wetterTaskH);
     if (ruheNeu >= 0) ruheSetzen(ruheNeu == 1);
-    logbuch.println("Einstellungen gespeichert");
+    logbuch.println("Settings saved");
   }
   JsonDocument doc;
   cfgJson(doc);
@@ -5101,7 +5101,7 @@ static void handleStatsReset() {
   spielDirty = true;
   statDirty = true;
   statSchreiben();
-  logbuch.println("Statistik geloescht");
+  logbuch.println("Statistics deleted");
   handleStats();
 }
 
@@ -5144,7 +5144,7 @@ static void handleLog() {
     }
     if (f) f.close();
   }
-  server.sendContent("\n--- seit diesem Start ---\n");
+  server.sendContent("\n--- since this start ---\n");
   String r;
   logRingLesen([&](const char *p, size_t n) { r.concat(p, n); });
   server.sendContent(r);
@@ -5183,9 +5183,9 @@ static bool pfadMp3(const String &p) {
 
 static void handleDatei() {
   String p = server.arg("pfad");
-  if (!pfadLesbar(p)) { sendeFehler(400, "Pfad ungueltig"); return; }
+  if (!pfadLesbar(p)) { sendeFehler(400, "invalid path"); return; }
   File f = SD.open(p);
-  if (!f) { sendeFehler(404, "nicht da"); return; }
+  if (!f) { sendeFehler(404, "not found"); return; }
   if (f.isDirectory()) {
     JsonDocument doc;
     JsonArray a = doc.to<JsonArray>();
@@ -5216,7 +5216,7 @@ static void handleDatei() {
     raus += g;
     if (g != n) break;
   }
-  if (raus < f.size()) logbuch.printf("Web: Abruf %s abgebrochen nach %u von %u Bytes\n", p.c_str(), (unsigned)raus, (unsigned)f.size());
+  if (raus < f.size()) logbuch.printf("Web: download %s aborted after %u of %u bytes\n", p.c_str(), (unsigned)raus, (unsigned)f.size());
   f.close();
 }
 
@@ -5257,41 +5257,41 @@ static void handleDateiHoch() {            // kommt je Stueck des Uploads
     hochFehler = "";
     hochBytes = hochVoll = hochMal = 0;
     if (!hochBuf) hochBuf = (uint8_t *)ps_malloc(HOCH_BLOCK);
-    if (!hochBuf) { hochFehler = "kein Speicher"; return; }
+    if (!hochBuf) { hochFehler = "out of memory"; return; }
     bool ton = p.startsWith("/system/") && p.endsWith(".wav") && p.indexOf('/', 8) < 0 && p.length() < 40;
     const bool mp3 = pfadMp3(p);
     if (!ton && !mp3 && pfadAlbum(p) < 0) { hochFehler = "nur /system/*.wav oder cover.bmp, original.bmp, film.bin, anim.txt, bilder.txt, player.txt, bN_M.bmp/.bin, neue NN*.mp3 in einem Albumordner"; return; }
-    if (mp3 && SD.exists(p)) { hochFehler = "MP3 gibt es schon"; return; }
+    if (mp3 && SD.exists(p)) { hochFehler = "MP3 already exists"; return; }
     if (mp3 && !SD.exists(p.substring(0, 6))) {
-      if (albumCount >= ALBUM_MAX) { hochFehler = "kein Platz fuer noch ein Album"; return; }
+      if (albumCount >= ALBUM_MAX) { hochFehler = "no room for another album"; return; }
       SD.mkdir(p.substring(0, 6));
     }
     if (ton) SD.mkdir("/system");
     String tmp = p + ".neu";
     SD.remove(tmp);
     hochDatei = SD.open(tmp, FILE_WRITE);
-    if (!hochDatei) hochFehler = "SD nicht beschreibbar";
+    if (!hochDatei) hochFehler = "SD card not writable";
   } else if (u.status == UPLOAD_FILE_WRITE) {
     if (hochFehler.length()) return;
     for (size_t i = 0; i < u.currentSize; ) {
       const size_t n = min(u.currentSize - i, HOCH_BLOCK - hochVoll);
       memcpy(hochBuf + hochVoll, u.buf + i, n);
       hochVoll += n; hochBytes += n; i += n;
-      if (hochVoll == HOCH_BLOCK && !hochSchreiben(p + ".neu")) { hochFehler = "Schreibfehler"; return; }
+      if (hochVoll == HOCH_BLOCK && !hochSchreiben(p + ".neu")) { hochFehler = "write error"; return; }
     }
   } else if (u.status == UPLOAD_FILE_END || u.status == UPLOAD_FILE_ABORTED) {
     String tmp = p + ".neu";
-    if (!hochFehler.length() && !hochSchreiben(tmp)) hochFehler = "Schreibfehler";
+    if (!hochFehler.length() && !hochSchreiben(tmp)) hochFehler = "write error";
     if (hochDatei) hochDatei.close();
     if (!hochFehler.length()) {
       File f = SD.open(tmp);
-      if (!f || f.size() != hochBytes) hochFehler = "Datei unvollstaendig";
+      if (!f || f.size() != hochBytes) hochFehler = "file incomplete";
       if (f) f.close();
     }
-    if (u.status == UPLOAD_FILE_ABORTED && !hochFehler.length()) hochFehler = "abgebrochen";
+    if (u.status == UPLOAD_FILE_ABORTED && !hochFehler.length()) hochFehler = "aborted";
     if (hochFehler.length()) { SD.remove(tmp); return; }
     SD.remove(p);
-    if (!SD.rename(tmp, p)) hochFehler = "Umbenennen ging nicht";
+    if (!SD.rename(tmp, p)) hochFehler = "rename failed";
   }
 }
 
@@ -5309,7 +5309,7 @@ static void handleDateiFertig() {
     }
   }
   int a = pfadAlbum(p);
-  logbuch.printf("Datei %s abgelegt, %u Bytes, %u Bloecke wiederholt\n", p.c_str(), (unsigned)hochBytes, hochMal);
+  logbuch.printf("File %s stored, %u bytes, %u blocks repeated\n", p.c_str(), (unsigned)hochBytes, hochMal);
   if (a == albumCur) {                     // neues Bild oder neuer Film: frisch laden
     coverVon = -1;
     bilderVon = -1;
@@ -5322,27 +5322,27 @@ static void handleDateiFertig() {
 static void handleAnim() {
   int idx = -1;
   for (int i = 0; i < albumCount; i++) if (server.arg("album") == albumDir[i]) idx = i;
-  if (idx < 0) { sendeFehler(400, "Album unbekannt"); return; }
+  if (idx < 0) { sendeFehler(400, "unknown album"); return; }
   char pfad[24];
   snprintf(pfad, sizeof(pfad), "/%s/anim.txt", albumDir[idx]);
   if (server.method() == HTTP_POST) {
     String txt = server.arg("plain");
-    if (txt.length() > 2048) { sendeFehler(413, "anim.txt zu lang"); return; }
+    if (txt.length() > 2048) { sendeFehler(413, "anim.txt too long"); return; }
     if (!txt.length()) {
       SD.remove(pfad);
     } else {
       File f = SD.open(pfad, FILE_WRITE);
-      if (!f) { sendeFehler(500, "SD nicht beschreibbar"); return; }
+      if (!f) { sendeFehler(500, "SD card not writable"); return; }
       f.print(txt);
       f.close();
     }
     if (idx == albumCur) lebenLaden(coverVon == albumCur ? coverBild : -1);
-    logbuch.printf("anim.txt fuer %s %s\n", albumDir[idx], txt.length() ? "geschrieben" : "geloescht");
+    logbuch.printf("anim.txt for %s %s\n", albumDir[idx], txt.length() ? "written" : "deleted");
     server.send(200, "application/json", "{}");
     return;
   }
   File f = SD.open(pfad);
-  if (!f) { server.send(404, "text/plain", "keine anim.txt\n"); return; }
+  if (!f) { server.send(404, "text/plain", "no anim.txt\n"); return; }
   server.streamFile(f, "text/plain");
   f.close();
 }
@@ -5367,7 +5367,7 @@ static void webBegin() {
   server.on("/api/datei",       HTTP_POST, handleDateiFertig, handleDateiHoch);
   server.on("/api/stats",       HTTP_GET,  handleStats);
   server.on("/api/stats/reset", HTTP_POST, handleStatsReset);
-  server.onNotFound([] { server.send(404, "text/plain", "nicht gefunden"); });
+  server.onNotFound([] { server.send(404, "text/plain", "not found"); });
   server.begin();
 }
 
@@ -5375,7 +5375,7 @@ static void webBegin() {
 static void netzBegin() {
   wetterMux = xSemaphoreCreateMutex();
   if (!WLAN_SSID[0]) {
-    logbuch.println("WLAN: keine Zugangsdaten in secrets.h, bleibe offline");
+    logbuch.println("WiFi: no credentials in secrets.h, staying offline");
     return;
   }
   WiFi.mode(WIFI_STA);
@@ -5384,7 +5384,7 @@ static void netzBegin() {
   WiFi.begin(WLAN_SSID, WLAN_PASS);
   webBegin();
   xTaskCreatePinnedToCore(wetterTask, "wetter", 8192, nullptr, 1, &wetterTaskH, 0);
-  logbuch.printf("WLAN: verbinde mit %s\n", WLAN_SSID);
+  logbuch.printf("WiFi: connecting to %s\n", WLAN_SSID);
 }
 
 // Verbindungswechsel erkennen: beim Verbinden Uhr stellen, mDNS anmelden
@@ -5394,12 +5394,12 @@ static void netzUpdate() {
   if (!wetterTaskH) return;                // offline gestartet
   bool ist = WiFi.status() == WL_CONNECTED;
   if (ist && !war) {
-    logbuch.printf("WLAN: verbunden, %s\n", WiFi.localIP().toString().c_str());
+    logbuch.printf("WiFi: connected, %s\n", WiFi.localIP().toString().c_str());
     configTzTime(TZ_INFO, "de.pool.ntp.org", "pool.ntp.org");
     if (MDNS.begin(HOSTNAME)) MDNS.addService("http", "tcp", 80);
     xTaskNotifyGive(wetterTaskH);
   } else if (!ist && war) {
-    logbuch.println("WLAN: getrennt");
+    logbuch.println("WiFi: disconnected");
     MDNS.end();
   }
   war = ist;
@@ -5420,7 +5420,7 @@ static bool startTaste(uint8_t bits) {
 
 static void diagZeigen() {
   diagMagic = 0;
-  textMitte("Laufwerk-Diagnose", MITTE_X, 40, &FreeSansBold9pt7b, ST77XX_WHITE);
+  textMitte("Drive check", MITTE_X, 40, &FreeSansBold9pt7b, ST77XX_WHITE);
   tft.setTextColor(C_MUTED);
   int y = 60;
   auto zeile = [&](const char *name, uint32_t wert) {
@@ -5428,14 +5428,14 @@ static void diagZeigen() {
     tft.printf("%-12s%lu", name, (unsigned long)wert);
     y += 16;
   };
-  zeile("gelesen", diagSekt);
-  zeile("geschrieben", diagSchreib);
-  zeile("Fehler", diagFehler);
+  zeile("read", diagSekt);
+  zeile("written", diagSchreib);
+  zeile("errors", diagFehler);
   zeile("max n", diagMax);
   zeile("max off", diagOff);
-  zeile("erste LBA", diagErste);           // 4294967295 = nie gelesen
-  zeile("letzte LBA", diagLetzte);
-  zeile("Stack frei", diagStackMin);
+  zeile("first LBA", diagErste);           // 4294967295 = nie gelesen
+  zeile("last LBA", diagLetzte);
+  zeile("stack free", diagStackMin);
   tft.setCursor(50, y);
   tft.printf("LBA 2048    %06lX", (unsigned long)diagBoot3);
   tft.zeigen();
@@ -5468,7 +5468,7 @@ void setup() {
   blkSetzen(0);
   spiLcd.begin(PIN_LCD_CLK, -1, PIN_LCD_DIN, -1);
   if (!tft.begin(LCD_HZ, LCD_DREHUNG)) {
-    logbuch.println("Display: kein PSRAM fuer den Zeichenpuffer");
+    logbuch.println("Display: no PSRAM for the frame buffer");
     while (true) delay(1000);
   }
   textMitte("speakerrocket", MITTE_X, 150, &FreeSansBold12pt7b, C_MUTED);
@@ -5498,7 +5498,7 @@ void setup() {
   audioBegin();                            // I2S und Dekoder-Task
 
   // Ohne lesbare Karte gibt es keine Ersatztitel - das Bild sagt dann
-  // "SD-Karte fehlt", Abspielen bleibt aus.
+  // "No SD card", Abspielen bleibt aus.
   if (weiterTitel < 0) rest = trackCount ? trackLen[cur] : 0;
   sperreAktiv = sperrGrund();
 
@@ -5530,7 +5530,7 @@ static void stimmungKarte() {              // liegt eine Lava- oder Feuerkarte, 
   if (kartenArt(nfcUidTxt) == KARTE_FEUER) zeigeFeuer();
 }
 static void lampeSetzen(bool an) {
-  logbuch.printf("Lampe %s\n", an ? "an" : "aus");
+  logbuch.printf("Lamp %s\n", an ? "on" : "off");
   lampeBis = 0;
   if (an) { zeigeWetter(); lampeStufe = LAMPE_STUFEN; lampeAn = true; }
   else {
@@ -5545,7 +5545,7 @@ static void lampeMerken() {
 }
 // Die Zeit ist um: dunkel, das Bild bleibt bei Uhr und Wetter (Standby)
 static void lampeZeitUm() {
-  logbuch.println("Lampe aus (Zeit um)");
+  logbuch.println("Lamp off (timer)");
   lampeAn = false;
   lampeBis = 0;
   if (nfcLiegtAuf) stimmungKarte();
@@ -5757,11 +5757,11 @@ static void lichtUpdate() {
 void loop() {
   static uint32_t tick = 0;
 
-  wegmarke("netz");
+  wegmarke("network");
   netzUpdate();
   wegmarke("nfc");
   nfcUpdate();
-  wegmarke("tasten");
+  wegmarke("buttons");
   tastenUpdate();
   wegmarke("touch");
   TouchGeste g = touchUpdate();
@@ -5773,7 +5773,7 @@ void loop() {
   // Sekundentakt: Restzeit aus dem Dekoder, Statistik, Sperre
   if (millis() - tick >= 1000) {
     tick = millis();
-    wegmarke("sekundentakt");
+    wegmarke("every second");
     if (zustand == LAEUFT) {
       aktivSeit = millis();                // Wiedergabe zaehlt als Aktivitaet
       statTick();
@@ -5782,24 +5782,24 @@ void loop() {
     if (imSpiel()) spielTick();
     sperrePruefen();
     statSpeichern(false);
-    wegmarke("stellen");
+    wegmarke("set clock");
     stellenPflegen();
-    wegmarke("sekundentakt");
-    static const char *ANZ_TXT[] = { "player", "uhr", "aus", "debug", "anim", "spiel", "rennen", "alben", "burg", "steine", "lava", "feuer", "neu" };
+    wegmarke("every second");
+    static const char *ANZ_TXT[] = { "player", "clock", "off", "debug", "launch", "memory", "racing", "albums", "castle", "blocks", "lava", "campfire", "new card" };
     char st[64];
-    snprintf(st, sizeof(st), "%s, %s, Album %u Folge %u, Vol %u", zustandTxt(),
+    snprintf(st, sizeof(st), "%s, %s, album %u track %u, vol %u", zustandTxt(),
              ANZ_TXT[anzeige], albumCur, cur + 1, vol);
     logbuchTakt(st);
     static bool uhrNotiert = false;
     struct tm jetzt;
     if (!uhrNotiert && zeitLokal(&jetzt)) {
       uhrNotiert = true;
-      logbuchDatei("Uhr: %02d.%02d.%04d %02d:%02d:%02d", jetzt.tm_mday, jetzt.tm_mon + 1,
+      logbuchDatei("Clock: %02d.%02d.%04d %02d:%02d:%02d", jetzt.tm_mday, jetzt.tm_mon + 1,
                    jetzt.tm_year + 1900, jetzt.tm_hour, jetzt.tm_min, jetzt.tm_sec);
     }
     if (anzeige == ANZ_PLAYER) {
       if (sdOk && albumCount && coverVon == albumCur && bildGewuenscht() != coverBild) {
-        wegmarke("bildwechsel");
+        wegmarke("picture change");
         drawCover();                       // naechstes Bild der Folge
       }
       drawTime(); drawBar();
@@ -5818,9 +5818,9 @@ void loop() {
     spulHell = 0;
     if (anzeige == ANZ_PLAYER) drawCover();
   }
-  wegmarke("leben");
+  wegmarke("animation");
   lebenUpdate();                           // Bewegung im Albumbild
-  wegmarke("spiel");
+  wegmarke("game");
   spielUpdate();
   rennenUpdate();
   burgUpdate();
@@ -5833,7 +5833,7 @@ void loop() {
   if (debugAn) debugUpdate();              // Debugbild statt Langweil-Anzeige
   else         idleUpdate();
   lichtUpdate();
-  wegmarke("zeigen");
+  wegmarke("draw");
   tft.zeigen();
   wegmarke("pause");
   delay(5);
@@ -5901,11 +5901,11 @@ static bool mscStartStop(uint8_t power, bool start, bool eject) {
 }
 
 static void laufwerkModus() {
-  logbuch.println("Laufwerkmodus");
+  logbuch.println("USB drive mode");
   tft.fillScreen(ST77XX_BLACK);
-  textMitte("USB-Laufwerk", MITTE_X, 60, &FreeSansBold12pt7b, ST77XX_WHITE);
-  textMitte("Zum Beenden auswerfen", MITTE_X, 100, &FreeSansBold9pt7b, C_MUTED);
-  textMitte("oder Weiss druecken", MITTE_X, 122, &FreeSansBold9pt7b, C_MUTED);
+  textMitte("USB drive", MITTE_X, 60, &FreeSansBold12pt7b, ST77XX_WHITE);
+  textMitte("Eject it to finish", MITTE_X, 100, &FreeSansBold9pt7b, C_MUTED);
+  textMitte("or press white", MITTE_X, 122, &FreeSansBold9pt7b, C_MUTED);
 
   // Vor dem Start von USB die entscheidenden Sektoren selbst pruefen.
   // Sektor 0 traegt die Partitionstabelle, der Partitionsanfang den
@@ -5929,7 +5929,7 @@ static void laufwerkModus() {
   uint32_t sekt = SD.numSectors();
   tft.setTextColor(C_MUTED);
   tft.setCursor(50, 192);
-  tft.printf("%lu Sektoren", (unsigned long)sekt);
+  tft.printf("%lu sectors", (unsigned long)sekt);
   tft.zeigen();
 
   diagMagic = DIAG_MAGIC;
@@ -5938,7 +5938,7 @@ static void laufwerkModus() {
   diagErste = 0xFFFFFFFF;
   diagStackMin = 0xFFFFFFFF;
 
-  msc.vendorID("Levion");
+  msc.vendorID("ESP32");
   msc.productID("Speakerrocket");
   msc.productRevision("1.0");
   msc.onRead(mscRead);

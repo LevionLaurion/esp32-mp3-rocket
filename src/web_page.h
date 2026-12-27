@@ -9,7 +9,7 @@
 #include <pgmspace.h>
 
 static const char WEB_PAGE[] PROGMEM = R"html(<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>speakerrocket</title>
 <style>
@@ -56,93 +56,93 @@ table{width:100%;border-collapse:collapse;font-size:14px}
 td{padding:4px 0;border-bottom:1px solid var(--line)}
 td:last-child{text-align:right;color:var(--mut)}
 </style></head><body>
-<header><h1>speakerrocket<small>Musikbox</small></h1><span id="netz">…</span></header>
+<header><h1>speakerrocket<small>music box</small></h1><span id="netz">…</span></header>
 <main>
 
 <section>
-<h2>Jetzt</h2>
+<h2>Now</h2>
 <div class="zeile"><span class="gross" id="zustand">…</span><span class="mut" id="uhr"></span></div>
 <div class="zeile"><span>Album <select id="album"></select></span><span class="mut" id="folgeNr"></span></div>
 <div class="folgen" id="folgen"></div>
 <div class="mut" id="titel" style="font-size:14px;word-break:break-all"></div>
 <div class="balken"><div id="fort"></div></div>
-<div class="zeile mut" style="font-size:14px"><span id="rest"></span><span>Lautst&auml;rke <b id="vol"></b>/12<span id="volSp"></span></span></div>
+<div class="zeile mut" style="font-size:14px"><span id="rest"></span><span>Volume <b id="vol"></b>/12<span id="volSp"></span></span></div>
 <div class="tasten">
 <button class="haupt" data-do="toggle" id="btToggle">&#9654;</button>
 <button class="haupt" data-do="next">&#9654;&#9654;</button>
 <button data-do="voldown">&minus;</button>
 <button data-do="volup">+</button>
-<button data-do="volsperre" id="btVolSperre" title="Lautst&auml;rke an der Box sperren">&#128274;</button>
+<button data-do="volsperre" id="btVolSperre" title="Lock the volume buttons on the box">&#128274;</button>
 </div>
 <div class="hinweis" id="sperre"></div>
 </section>
 
 <section>
-<h2>Wetter</h2>
-<div class="wetter"><span class="temp" id="wTemp">–</span><div><div id="wText">noch keine Daten</div><div class="txt" id="wInfo"></div></div></div>
+<h2>Weather</h2>
+<div class="wetter"><span class="temp" id="wTemp">–</span><div><div id="wText">no data yet</div><div class="txt" id="wInfo"></div></div></div>
 </section>
 
 <section>
-<h2>Karten</h2>
-<div class="zeile"><span>Zuletzt aufgelegt</span><b id="kUid">&ndash;</b></div>
+<h2>Cards</h2>
+<div class="zeile"><span>Last card placed</span><b id="kUid">&ndash;</b></div>
 <div class="tasten">
-<button class="haupt" data-karte="spiel">Spielkarte</button>
-<button class="haupt" data-karte="wetter">Wetterkarte</button>
-<button class="haupt" data-karte="rennen">Rennkarte</button>
-<button class="haupt" data-karte="burg">Burgkarte</button>
-<button class="haupt" data-karte="steine">Steinekarte</button>
-<button class="haupt" data-karte="lava">Lavalampe</button>
-<button class="haupt" data-karte="feuer">Lagerfeuer</button>
-<button class="haupt" data-karte="musik">Musik</button>
+<button class="haupt" data-karte="spiel">Memory game</button>
+<button class="haupt" data-karte="wetter">Weather</button>
+<button class="haupt" data-karte="rennen">Racing game</button>
+<button class="haupt" data-karte="burg">Castle game</button>
+<button class="haupt" data-karte="steine">Falling blocks</button>
+<button class="haupt" data-karte="lava">Lava lamp</button>
+<button class="haupt" data-karte="feuer">Campfire</button>
+<button class="haupt" data-karte="musik">Music</button>
 </div>
-<div class="zeile"><span style="white-space:nowrap">Als Figur für</span><span id="fAlben"></span></div>
-<div class="tasten"><button class="haupt" id="fSetzen">Figur speichern</button></div>
+<div class="zeile"><span style="white-space:nowrap">As a figure for</span><span id="fAlben"></span></div>
+<div class="tasten"><button class="haupt" id="fSetzen">Save figure</button></div>
 <div class="hinweis" id="kMsg"></div>
 <table id="karten"></table>
 <table id="figuren"></table>
-<div class="mut" style="font-size:14px;margin-top:8px">Karte auflegen, dann hier festlegen, was sie tut. Jede andere Karte startet die Musik, abnehmen pausiert. Eine Figur (etwa je Künstler) spielt nur ihre Alben: aufgelegt das zuletzt gehörte weiter, Wischen blättert durch ihre Alben. Keine Alben angehakt = wieder normale Musikkarte.</div>
+<div class="mut" style="font-size:14px;margin-top:8px">Place a card, then choose here what it does. Any other card starts the music, removing it pauses. A figure (one per artist, for example) plays only its own albums: placing it resumes the last one, swiping browses its albums. No albums ticked = a normal music card again.</div>
 </section>
 
 <section>
-<h2>Regeln</h2>
+<h2>Rules</h2>
 <form id="frm">
 <div class="zwei">
-<div><label>H&ouml;rdauer je Tag (Minuten, 0&nbsp;=&nbsp;ohne Limit)</label><input name="maxMin" type="number" min="0" max="1440" required></div>
-<div><label>Lautst&auml;rke h&ouml;chstens (1&ndash;12)</label><input name="volMax" type="number" min="1" max="12" required></div>
+<div><label>Listening time per day (minutes, 0&nbsp;=&nbsp;no limit)</label><input name="maxMin" type="number" min="0" max="1440" required></div>
+<div><label>Maximum volume (1&ndash;12)</label><input name="volMax" type="number" min="1" max="12" required></div>
 </div>
 <div class="zwei">
-<div><label>Ruhezeit von</label><input name="ruheVon" type="time" required></div>
-<div><label>bis (gleich&nbsp;=&nbsp;keine Ruhezeit)</label><input name="ruheBis" type="time" required></div>
+<div><label>Quiet hours from</label><input name="ruheVon" type="time" required></div>
+<div><label>to (same&nbsp;=&nbsp;no quiet hours)</label><input name="ruheBis" type="time" required></div>
 </div>
-<label>Wetteranzeige nach Sekunden ohne Wiedergabe (0&nbsp;=&nbsp;nie)</label>
+<label>Show the weather after seconds without playback (0&nbsp;=&nbsp;never)</label>
 <input name="idleSek" type="number" min="0" max="3600" required>
 <div class="drei">
-<div><label>Ort (Anzeigename)</label><input name="ort" maxlength="23"></div>
-<div><label>Breite</label><input name="lat" type="number" step="any" min="-90" max="90" required></div>
-<div><label>L&auml;nge</label><input name="lon" type="number" step="any" min="-180" max="180" required></div>
+<div><label>Place (display name)</label><input name="ort" maxlength="23"></div>
+<div><label>Latitude</label><input name="lat" type="number" step="any" min="-90" max="90" required></div>
+<div><label>Longitude</label><input name="lon" type="number" step="any" min="-180" max="180" required></div>
 </div>
-<div style="margin-top:14px"><button type="submit">Speichern</button><span class="msg" id="frmMsg"></span></div>
+<div style="margin-top:14px"><button type="submit">Save</button><span class="msg" id="frmMsg"></span></div>
 </form>
 </section>
 
 <section>
-<h2>Statistik</h2>
-<div class="zeile"><span>Heute geh&ouml;rt</span><b id="heute">–</b></div>
+<h2>Statistics</h2>
+<div class="zeile"><span>Listened today</span><b id="heute">–</b></div>
 <div id="tage" style="margin:10px 0"></div>
 <table id="alben"></table>
-<div class="zeile mut" style="font-size:14px;margin-top:10px"><span>Meistgeh&ouml;rte Folge</span><span id="top">–</span></div>
-<div style="margin-top:12px"><button id="reset">Statistik l&ouml;schen</button></div>
+<div class="zeile mut" style="font-size:14px;margin-top:10px"><span>Most played track</span><span id="top">–</span></div>
+<div style="margin-top:12px"><button id="reset">Delete statistics</button></div>
 </section>
 
-<div class="mut" style="text-align:center;font-size:13px"><a href="/api/log" style="color:var(--mut)">Logbuch</a></div>
+<div class="mut" style="text-align:center;font-size:13px"><a href="/api/log" style="color:var(--mut)">Log</a></div>
 </main>
 <script>
 const $=id=>document.getElementById(id);
-const WMO={0:"klar",1:"überwiegend klar",2:"teils bewölkt",3:"bedeckt",45:"Nebel",48:"Reifnebel",51:"leichter Niesel",53:"Niesel",55:"starker Niesel",56:"gefrierender Niesel",57:"gefrierender Niesel",61:"leichter Regen",63:"Regen",65:"starker Regen",66:"gefrierender Regen",67:"gefrierender Regen",71:"leichter Schneefall",73:"Schneefall",75:"starker Schneefall",77:"Schneegriesel",80:"leichte Schauer",81:"Schauer",82:"starke Schauer",85:"Schneeschauer",86:"starke Schneeschauer",95:"Gewitter",96:"Gewitter mit Hagel",99:"Gewitter mit Hagel"};
-const ZUST={bereit:"Bereit",laeuft:"Läuft",pause:"Pause"};
-const KART={spiel:"Spielkarte",wetter:"Wetterkarte",rennen:"Rennkarte",burg:"Burgkarte",steine:"Steinekarte",lava:"Lavalampe",feuer:"Lagerfeuer",musik:"Musik"};
-const SPERRE=["","Genug für heute – die Box pausiert bis morgen.","Ruhezeit – die Box pausiert."];
-const WT=["So","Mo","Di","Mi","Do","Fr","Sa"];
+const WMO={0:"clear",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"freezing fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"light showers",81:"showers",82:"heavy showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
+const ZUST={bereit:"Ready",laeuft:"Playing",pause:"Paused"};
+const KART={spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",lava:"Lava lamp",feuer:"Campfire",musik:"Music"};
+const SPERRE=["","Enough for today: the box pauses until tomorrow.","Quiet hours: the box is paused."];
+const WT=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 let st=null,albumsGez="",folgenGez="",figurGez="";
 const mmss=s=>Math.floor(s/60)+":"+String(s%60).padStart(2,"0");
 const hm=m=>String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
@@ -158,12 +158,12 @@ async function api(pfad,body){
 
 function zeige(s){
   st=s;
-  $("netz").textContent=s.wlan.verbunden?("WLAN "+s.wlan.rssi+" dBm · "+s.wlan.ip):"kein WLAN";
-  $("uhr").textContent=s.zeit?s.zeit+(s.idle?" · Wetteranzeige":""):"keine Uhrzeit";
-  $("zustand").textContent=s.trackCount?ZUST[s.zustand]+(s.schlaf?" · Einschlafen":""):"SD-Fehler";
+  $("netz").textContent=s.wlan.verbunden?("WiFi "+s.wlan.rssi+" dBm · "+s.wlan.ip):"no WiFi";
+  $("uhr").textContent=s.zeit?s.zeit+(s.idle?" · weather display":""):"no time yet";
+  $("zustand").textContent=s.trackCount?ZUST[s.zustand]+(s.schlaf?" · falling asleep":""):"SD card error";
   $("kUid").textContent=s.nfc&&s.nfc.uid?s.nfc.uid:"–";
-  $("karten").innerHTML=(s.karten||[]).map(k=>`<tr><td>${k.uid}</td><td>${KART[k.art]||k.art}</td></tr>`).join("")||'<tr><td class="mut">noch keine Steuerkarten</td><td></td></tr>';
-  $("figuren").innerHTML=(s.figuren||[]).map(f=>`<tr><td>${f.uid}</td><td>Figur: ${f.alben.join(", ")}</td></tr>`).join("");
+  $("karten").innerHTML=(s.karten||[]).map(k=>`<tr><td>${k.uid}</td><td>${KART[k.art]||k.art}</td></tr>`).join("")||'<tr><td class="mut">no control cards yet</td><td></td></tr>';
+  $("figuren").innerHTML=(s.figuren||[]).map(f=>`<tr><td>${f.uid}</td><td>Figure: ${f.alben.join(", ")}</td></tr>`).join("");
   const gk=s.albums.join("|")+"#"+(s.nfc&&s.nfc.uid||"");
   if(gk!==figurGez){figurGez=gk;
     const u=s.nfc&&s.nfc.uid, f=(s.figuren||[]).find(x=>x.uid===u), hat=f?f.alben:[];
@@ -172,28 +172,28 @@ function zeige(s){
   const ak=s.albums.join("|");
   if(ak!==albumsGez){albumsGez=ak;$("album").innerHTML=s.albums.map((a,i)=>`<option value="${i}">${a}</option>`).join("")||"<option>–</option>";}
   $("album").value=s.album;
-  $("folgeNr").textContent=s.trackCount?`Folge ${s.track+1} von ${s.trackCount}`:"keine Folgen";
+  $("folgeNr").textContent=s.trackCount?`Track ${s.track+1} of ${s.trackCount}`:"no tracks";
   const fk=s.trackCount+"/"+s.track;
   if(fk!==folgenGez){folgenGez=fk;$("folgen").innerHTML=Array.from({length:s.trackCount},(_,i)=>`<button data-track="${i}" class="${i===s.track?"akt":""}">${i+1}</button>`).join("");}
   $("titel").textContent=s.trackName||"";
   $("fort").style.width=(s.len?100-100*s.rest/s.len:0)+"%";
-  $("rest").textContent=s.trackCount?"noch "+mmss(s.rest):"";
+  $("rest").textContent=s.trackCount?mmss(s.rest)+" left":"";
   $("vol").textContent=s.vol;
   $("btVolSperre").classList.toggle("akt",!!s.volSperre);
-  $("volSp").textContent=s.volSperre?" · an der Box gesperrt":"";
+  $("volSp").textContent=s.volSperre?" · locked on the box":"";
   $("sperre").textContent=SPERRE[s.sperre]||"";
   const w=s.wetter;
   if(w.gueltig){
     $("wTemp").textContent=Math.round(w.temp)+"°";
     $("wText").textContent=(WMO[w.code]||"Code "+w.code)+" · "+Math.round(w.tmin)+"° / "+Math.round(w.tmax)+"°";
-    $("wInfo").textContent=(s.ort||"")+" · vor "+w.alterMin+" min"+(w.fehler?" · zuletzt: "+w.fehler:"");
+    $("wInfo").textContent=(s.ort||"")+" · "+w.alterMin+" min ago"+(w.fehler?" · last error: "+w.fehler:"");
   }else{
-    $("wTemp").textContent="–";$("wText").textContent="noch keine Wetterdaten";$("wInfo").textContent=w.fehler||"";
+    $("wTemp").textContent="–";$("wText").textContent="no weather data yet";$("wInfo").textContent=w.fehler||"";
   }
   $("heute").textContent=min2txt(s.heuteMin);
 }
 
-async function status(){try{zeige(await api("/api/status"));}catch(e){$("netz").textContent="keine Verbindung";}}
+async function status(){try{zeige(await api("/api/status"));}catch(e){$("netz").textContent="no connection";}}
 
 document.querySelectorAll("[data-do]").forEach(b=>b.onclick=async()=>{
   try{zeige(await api("/api/cmd",{do:b.dataset.do}));}catch(e){$("sperre").textContent=e.message;}
@@ -202,14 +202,14 @@ $("folgen").onclick=async e=>{const b=e.target.closest("[data-track]");if(!b)ret
   try{zeige(await api("/api/cmd",{do:"track",n:b.dataset.track}));}catch(err){$("sperre").textContent=err.message;}};
 document.querySelectorAll("[data-karte]").forEach(b=>b.onclick=async()=>{
   $("kMsg").textContent="";
-  if(!st||!st.nfc||!st.nfc.uid){$("kMsg").textContent="Erst eine Karte auflegen.";return;}
+  if(!st||!st.nfc||!st.nfc.uid){$("kMsg").textContent="Place a card first.";return;}
   try{zeige(await api("/api/cmd",{do:"karte",art:b.dataset.karte}));}catch(e){$("kMsg").textContent=e.message;}
 });
 $("fSetzen").onclick=async()=>{
   $("kMsg").textContent="";
-  if(!st||!st.nfc||!st.nfc.uid){$("kMsg").textContent="Erst eine Karte auflegen.";return;}
+  if(!st||!st.nfc||!st.nfc.uid){$("kMsg").textContent="Place a card first.";return;}
   const al=[...$("fAlben").querySelectorAll("input:checked")].map(x=>x.value).join(",");
-  try{figurGez="";zeige(await api("/api/cmd",{do:"figur",alben:al}));$("kMsg").textContent=al?"Figur gespeichert.":"Wieder normale Musikkarte.";}catch(e){$("kMsg").textContent=e.message;}
+  try{figurGez="";zeige(await api("/api/cmd",{do:"figur",alben:al}));$("kMsg").textContent=al?"Figure saved.":"Normal music card again.";}catch(e){$("kMsg").textContent=e.message;}
 };
 $("album").onchange=async()=>{try{zeige(await api("/api/cmd",{do:"album",n:$("album").value}));}catch(e){$("sperre").textContent=e.message;}};
 
@@ -225,7 +225,7 @@ $("frm").onsubmit=async e=>{
   const body={maxMin:f.maxMin.value,volMax:f.volMax.value,ruheVon:t2m(f.ruheVon.value),ruheBis:t2m(f.ruheBis.value),
     idleSek:f.idleSek.value,ort:f.ort.value,lat:f.lat.value,lon:f.lon.value};
   $("frmMsg").textContent="…";
-  try{fuelle(await api("/api/settings",body));$("frmMsg").textContent="gespeichert";}
+  try{fuelle(await api("/api/settings",body));$("frmMsg").textContent="saved";}
   catch(err){$("frmMsg").textContent=err.message;$("frmMsg").style.color="var(--warn)";return;}
   $("frmMsg").style.color="";setTimeout(()=>$("frmMsg").textContent="",2500);
 };
@@ -234,14 +234,14 @@ function zeigeStat(s){
   const mx=Math.max(1,...s.tage.map(t=>t.min));
   $("tage").innerHTML=s.tage.map(t=>{
     const d=t.datum?new Date(t.datum):null;
-    const lbl=d?WT[d.getDay()]+" "+d.getDate()+".":"?";
+    const lbl=d?WT[d.getDay()]+" "+d.getDate():"?";
     return `<div class="tag"><span class="mut">${lbl}</span><div class="b"><div style="width:${100*t.min/mx}%"></div></div><span class="n">${t.min} min</span></div>`;
-  }).join("")||'<div class="mut">noch nichts gehört</div>';
+  }).join("")||'<div class="mut">nothing played yet</div>';
   $("alben").innerHTML=s.alben.map(a=>`<tr><td>${a.name}</td><td>${min2txt(a.min)}</td></tr>`).join("");
-  $("top").textContent=s.top?`${s.top.album} · Folge ${s.top.folge} · ${min2txt(s.top.min)}`:"–";
+  $("top").textContent=s.top?`${s.top.album} · Track ${s.top.folge} · ${min2txt(s.top.min)}`:"–";
 }
 async function stats(){try{zeigeStat(await api("/api/stats"));}catch(e){}}
-$("reset").onclick=async()=>{if(!confirm("Statistik wirklich löschen?"))return;try{zeigeStat(await api("/api/stats/reset",{ok:1}));}catch(e){}};
+$("reset").onclick=async()=>{if(!confirm("Really delete the statistics?"))return;try{zeigeStat(await api("/api/stats/reset",{ok:1}));}catch(e){}};
 
 status();settings();stats();
 setInterval(status,2000);setInterval(stats,60000);

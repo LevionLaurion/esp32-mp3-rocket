@@ -622,7 +622,7 @@ static void bgTafelMalen(bool start) {
     char z[20];
     tft.fillTriangle(104, 86, 104, 130, 142, 108, ST77XX_GREEN);
     if (bgRekord > 1) {
-      snprintf(z, sizeof(z), "Rekord %u", bgRekord);
+      snprintf(z, sizeof(z), "Best %u", bgRekord);
       textMitte(z, MITTE_X, 155, &FreeSansBold9pt7b, C_VOL_FG);
     }
     bgWechselBild(MITTE_X, 178, SPIEL_STEINE);
@@ -630,7 +630,7 @@ static void bgTafelMalen(bool start) {
     char z[8];                                               // so viele Schuesse waren es
     snprintf(z, sizeof(z), "%u", bgSchuesse);
     textMitte(z, MITTE_X, 119, &FreeSansBold24pt7b, ST77XX_WHITE);
-    textMitte(bgSchuesse == 1 ? "Versuch" : "Versuche", MITTE_X, 146, &FreeSansBold12pt7b, rgb565(255, 220, 40));
+    textMitte(bgSchuesse == 1 ? "try" : "tries", MITTE_X, 146, &FreeSansBold12pt7b, rgb565(255, 220, 40));
     tft.fillTriangle(110, 158, 110, 186, 134, 172, ST77XX_GREEN);
   }
 }
@@ -1042,7 +1042,7 @@ static void burgTipp(int x, int y) {
 
 static void bgGeschafft() {                                  // genug kaputt: der Rest faellt von selbst
   bgSpannt = false;
-  logbuch.printf("Burg %u: %u Schuesse\n", bgStufe, bgSchuesse);
+  logbuch.printf("Castle %u: %u shots\n", bgStufe, bgSchuesse);
   bgStufe = bgStufe < 999 ? bgStufe + 1 : 1;
   if (bgStufe > bgRekord) { bgRekord = bgStufe; nvs.putUShort("burgstufe", bgRekord); }
   bgPhaseSetzen(BG_FERTIG);

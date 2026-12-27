@@ -133,11 +133,11 @@ static void tsHud() {
   tsZellen(tsNaechst, 0, 0, tsNaechst == 1 ? -1 : 0, k);
   for (auto &q : k) tsKasten(m - b / 2 + q[0] * TS_Z, 52 - h / 2 + q[1] * TS_Z, tsNaechst);
   tft.fillRoundRect(TS_PX, 82, TS_PB, 46, 8, S);
-  textMitte("Punkte", m, 99, &FreeSansBold9pt7b, L);
+  textMitte("Score", m, 99, &FreeSansBold9pt7b, L);
   snprintf(z, sizeof(z), "%u", (unsigned)tsPunkte);
   textMitte(z, m, 121, &FreeSansBold9pt7b, ST77XX_WHITE);
   tft.fillRoundRect(TS_PX, 134, TS_PB, 46, 8, S);
-  textMitte("Stufe", m, 151, &FreeSansBold9pt7b, L);
+  textMitte("Level", m, 151, &FreeSansBold9pt7b, L);
   snprintf(z, sizeof(z), "%u", tsStufe);
   textMitte(z, m, 173, &FreeSansBold9pt7b, ST77XX_WHITE);
   // Hilfe: Gruen und Rot = drehen, Weiss = fallen lassen
@@ -208,9 +208,9 @@ static void tsTafelMalen(bool start) {
     snprintf(z, sizeof(z), "%u", (unsigned)tsPunkte);
     textMitte(z, MITTE_X, 119, tsPunkte > 9999 ? &FreeSansBold12pt7b : &FreeSansBold24pt7b, ST77XX_WHITE);
   }
-  if (!start && tsNeuRekord) textMitte("Rekord!", MITTE_X, 148, &FreeSansBold12pt7b, rgb565(255, 220, 40));
+  if (!start && tsNeuRekord) textMitte("New best!", MITTE_X, 148, &FreeSansBold12pt7b, rgb565(255, 220, 40));
   else if (tsRekord) {
-    snprintf(z, sizeof(z), "Rekord %u", tsRekord);
+    snprintf(z, sizeof(z), "Best %u", tsRekord);
     textMitte(z, MITTE_X, start ? 155 : 148, &FreeSansBold9pt7b, C_VOL_FG);
   }
   if (start) bgWechselBild(MITTE_X, 178, SPIEL_RENNEN);
@@ -457,7 +457,7 @@ static void steineUpdate() {
     int n = (jetzt - tsSeit) / TS_VOLL_MS;
     for (int r = TS_H - 1; r >= TS_VOR && r >= TS_H - n; r--) for (int c = 0; c < TS_B; c++) if (tsFeld[r][c]) tsFeld[r][c] = 8;
     if (n > TS_H + 6) {
-      logbuch.printf("Steine: %u Punkte, %u Reihen, Stufe %u\n", (unsigned)tsPunkte, tsReihen, tsStufe);
+      logbuch.printf("Blocks: %u points, %u rows, level %u\n", (unsigned)tsPunkte, tsReihen, tsStufe);
       uint16_t p = min((uint32_t)65535, tsPunkte);
       tsNeuRekord = p > tsRekord;
       if (tsNeuRekord) { tsRekord = p; nvs.putUShort("steinbest", p); }

@@ -134,7 +134,7 @@ def alben(ordnerliste, holen=None, neu=False):
 
 def album_setzen(ordner, name, reihe):
     if not ORDNER.fullmatch(ordner):
-        raise ValueError("Album unbekannt")
+        raise ValueError("unknown album")
     with _schloss:
         n = _namen()
         eintrag = {"reihe": _text(reihe)}
@@ -211,9 +211,9 @@ def karten():
 def karte_setzen(uid, name, bild):
     uid = uid.strip().upper()
     if not UID.fullmatch(uid):
-        raise ValueError("Karte unbekannt")
+        raise ValueError("unknown card")
     if bild and figurbild(bild) is None:
-        raise ValueError("Bild unbekannt")
+        raise ValueError("unknown picture")
     with _schloss:
         n = _namen()
         n["karten"][uid] = {"name": _text(name), "bild": bild or ""}

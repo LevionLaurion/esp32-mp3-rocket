@@ -40,4 +40,4 @@
 ## Printed
 
 PETG for the case, clear PETG for dome and base plate, TPU 95A for the two seals. Files in [`print/case`](print/case).
-Print 3x `05_flosse`, `16_taster_einsatz` and `19_taster_sockel`, everything else once.
+Print 3x `05_fin`, `16_button_insert` and `19_button_socket`, everything else once.

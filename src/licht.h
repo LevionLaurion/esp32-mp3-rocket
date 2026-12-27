@@ -767,7 +767,7 @@ static void messImpulse(uint8_t pin) {
   portENABLE_INTERRUPTS();
   delay(2);
   gpio_matrix_out(pin, SIG_GPIO_OUT_IDX, false, false);
-  logbuch.printf("Messung %u: %u von 24 Impulsen, hoch %u von %u Proben\n", (unsigned)pin,
+  logbuch.printf("Probe %u: %u of 24 pulses, high in %u of %u samples\n", (unsigned)pin,
                  (unsigned)n, (unsigned)hoch, (unsigned)proben);
 }
 
@@ -802,9 +802,9 @@ static void messLeitung(uint8_t pin) {
   digitalWrite(pin, LOW);
   gpio_set_drive_capability((gpio_num_t)pin, GPIO_DRIVE_CAP_DEFAULT);
   pinMode(pin, INPUT);
-  logbuch.printf("Messung %u: schwach getrieben %d\n", (unsigned)pin, schwach);
-  logbuch.printf("Messung %u: Pull-down %d, Pull-up %d, Ladezeit %u ns%s\n", (unsigned)pin, ab, auf,
-                 (unsigned)(summe / 32 * 1000 / 240), ende ? " (kommt nicht hoch)" : "");
+  logbuch.printf("Probe %u: weakly driven %d\n", (unsigned)pin, schwach);
+  logbuch.printf("Probe %u: pull-down %d, pull-up %d, charge time %u ns%s\n", (unsigned)pin, ab, auf,
+                 (unsigned)(summe / 32 * 1000 / 240), ende ? " (does not rise)" : "");
 }
 #endif
 
@@ -822,7 +822,7 @@ static bool lichtBegin() {
   // 3 der 4 Speicherbloecke fuer die Kette, der vierte fuer die LED am Board und die Kuppel
   rmtKette = rmtInit(PIN_LICHT, RMT_TX_MODE, RMT_MEM_192);
   rmtBoard = rmtInit(PIN_LED_BOARD, RMT_TX_MODE, RMT_MEM_64);
-  if (!rmtKette) { logbuch.println("Licht: RMT startet nicht"); return false; }
+  if (!rmtKette) { logbuch.println("Light: RMT does not start"); return false; }
   rmtSetTick(rmtKette, 25);
   if (rmtBoard) {
     rmtSetTick(rmtBoard, 25);
@@ -835,8 +835,8 @@ static bool lichtBegin() {
     messImpulse(PIN_LED_BOARD);
     messImpulse(PIN_KUPPEL);
 #endif
-    logbuch.printf("Licht: Board-LED und Kuppel an RMT-Signal %u\n", (unsigned)boardSignal);
-  } else logbuch.println("Licht: kein RMT fuer Board-LED und Kuppel");
+    logbuch.printf("Light: board LED and dome on RMT signal %u\n", (unsigned)boardSignal);
+  } else logbuch.println("Light: no RMT for board LED and dome");
   xTaskCreatePinnedToCore(lichtTask, "licht", 4096, nullptr, 2, nullptr, 1);
   return true;
 }

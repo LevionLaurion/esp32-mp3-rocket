@@ -1,0 +1,10 @@
+Cube with a missing corner, seven small cubes (card for the falling blocks game)
+
+1. Print plate_orange_cube.3mf: PLA, 0.2 mm layers (first layer too), 4 walls,
+   25 % infill, supports OFF. One part, 32 mm edge, smooth side down.
+2. Set a pause at 1.0 mm in the slicer: layer 5 finished, before layer 6.
+   Stick the sticker (25 mm, thinner than 0.4 mm) flat into the recess, then continue.
+3. Before play, drop a test piece five times from 85 cm onto a hard floor, twist and pull it
+   hard, and check for sharp edges. Throw it away if it cracks.
+4. Not for children under 3 or children who still put things in their mouth.
+5. Place it on the rocket with the smooth side (no grooves) down, that is where the sticker sits.

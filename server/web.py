@@ -42,7 +42,7 @@ FARBEN = {"hg": (0x11, 0x13, 0x18), "rumpf": (0xE8, 0xEA, 0xF0),
 # id: eigene PWA-Identitaet, sonst haelt Chrome (Android) die App fuer eine
 # andere auf demselben Host. PNG-Icons sind Pflicht fuer die Installation.
 MANIFEST = {"id": "spacerocket", "name": "spacerocket",
-            "short_name": "spacerocket", "lang": "de",
+            "short_name": "spacerocket", "lang": "en",
             "start_url": "/", "scope": "/", "display": "standalone",
             "background_color": HINTERGRUND, "theme_color": HINTERGRUND,
             "icons": [{"src": "/icon-192.png", "sizes": "192x192",
@@ -127,7 +127,7 @@ def _seite(daten):
         b"</head>", (KOPF + MOBIL).encode() + b"</head>", 1)
 
 ERSATZ = f"""<!doctype html>
-<html lang="de"><head><meta charset="utf-8">
+<html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="refresh" content="5">
 <title>spacerocket</title>{KOPF}
@@ -140,9 +140,9 @@ h1{{margin:0;font-size:20px}}
 p{{margin:0;color:#8b93a5;max-width:22em}}
 </style></head>
 <body><img src="/icon.svg" alt="">
-<h1>Die Rakete ist nicht erreichbar</h1>
-<p>Sie ist aus oder nicht im WLAN. Einschalten geht nur an der Rakete selbst.</p>
-<p>Die Seite versucht es alle 5 Sekunden wieder.</p>
+<h1>The rocket cannot be reached</h1>
+<p>It is off or not on WiFi. It can only be switched on at the rocket itself.</p>
+<p>This page retries every 5 seconds.</p>
 </body></html>
 """
 
@@ -218,7 +218,7 @@ def _melden(da):
     with _schloss:
         if da != _erreichbar:
             _erreichbar = da
-            print("Rakete erreichbar" if da else "Rakete nicht erreichbar",
+            print("rocket reachable" if da else "rocket not reachable",
                   flush=True)
 
 
@@ -282,7 +282,7 @@ class Anfrage(BaseHTTPRequestHandler):
         elif pfad.startswith("/app/figur/"):
             bild, typ = daten.figurbild(unquote(pfad[11:])), "image/png"
         if bild is None:
-            return self.antworten(404, "text/plain; charset=utf-8", b"nicht da")
+            return self.antworten(404, "text/plain; charset=utf-8", b"not found")
         self.antworten(200, typ, bild, "max-age=3600")
 
     def app_post(self, pfad):
@@ -291,7 +291,7 @@ class Anfrage(BaseHTTPRequestHandler):
         except ValueError:
             laenge = -1
         if not 0 <= laenge <= FORMULAR_MAX:
-            return self.json({"fehler": "Formular zu gross"}, 400)
+            return self.json({"fehler": "form too large"}, 400)
         feld = {k: v[0] for k, v in parse_qs(
             self.rfile.read(laenge).decode("utf-8", "replace"),
             keep_blank_values=True).items()}
@@ -303,11 +303,11 @@ class Anfrage(BaseHTTPRequestHandler):
                 daten.album_setzen(feld.get("ordner", ""), feld.get("name", ""),
                                    feld.get("reihe", ""))
             else:
-                return self.json({"fehler": "nicht gefunden"}, 404)
+                return self.json({"fehler": "not found"}, 404)
         except ValueError as fehler:
             return self.json({"fehler": str(fehler)}, 400)
         except OSError:
-            return self.json({"fehler": "Speichern ging nicht"}, 500)
+            return self.json({"fehler": "could not save"}, 500)
         self.app_daten(False)
 
     def do_GET(self):
@@ -322,7 +322,7 @@ class Anfrage(BaseHTTPRequestHandler):
                                       SEITE.read_bytes())
             except OSError:
                 return self.antworten(500, "text/plain; charset=utf-8",
-                                      b"server/seite.html fehlt")
+                                      b"server/seite.html is missing")
         if pfad.startswith("/app/"):
             return self.app_get(pfad, frage)
         if pfad == "/box":                  # die Seite aus der Firmware
@@ -341,17 +341,17 @@ class Anfrage(BaseHTTPRequestHandler):
             return self.antworten(200, "text/html; charset=utf-8",
                                   ERSATZ.encode())
         self.antworten(503, "application/json",
-                       json.dumps({"fehler": "Rakete nicht erreichbar"}).encode())
+                       json.dumps({"fehler": "rocket not reachable"}).encode())
 
     def durchreichen(self, pfad, ziel=None):
         """Anfrage an die Rakete, ziel = anderer Pfad dort (fuer /box)."""
         if not self.path.startswith("/"):
-            return self.antworten(400, "text/plain; charset=utf-8", b"Pfad fehlt")
+            return self.antworten(400, "text/plain; charset=utf-8", b"path missing")
         try:
             laenge = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             return self.antworten(400, "text/plain; charset=utf-8",
-                                  b"Content-Length ist keine Zahl")
+                                  b"Content-Length is not a number")
         klasse = (http.client.HTTPSConnection if ZIEL.scheme == "https"
                   else http.client.HTTPConnection)
         rakete = klasse(ZIEL.hostname, ZIEL.port, timeout=VERBINDEN_S)
@@ -418,7 +418,7 @@ class Anfrage(BaseHTTPRequestHandler):
 
 def main():
     if ZIEL.scheme not in ("http", "https") or not ZIEL.hostname:
-        print(f"SPACEROCKET_ZIEL ist keine Adresse: {ZIEL.geturl()}",
+        print(f"SPACEROCKET_ZIEL is not an address: {ZIEL.geturl()}",
               file=sys.stderr)
         return 1
     server = ThreadingHTTPServer(("127.0.0.1", PORT), Anfrage)

@@ -1,8 +1,0 @@
-Schiefer Schachturm mit halbem Fussball (Karte fuer das Abrissspiel)
-
-1. platte_grau_turm.3mf und platte_weiss_fussball.3mf je in ihrer Farbe drucken.
-   PLA, Schicht 0,2 mm (auch die erste), 3 Waende, 25 % Fuellung, Stuetzen AUS.
-2. Beim Turm im Slicer eine Pause bei 1,0 mm setzen: Schicht 5 fertig, vor Schicht 6.
-   Aufkleber (Burgkarte, duenner als 0,4 mm) flach in die Vertiefung kleben, weiterdrucken.
-3. Fussball mit der flachen Seite in den Sitz am Turm kleben, trocknen lassen, kraeftig daran ziehen.
-   Der Ball allein ist ein verschluckbares Kleinteil.

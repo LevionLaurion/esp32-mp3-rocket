@@ -1,0 +1,31 @@
+Small lava lamp: clear shell with a plug-in lid, inside a loose piece of wax that rattles
+
+Everything 0.2 mm layers (first layer too), 100 % infill, supports OFF. No AMS needed.
+
+1. fit_test_rings.3mf: PETG, 6 walls, 6 g. Two test rings for the joint. If they jam, the shell has to
+   be recalculated with a smaller collar and smaller lugs (0.1 to 0.2 mm).
+2. plate_orange_wax.3mf: orange PLA (or another color), 4 walls. 20 high, about 5 g.
+   Clean off strings and burrs.
+3. plate_clear_shell_and_lid.3mf: transparent PETG (not PLA), 6 walls. Shell and lid lie side by side,
+   the lid upside down, about 27 g together. Slow, rather hot and little fan makes it clearer;
+   if the slope of the lid gets rough, use more fan and a slower outer wall there.
+   One pause at 1.0 mm: layer 5 finished, before layer 6. Stick the sticker (25 mm, thinner than 0.4 mm)
+   flat into the recess of the shell, then continue.
+   If you already have the shell: plate_clear_lid_only.3mf (just under 12 g, no pause) fits it.
+4. Assembly: dry fit first. Put the wax in, flat side down. A little 2-part epoxy into the three
+   channels and the grooves on the collar, roughen them first. Insert the lid with its three lugs into the
+   channels, push it all the way down and turn it clockwise (seen from above) about 60 degrees to the stop.
+   Let it cure as the glue says.
+5. GLUING IS MANDATORY: without glue the lid can be twisted open again, and the wax (19 x 20)
+   is small enough to swallow.
+6. Before play, pull and twist the lid hard, and drop a test piece five times from 85 cm onto a hard
+   floor, also onto the cap. If anything moves or cracks: throw it away.
+   Check again from time to time.
+7. Not for children under 3 or children who still put things in their mouth.
+
+The whole lamp is 45.2 high, the slope of the lid is 20 degrees from vertical.
+
+Calculated (estimate, no glue, target 2): pulling off the lid with 90 N 1.98x (just below), bending the cap
+with 90 N at the rim 2.35x, further up the cap at most 1.6x (NOT passed), shell sideways 136 N 2.1x,
+400 N from above at least 7.8x. A poor print does not hold pulling, bending and sideways pressure.
+Drops, twisting and the glue joint itself are not calculated.
