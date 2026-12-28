@@ -2,35 +2,35 @@
 @page { size: A4 landscape; margin: 10mm; }
 html { background: #ddd; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; padding: 8mm 0; font-family: Arial, Helvetica, sans-serif; color: #111; background: #ddd; }
-.blatt:last-child { page-break-after: auto; break-after: auto; }
-.blatt { width: 277mm; height: 190mm; margin: 0 auto 8mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25);
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+.sheet { width: 277mm; height: 190mm; margin: 0 auto 8mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25);
          overflow: hidden; position: relative; page-break-after: always; break-after: page; box-sizing: border-box; padding: 6mm 8mm 0; }
 h2 { font-size: 4.2mm; margin: 0 0 2mm; }
 h3 { font-size: 3.0mm; margin: 2.6mm 0 1.2mm; }
 p, li { font-size: 2.45mm; line-height: 1.35; }
 p { margin: 0 0 1.4mm; }
 ol, ul { margin: 0 0 1.4mm; padding-left: 4.5mm; }
-.zeile { display: flex; gap: 5mm; }
-.zeichnung { width: 150mm; flex: none; }
-.zeichnung svg { display: block; width: 150mm; height: 154mm; }
+.row { display: flex; gap: 5mm; }
+.drawing { width: 150mm; flex: none; }
+.drawing svg { display: block; width: 150mm; height: 154mm; }
 .text { flex: 1; min-width: 0; }
 table.sl { border-collapse: collapse; width: 100%; font-size: 2.3mm; margin-bottom: 1.5mm; }
 table.sl th, table.sl td { border: 0.2mm solid #999; padding: 0.5mm 1.1mm; vertical-align: top; text-align: left; }
 table.sl th { background: #eee; }
 table.sl td.c { text-align: center; white-space: nowrap; }
 table.sl td.leer { width: 18mm; }
-.kasten { border: 0.3mm solid #1f5fa8; background: #f2f7fc; padding: 1.4mm 2mm; margin: 1.5mm 0; font-size: 2.45mm; line-height: 1.35; }
+.box { border: 0.3mm solid #1f5fa8; background: #f2f7fc; padding: 1.4mm 2mm; margin: 1.5mm 0; font-size: 2.45mm; line-height: 1.35; }
 .warn { border-color: #b45a00; background: #fff6ec; }
 .ok { border-color: #1d9a35; background: #eff8f0; }
 .code { font-family: Consolas, monospace; font-size: 2.3mm; background: #f4f4f4; padding: 0 0.6mm; }
 .f { display: inline-block; width: 5mm; height: 1.6mm; border: 0.2mm solid #777; vertical-align: middle; margin-right: 1mm; }
-.fuss { position: absolute; left: 8mm; right: 8mm; bottom: 2.5mm; font-size: 2.1mm; color: #333; display: flex; justify-content: space-between; border-top: 0.3mm solid #000; padding-top: 1mm; }
-@media print { html, body { background: #fff; padding: 0; } .blatt { margin: 0; box-shadow: none; } }
+.footer { position: absolute; left: 8mm; right: 8mm; bottom: 2.5mm; font-size: 2.1mm; color: #333; display: flex; justify-content: space-between; border-top: 0.3mm solid #000; padding-top: 1mm; }
+@media print { html, body { background: #fff; padding: 0; } .sheet { margin: 0; box-shadow: none; } }
 </style></head><body>
-<div class="blatt">
+<div class="sheet">
 <h2>Foot 1/3 · overview</h2>
-<div class="zeile">
-<div class="zeichnung" style="width:150mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 131" style="font-family:Arial,Helvetica,sans-serif">
+<div class="row">
+<div class="drawing" style="width:150mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 131" style="font-family:Arial,Helvetica,sans-serif">
 <g font-size="2.0" fill="#555"><text x="4" y="5">View from above, the back is at the top</text><text x="4" y="8.3">schematic, not to scale</text></g>
 
 
@@ -176,10 +176,10 @@ table.sl td.leer { width: 18mm; }
 </div>
 </div>
 </div>
-<div class="blatt">
+<div class="sheet">
 <h2>Foot 2/3 · schematic</h2>
-<div class="zeile">
-<div class="zeichnung" style="width:150mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 165" style="font-family:Arial,Helvetica,sans-serif">
+<div class="row">
+<div class="drawing" style="width:150mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 165" style="font-family:Arial,Helvetica,sans-serif">
 <defs>
   
   <g id="tv" stroke="#000" stroke-width="0.35" fill="#fff"><circle cx="0" cy="0" r="0.7"/><circle cx="0" cy="7" r="0.7"/><path d="M-0.3 6.4 L-2.8 1.2 M-1.6 3.8 H-3.8 M-3.8 2.8 V4.8" fill="none"/></g>
@@ -308,10 +308,10 @@ table.sl td.leer { width: 18mm; }
 </div>
 </div>
 </div>
-<div class="blatt">
+<div class="sheet">
 <h2>Foot 3/3 · harness and buttons</h2>
-<div class="zeile">
-<div class="zeichnung" style="width:150mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 165" style="font-family:Arial,Helvetica,sans-serif">
+<div class="row">
+<div class="drawing" style="width:150mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 165" style="font-family:Arial,Helvetica,sans-serif">
 
 <text x="4" y="5.5" font-size="2.5" font-weight="bold">Part 1 · Button ladder: 2 nodes, resistors in the yellow wires</text>
 

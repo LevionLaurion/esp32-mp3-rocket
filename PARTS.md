@@ -23,6 +23,8 @@
 
 ## Hardware
 
+Where each screw goes: [assembly plan](assembly/assembly.pdf)
+
 | Qty | Part | For |
 |--:|---|---|
 | 3 | M3x50 cap head | base |
@@ -33,6 +35,7 @@
 | 4 + 4 | M2x4 and M2x8 countersunk | display |
 | 3 / 6 / 12 | Heat-set inserts M3x6x5 / M3x5x5 / M3x4x5 | |
 | 4 | Heat-set inserts M2x4x3.2 | display box |
+| 2 | Loose pins 3 x 5 mm | dome crescent |
 | 3 | Rubber feet 12 x 3 mm | |
 | 8 | Steel stick-on weights, 5 g | base |
 | | Ferrite sheet 0.3 mm, polyester wadding, 2-part epoxy | |

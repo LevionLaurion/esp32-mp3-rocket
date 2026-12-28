@@ -2,8 +2,8 @@
 @page { size: A4 landscape; margin: 10mm; }
 html { background: #ddd; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; padding: 8mm 0; font-family: Arial, Helvetica, sans-serif; color: #111; background: #ddd; }
-.blatt:last-child { page-break-after: auto; break-after: auto; }
-.blatt { width: 277mm; height: 190mm; margin: 0 auto 8mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25);
+.sheet:last-child { page-break-after: auto; break-after: auto; }
+.sheet { width: 277mm; height: 190mm; margin: 0 auto 8mm; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.25);
          overflow: hidden; position: relative; page-break-after: always; break-after: page; box-sizing: border-box; padding: 6mm 8mm 0; }
 h2 { font-size: 4.2mm; margin: 0 0 2mm; }
 h3 { font-size: 3.0mm; margin: 2.2mm 0 1.1mm; }
@@ -11,32 +11,32 @@ h3:first-child { margin-top: 0; }
 p, li { font-size: 2.45mm; line-height: 1.33; }
 p { margin: 0 0 1.3mm; }
 ol, ul { margin: 0 0 1.3mm; padding-left: 4.5mm; }
-.zeile { display: flex; gap: 5mm; }
-.zeichnung { flex: none; }
-.zeichnung svg { display: block; }
+.row { display: flex; gap: 5mm; }
+.drawing { flex: none; }
+.drawing svg { display: block; }
 .text { flex: 1; min-width: 0; }
 table.sl { border-collapse: collapse; width: 100%; font-size: 2.25mm; margin-bottom: 1.4mm; }
 table.sl th, table.sl td { border: 0.2mm solid #999; padding: 0.4mm 1.1mm; vertical-align: top; text-align: left; }
 table.sl th { background: #eee; }
 table.sl td.c { text-align: center; white-space: nowrap; }
 table.sl tr.bff td { background: #f3f3f3; }
-table.sl tr.frei td { color: #777; }
-.kasten { border: 0.3mm solid #1f5fa8; background: #f2f7fc; padding: 1.3mm 2mm; margin: 1.4mm 0; font-size: 2.4mm; line-height: 1.33; }
+table.sl tr.free td { color: #777; }
+.box { border: 0.3mm solid #1f5fa8; background: #f2f7fc; padding: 1.3mm 2mm; margin: 1.4mm 0; font-size: 2.4mm; line-height: 1.33; }
 .warn { border-color: #b45a00; background: #fff6ec; }
 .ok { border-color: #1d9a35; background: #eff8f0; }
 .f { display: inline-block; width: 5mm; height: 1.6mm; border: 0.2mm solid #777; vertical-align: middle; margin-right: 1mm; }
 .f2 { background-image: repeating-linear-gradient(90deg, transparent 0, transparent 0.9mm, #fff 0.9mm, #fff 1.6mm); }
-.fuss { position: absolute; left: 8mm; right: 8mm; bottom: 2.5mm; font-size: 2.1mm; color: #333; display: flex; justify-content: space-between; border-top: 0.3mm solid #000; padding-top: 1mm; }
-@media print { html, body { background: #fff; padding: 0; } .blatt { margin: 0; box-shadow: none; } }
+.footer { position: absolute; left: 8mm; right: 8mm; bottom: 2.5mm; font-size: 2.1mm; color: #333; display: flex; justify-content: space-between; border-top: 0.3mm solid #000; padding-top: 1mm; }
+@media print { html, body { background: #fff; padding: 0; } .sheet { margin: 0; box-shadow: none; } }
 .tag { display: inline-block; background: #111; color: #fff; font-weight: bold; border-radius: 0.6mm; padding: 0 1mm; }
 .foto { display: flex; gap: 3mm; align-items: flex-start; margin-bottom: 1.5mm; }
 .foto img { width: 37mm; height: auto; border: 0.2mm solid #777; flex: none; }
-table.sl tr.kopf td { background: #e8eef6; font-weight: bold; }
+table.sl tr.head td { background: #e8eef6; font-weight: bold; }
 </style></head><body>
-<div class="blatt">
+<div class="sheet">
 <h2>Audio BFF</h2>
-<div class="zeile">
-<div class="zeichnung" style="width:162mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 171 152" style="width:162mm;height:144mm;font-family:Arial,Helvetica,sans-serif">
+<div class="row">
+<div class="drawing" style="width:162mm"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 171 152" style="width:162mm;height:144mm;font-family:Arial,Helvetica,sans-serif">
 <circle cx="36" cy="112" r="7" fill="#f3f3f3" stroke="#999" stroke-width="0.3" stroke-dasharray="1.2 0.8"/>
 <text x="36.00" y="111.60" font-size="1.7" text-anchor="middle" fill="#777">Hole in</text>
 <text x="36.00" y="114.00" font-size="1.7" text-anchor="middle" fill="#777">the floor</text>
@@ -250,14 +250,14 @@ table.sl tr.kopf td { background: #e8eef6; font-weight: bold; }
 <div class="text">
 <img src="audio_bff.jpg" alt="Audio BFF next to the main board" style="width:36mm;display:block;margin-bottom:3mm"><table class="sl">
 <tr><th>Pad</th><th>No.</th><th>Label</th><th>Wire</th><th>to pin</th><th>Signal</th></tr>
-<tr class="kopf"><td colspan="6">Column facing the main board (with 5V and G)</td></tr>
+<tr class="head"><td colspan="6">Column facing the main board (with 5V and G)</td></tr>
 <tr><td class="c"><b>5V</b></td><td class="c">1</td><td class="c"><span class="tag">5V</span></td><td><span class="f" style="background-color:#d01c1c"></span>red</td><td class="c"><b>5V</b></td><td>5 V</td></tr>
 <tr><td class="c"><b>GND</b></td><td class="c">2</td><td class="c"><span class="tag">G</span></td><td><span class="f" style="background-color:#111"></span>black</td><td class="c"><b>G</b></td><td>ground</td></tr>
 <tr><td class="c"><b>3V</b></td><td class="c">3</td><td class="c">none</td><td><span class="f" style="background-color:#f08a00"></span>orange</td><td class="c"><b>3V3</b></td><td>3.3 V</td></tr>
 <tr><td class="c"><b>MO</b></td><td class="c">4</td><td class="c">none</td><td><span class="f" style="background-color:#7a4a21"></span>brown</td><td class="c"><b>41</b></td><td>SD card MOSI</td></tr>
 <tr><td class="c"><b>MI</b></td><td class="c">5</td><td class="c">none</td><td><span class="f" style="background-color:#8c8c8c"></span>grey</td><td class="c"><b>40</b></td><td>SD card MISO</td></tr>
 <tr><td class="c"><b>SCK</b></td><td class="c">6</td><td class="c">none</td><td><span class="f" style="background-color:#fff"></span>white</td><td class="c"><b>39</b></td><td>SD card clock</td></tr>
-<tr class="kopf"><td colspan="6">Outer column (with A0)</td></tr>
+<tr class="head"><td colspan="6">Outer column (with A0)</td></tr>
 <tr><td class="c"><b>A0</b></td><td class="c">1</td><td class="c"><span class="tag">A0</span></td><td><span class="f" style="background-color:#d4b000"></span>yellow</td><td class="c"><b>4</b></td><td>SD card chip select</td></tr>
 <tr><td class="c"><b>A1</b></td><td class="c">2</td><td class="c">none</td><td><span class="f" style="background-color:#1d9a35"></span>green</td><td class="c"><b>5</b></td><td>Audio data (I2S)</td></tr>
 <tr><td class="c"><b>A2</b></td><td class="c">3</td><td class="c">none</td><td><span class="f" style="background-color:#1f5fa8"></span>blue</td><td class="c"><b>6</b></td><td>Audio LRC</td></tr>
