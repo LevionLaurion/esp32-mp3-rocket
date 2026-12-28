@@ -1,7 +1,7 @@
 // Falling blocks: complete rows
 //   green, red      left, right; hold = keep moving
 //   green and red   turn
-//   white           drop; on the panel: next game
+//   white           drop
 //   touch           left, right = move, middle = turn, bottom = drop, note = music on or off
 // The first button waits TS_WARTE_MS, so that pressing both does not move the block.
 // Faster every TS_REIHEN rows. Music: tools/sounds/steine.py
@@ -189,21 +189,12 @@ static void tsFeldMalen(uint32_t jetzt) {
 }
 
 static void tsTafelMalen(bool start) {
-  char z[20];
-  tft.fillRoundRect(44, 76, 152, 122, 18, ST77XX_BLACK);
-  tft.drawRoundRect(44, 76, 152, 122, 18, ST77XX_WHITE);
-  if (start) tft.fillTriangle(104, 86, 104, 130, 142, 108, ST77XX_GREEN);
-  else {
-    snprintf(z, sizeof(z), "%u", (unsigned)tsPunkte);
-    textMitte(z, MITTE_X, 119, tsPunkte > 9999 ? &FreeSansBold12pt7b : &FreeSansBold24pt7b, ST77XX_WHITE);
-  }
-  if (!start && tsNeuRekord) textMitte("New best!", MITTE_X, 148, &FreeSansBold12pt7b, rgb565(255, 220, 40));
-  else if (tsRekord) {
-    snprintf(z, sizeof(z), "Best %u", tsRekord);
-    textMitte(z, MITTE_X, start ? 155 : 148, &FreeSansBold9pt7b, C_VOL_FG);
-  }
-  if (start) bgWechselBild(MITTE_X, 178, SPIEL_RENNEN);
-  else tft.fillTriangle(110, 162, 110, 188, 132, 175, ST77XX_GREEN);
+  char z[12], r[20] = "";
+  snprintf(z, sizeof(z), "%u", (unsigned)tsPunkte);
+  const bool jubel = !start && tsNeuRekord;
+  if (jubel) snprintf(r, sizeof(r), "New best!");
+  else if (tsRekord) snprintf(r, sizeof(r), "Best %u", tsRekord);
+  spielTafel(start ? nullptr : z, r, jubel);
 }
 
 // ---- Sound: mixed over the music
@@ -368,7 +359,6 @@ static void steineTaste(uint8_t neu) {
   uint32_t jetzt = millis();
   uint8_t vorher = tsUnten & tastenJetzt;
   tsUnten = (vorher | neu) & beide;
-  if (tsPhase == TS_TAFEL && (neu & T_WEISS)) { zeigeRennen(); return; }
   if (tsAnfang()) return;
   if (neu & T_WEISS) { tsWarte = 0; tsFallenLassen(); return; }
   if (!(neu & beide)) return;
@@ -415,7 +405,6 @@ static void steineGeste(uint8_t art, int x, int y) {
     }
     return;
   }
-  if (tsPhase == TS_TAFEL && art == G_TIPP && y > 162 && y < 200) { zeigeRennen(); return; }
   if (tsAnfang()) return;
   if (art == G_LINKS || art == G_RECHTS) { tsSchieben(art == G_LINKS ? -1 : 1); return; }
   if (art == G_RUNTER || (art == G_TIPP && y > 225)) { tsFallenLassen(); return; }

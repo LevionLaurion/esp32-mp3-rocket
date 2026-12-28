@@ -8,6 +8,7 @@
 //   metal button       hold 1.5 s = off, press again = rocket launch
 // Touch: left / right = seek 15 s, swipe = other album, number circle = selection
 // NFC:   put a figure on = play, take it off = pause
+//        game cards start their game, taking them off ends it
 // Idle:  clock and weather; the three fin buttons play memory with the ring
 // Web:   http://speakerrocket.local, JSON API, log at /api/log
 
@@ -39,6 +40,7 @@
 #include "touch.h"
 #include "licht.h"
 #include "wetter_icons.h"
+#include "spielstand.h"
 #include "web_page.h"
 
 #define HOSTNAME  "speakerrocket"
@@ -194,6 +196,7 @@ static uint32_t  sekOhneZeit = 0;
 struct SpielZeit { uint8_t ver; uint32_t gesamtSek; StatTag tag[STAT_TAGE]; };
 static SpielZeit spielZeit;
 static bool      spielDirty = false;
+static SpielBuch spielBuch = { SPIELB_VER };   // per game: played today, record and when (spielbuch.h)
 static uint32_t  spielSekOhneZeit = 0;
 #define LIMIT_VER 1
 struct Limits { uint8_t ver; uint16_t maxSpielMin; uint16_t maxGesamtMin; };   // minutes per day, 0 = unlimited
@@ -220,14 +223,14 @@ static SemaphoreHandle_t wetterMux = nullptr;
 static TaskHandle_t      wetterTaskH = nullptr;
 
 // ---- Display mode
-enum Anzeige : uint8_t { ANZ_PLAYER, ANZ_IDLE, ANZ_AUS, ANZ_DEBUG, ANZ_ANIM, ANZ_SPIEL, ANZ_RENNEN, ANZ_ALBEN, ANZ_BURG, ANZ_STEINE, ANZ_LAVA, ANZ_FEUER, ANZ_NEU };
+enum Anzeige : uint8_t { ANZ_PLAYER, ANZ_IDLE, ANZ_AUS, ANZ_DEBUG, ANZ_ANIM, ANZ_SPIEL, ANZ_RENNEN, ANZ_ALBEN, ANZ_BURG, ANZ_STEINE, ANZ_LAVA, ANZ_FEUER, ANZ_NEU, ANZ_PINBALL, ANZ_BREAKOUT, ANZ_FAHRRAD };
 static Anzeige  anzeige   = ANZ_PLAYER;
 static uint32_t aktivSeit = 0;
 static bool     nfcEin    = false;
 
 // Last activity, resumed after power-on and standby
-enum SpielMerker : uint8_t { SPIEL_KEINS = 0, SPIEL_RENNEN = 1, SPIEL_MERK = 2, SPIEL_BURG = 3, SPIEL_STEINE = 4 };
-static uint8_t  spielZuletzt = 0;         // NVS "zuletzt": 0 none, 1 racing, 2 memory, 3 castle, 4 blocks
+enum SpielMerker : uint8_t { SPIEL_KEINS = 0, SPIEL_RENNEN = 1, SPIEL_MERK = 2, SPIEL_BURG = 3, SPIEL_STEINE = 4, SPIEL_PINBALL = 5, SPIEL_BREAKOUT = 6, SPIEL_FAHRRAD = 7 };
+static uint8_t  spielZuletzt = 0;         // NVS "zuletzt": values as in SpielMerker
 static bool     spielVonSelbst = false;
 
 // Quiet mode: display and lights stay dark, sound goes on. Only the box itself wakes it.
@@ -324,14 +327,18 @@ static void     zeigeSpiel();
 static void     zeigeRennen();
 static void     zeigeBurg();
 static void     zeigeSteine();
-static void     bgWechselBild(int x, int y, uint8_t spiel);
-static bool     tafelSpiel() { return anzeige == ANZ_RENNEN || anzeige == ANZ_BURG || anzeige == ANZ_STEINE; }
+static void     zeigePinball();
+static void     zeigeBreakout();
+static void     zeigeFahrrad();
+static bool     tafelSpiel() { return anzeige == ANZ_RENNEN || anzeige == ANZ_BURG || anzeige == ANZ_STEINE || anzeige == ANZ_PINBALL || anzeige == ANZ_BREAKOUT || anzeige == ANZ_FAHRRAD; }
 static bool     imSpiel() { return anzeige == ANZ_SPIEL || tafelSpiel(); }
 static bool     spielWieder(bool start);
 static void     spielPause();
 static void     spielKarteWeg();
 static void     inStandby();
 static void     musikMerken();
+static void     spielBuchStat(JsonDocument &doc);
+static void     spielBuchJson(JsonDocument &doc);
 static void     zeigeWetter();
 static void     zeigeLava();
 static void     lavaEnde();
@@ -352,8 +359,8 @@ static void blitz(uint32_t rgb) { lichtBlitzRgb = rgb; lichtBlitzSeit = millis()
 #define BLITZ_FEHLER 0xFF0000
 
 // Control cards: NFC cards with a job (NVS "karten"). Unknown cards only show a message.
-enum KartenArt : uint8_t { KARTE_MUSIK = 0, KARTE_SPIEL = 1, KARTE_WETTER = 2, KARTE_RENNEN = 3, KARTE_BURG = 4, KARTE_STEINE = 5, KARTE_LAVA = 6, KARTE_FEUER = 7, KARTE_ARTEN };
-static const char *KARTEN_NAME[KARTE_ARTEN] = { "musik", "spiel", "wetter", "rennen", "burg", "steine", "lava", "feuer" };
+enum KartenArt : uint8_t { KARTE_MUSIK = 0, KARTE_SPIEL = 1, KARTE_WETTER = 2, KARTE_RENNEN = 3, KARTE_BURG = 4, KARTE_STEINE = 5, KARTE_LAVA = 6, KARTE_FEUER = 7, KARTE_PINBALL = 8, KARTE_BREAKOUT = 9, KARTE_FAHRRAD = 10, KARTE_ARTEN };
+static const char *KARTEN_NAME[KARTE_ARTEN] = { "musik", "spiel", "wetter", "rennen", "burg", "steine", "lava", "feuer", "pinball", "breakout", "fahrrad" };
 #define KARTEN_MAX 12
 struct Steuerkarte { char uid[16]; uint8_t art; };
 static Steuerkarte karten[KARTEN_MAX];
@@ -1446,6 +1453,9 @@ static void nfcKarte() {
     if (art == KARTE_STEINE) { if (anzeige != ANZ_STEINE) zeigeSteine(); }
     if (art == KARTE_LAVA) { if (anzeige != ANZ_LAVA) zeigeLava(); }
     if (art == KARTE_FEUER) { if (anzeige != ANZ_FEUER) zeigeFeuer(); }
+    if (art == KARTE_PINBALL) { if (anzeige != ANZ_PINBALL) zeigePinball(); }
+    if (art == KARTE_BREAKOUT) { if (anzeige != ANZ_BREAKOUT) zeigeBreakout(); }
+    if (art == KARTE_FAHRRAD) { if (anzeige != ANZ_FAHRRAD) zeigeFahrrad(); }
     return;
   }
   musikMerken();
@@ -1500,7 +1510,7 @@ static void nfcUpdate() {
         }
         if (anzeige == ANZ_NEU || (anzeige == ANZ_LAVA && kartenArt(nfcUidTxt) == KARTE_LAVA) ||
             (anzeige == ANZ_FEUER && kartenArt(nfcUidTxt) == KARTE_FEUER)) inStandby();
-        if (!debugAn && ((tafelSpiel() && kartenArt(nfcUidTxt) >= KARTE_RENNEN && kartenArt(nfcUidTxt) <= KARTE_STEINE) ||
+        if (!debugAn && ((tafelSpiel() && ((kartenArt(nfcUidTxt) >= KARTE_RENNEN && kartenArt(nfcUidTxt) <= KARTE_STEINE) || kartenArt(nfcUidTxt) >= KARTE_PINBALL)) ||
                          (anzeige == ANZ_SPIEL  && kartenArt(nfcUidTxt) == KARTE_SPIEL))) spielKarteWeg();
         break;
       case NFC_KARTE:
@@ -1543,19 +1553,22 @@ void audio_info(const char *s) {
   }
 }
 
+#include "klang.h"
 static void audioTask(void *) {
   for (;;) {
     xSemaphoreTake(audioMux, portMAX_DELAY);
     bool aktiv = audioTrack != -1 && !audioPausiert;
+    tonWeiter(aktiv, aktiv && audio->isRunning(), audio->getSampleRate(), vol);
     if (aktiv) audio->loop();
     xSemaphoreGive(audioMux);
-    vTaskDelay(pdMS_TO_TICKS(aktiv ? 1 : 20));
+    vTaskDelay(pdMS_TO_TICKS(aktiv ? 1 : klangAn ? 3 : 20));
   }
 }
 
 static void audioBegin() {
   audioMux = xSemaphoreCreateMutex();
   audio = new Audio();
+  if (!tonTreiber()) logbuch.println("Audio: driver missing");
   if (!audio->setPinout(PIN_I2S_BCLK, PIN_I2S_LRC, PIN_I2S_DOUT)) {
     logbuch.println("Audio: cannot set the I2S pins");
     delete audio; audio = nullptr;
@@ -1589,6 +1602,7 @@ static void tonSpielen(const char *pfad) {
   audio->stopSong();
   audioFertig = false;
   bool ok = audio->connecttoFS(SD, pfad);
+  tonNeu();
   audioTrack    = ok ? TON_START : -1;
   tonJetzt      = pfad;
   audioPausiert = false;
@@ -1646,6 +1660,7 @@ static bool audioSpiele(uint8_t n) {
   int32_t ab = (weiterTitel == (int8_t)n && weiterPos) ? (int32_t)weiterPos : -1;
   weiterTitel = -1;
   bool ok = audio->connecttoFS(SD, pfad, ab);
+  tonNeu();
   audioTrack    = ok ? (int8_t)n : -1;
   audioAlbum    = albumCur;
   audioPausiert = false;
@@ -1662,6 +1677,7 @@ static void audioPause(bool p) {
   if (!audio || audioTrack < 0 || p == audioPausiert) return;
   xSemaphoreTake(audioMux, portMAX_DELAY);
   audio->pauseResume();
+  tonNeu();
   audioPausiert = p;
   xSemaphoreGive(audioMux);
 }
@@ -1809,6 +1825,7 @@ static void audioSpulen(int sek) {
   if (!audio || audioTrack < 0 || audioTrack != cur) return;
   xSemaphoreTake(audioMux, portMAX_DELAY);
   bool ok = audio->setTimeOffset(sek);
+  tonNeu();
   xSemaphoreGive(audioMux);
   if (!ok) return;
   int32_t r = (int32_t)rest - sek;
@@ -2004,7 +2021,7 @@ static void cfgSpeichern() {
 
 static void statSchreiben() {
   nvs.putBytes("stat", &statistik, sizeof(statistik));
-  if (spielDirty) { nvs.putBytes("spielz", &spielZeit, sizeof(spielZeit)); spielDirty = false; }
+  if (spielDirty) { nvs.putBytes("spielz", &spielZeit, sizeof(spielZeit)); nvs.putBytes("spielb", &spielBuch, sizeof(spielBuch)); spielDirty = false; }
   statDirty = false;
   statGespeichert = millis();
 }
@@ -2032,6 +2049,8 @@ static void nvsLaden() {
   SpielZeit z;
   if (nvs.isKey("spielz") && nvs.getBytes("spielz", &z, sizeof(z)) == sizeof(z) && z.ver == SPIELZ_VER) spielZeit = z;
   else { memset(&spielZeit, 0, sizeof(spielZeit)); spielZeit.ver = SPIELZ_VER; }
+  uint8_t sb[sizeof(SpielBuch)];
+  if (nvs.isKey("spielb")) spielBuchLesen(spielBuch, sb, nvs.getBytes("spielb", sb, sizeof(sb)));
   Limits l;
   if (nvs.isKey("cfg2") && nvs.getBytes("cfg2", &l, sizeof(l)) == sizeof(l) && l.ver == LIMIT_VER &&
       l.maxSpielMin <= 1440 && l.maxGesamtMin <= 1440) limits = l;
@@ -2717,9 +2736,13 @@ static void animUpdate() {
   animRoehre(f);
 }
 
+#include "startknopf.h"
+
 // ---- Games
 // Screen for the button games in licht.h
 #define SPIEL_KREIS_Y  142
+#define SPIEL_START_X  164
+#define SPIEL_START_Y  226
 static const int16_t SPIEL_X[3] = { 56, MITTE_X, 184 };
 
 static void spielKreise(uint8_t bits) {
@@ -2753,10 +2776,15 @@ static void spielFuss() {
   textMitte(t, MITTE_X, 204, &FreeSansBold12pt7b, C_MUTED);
 
   // right: start or stop
+  if (spielPhase == Merkspiel::AUS) {
+    tft.fillRect(110, KACHEL_Y, LCD_B - 110, LCD_H - KACHEL_Y, ST77XX_BLACK);
+    startKnopf(SPIEL_START_X, SPIEL_START_Y);
+    return;
+  }
   const int cx = 170, cy = KACHEL_MY;
+  tft.fillRect(110, KACHEL_Y, LCD_B - 110, LCD_H - KACHEL_Y, ST77XX_BLACK);
   kachelLeer(113, 115);
-  if (spielPhase == Merkspiel::AUS) tft.fillTriangle(cx - 10, cy - 16, cx - 10, cy + 16, cx + 16, cy, ST77XX_GREEN);
-  else                              tft.fillRoundRect(cx - 13, cy - 13, 27, 27, 3, ST77XX_RED);
+  tft.fillRoundRect(cx - 13, cy - 13, 27, 27, 3, ST77XX_RED);
 }
 
 static void zeigeSpiel() {
@@ -2790,7 +2818,7 @@ static void spielUpdate() {
 }
 
 static void spielTipp(int x, int y) {
-  if (y < KACHEL_Y - 12) return;
+  if (y < (spielPhase == Merkspiel::AUS && x >= 111 ? SPIEL_START_Y - START_R : KACHEL_Y - 12)) return;
   if (x < 111)                           { musikMerken(); zeigePlayer(); }
   else if (spielPhase == Merkspiel::AUS) merkStart = true;
   else                                   merkStopp = true;
@@ -3477,26 +3505,14 @@ static void rnFundMalen(uint8_t art, int x, int y) {
   }
 }
 
-// Panel: record before the start, score after a crash
+// Panel: button and record before the start, score after a crash
 static void rnTafel(bool start) {
-  char z[20];
-  tft.fillRoundRect(44, 70, 152, 120, 18, ST77XX_BLACK);
-  tft.drawRoundRect(44, 70, 152, 120, 18, ST77XX_WHITE);
-  if (start) {
-    tft.fillTriangle(104, 96, 104, 140, 142, 118, ST77XX_GREEN);
-  } else {
-    snprintf(z, sizeof(z), "%u", rnPunkte);
-    textMitte(z, MITTE_X, 130, &FreeSansBold24pt7b, ST77XX_WHITE);
-  }
-  if (!start && rnNeuRekord) textMitte("New best!", MITTE_X, 170, &FreeSansBold12pt7b, rgb565(255, 220, 40));
-  else if (rnRekord) {
-    snprintf(z, sizeof(z), "Best %u", rnRekord);
-    textMitte(z, MITTE_X, 172, &FreeSansBold9pt7b, C_VOL_FG);
-  }
-  if (start) {
-    tft.fillRoundRect(74, 196, 92, 32, 12, ST77XX_BLACK);
-    bgWechselBild(MITTE_X, 212, SPIEL_BURG);
-  }
+  char z[8], r[20] = "";
+  snprintf(z, sizeof(z), "%u", rnPunkte);
+  const bool jubel = !start && rnNeuRekord;
+  if (jubel) snprintf(r, sizeof(r), "New best!");
+  else if (rnRekord) snprintf(r, sizeof(r), "Best %u", rnRekord);
+  spielTafel(start ? nullptr : z, r, jubel);
   rnTafelDa = true;
 }
 
@@ -3772,7 +3788,6 @@ static void rnSpezial() {
 }
 
 static void rennenTaste(uint8_t neu) {
-  if (rnPhase == RN_BEREIT && (neu & T_WEISS)) { zeigeBurg(); return; }
   const uint8_t beide = T_GRUEN | T_ROT;
   uint32_t jetzt = millis();
   if ((neu & beide) && rnPhase == RN_FAHREN && ((neu | tastenJetzt) & beide) == beide &&
@@ -4229,11 +4244,19 @@ static void rennenUpdate() {
 #include "lava.h"
 #include "feuer.h"
 
+// ---- Pinball, breakout, bike
+#include "pinball.h"
+#include "breakout.h"
+#include "fahrrad.h"
+
+#include "spielbuch.h"
+
 // ---- Last activity
 // After power-on and standby, continue with the last game or album (NVS "zuletzt")
 static bool spielTafel() {
   return anzeige == ANZ_RENNEN ? rnPhase == RN_BEREIT : anzeige == ANZ_BURG ? bgPhase == BG_TAFEL
-       : anzeige == ANZ_STEINE ? tsPhase == TS_TAFEL : spielPhase == Merkspiel::AUS;
+       : anzeige == ANZ_STEINE ? tsPhase == TS_TAFEL : anzeige == ANZ_PINBALL ? pnPhase == PN_TAFEL
+       : anzeige == ANZ_BREAKOUT ? boPhase == BO_TAFEL : anzeige == ANZ_FAHRRAD ? frPhase == FR_TAFEL : spielPhase == Merkspiel::AUS;
 }
 
 static void zuletztSetzen(uint8_t s) {
@@ -4251,6 +4274,9 @@ static bool spielWieder(bool start) {
   if (spielZuletzt == SPIEL_RENNEN) zeigeRennen();
   else if (spielZuletzt == SPIEL_BURG) zeigeBurg();
   else if (spielZuletzt == SPIEL_STEINE) zeigeSteine();
+  else if (spielZuletzt == SPIEL_PINBALL) zeigePinball();
+  else if (spielZuletzt == SPIEL_BREAKOUT) zeigeBreakout();
+  else if (spielZuletzt == SPIEL_FAHRRAD) zeigeFahrrad();
   else zeigeSpiel();
   spielVonSelbst = true;
   return imSpiel();
@@ -4268,6 +4294,9 @@ static void spielKarteWeg() {
     if (anzeige == ANZ_RENNEN)      zeigeRennen();
     else if (anzeige == ANZ_BURG)   zeigeBurg();
     else if (anzeige == ANZ_STEINE) zeigeSteine();
+    else if (anzeige == ANZ_PINBALL) zeigePinball();
+    else if (anzeige == ANZ_BREAKOUT) zeigeBreakout();
+    else if (anzeige == ANZ_FAHRRAD) zeigeFahrrad();
   }
   spielPause();
 }
@@ -4295,7 +4324,8 @@ static void spielMerken() {
     return;
   }
   if (spielVonSelbst && sperreAktiv && spielTafel()) { zeigePlayer(); return; }
-  zuletztSetzen(anzeige == ANZ_RENNEN ? SPIEL_RENNEN : anzeige == ANZ_BURG ? SPIEL_BURG : anzeige == ANZ_STEINE ? SPIEL_STEINE : SPIEL_MERK);
+  zuletztSetzen(anzeige == ANZ_RENNEN ? SPIEL_RENNEN : anzeige == ANZ_BURG ? SPIEL_BURG : anzeige == ANZ_STEINE ? SPIEL_STEINE
+              : anzeige == ANZ_PINBALL ? SPIEL_PINBALL : anzeige == ANZ_BREAKOUT ? SPIEL_BREAKOUT : anzeige == ANZ_FAHRRAD ? SPIEL_FAHRRAD : SPIEL_MERK);
 }
 
 // ---- Off
@@ -4435,8 +4465,12 @@ static void statusJson(JsonDocument &doc) {
   doc["burg"]       = anzeige == ANZ_BURG ? bgPhase : -1;
   if (anzeige == ANZ_BURG) doc["burgStufe"] = bgStufe;
   doc["steine"]     = anzeige == ANZ_STEINE ? tsPhase : -1;
+  doc["pinball"]    = anzeige == ANZ_PINBALL ? pnPhase : -1;
+  doc["breakout"]   = anzeige == ANZ_BREAKOUT ? boPhase : -1;
+  doc["fahrrad"]    = anzeige == ANZ_FAHRRAD ? frPhase : -1;
   doc["albenWahl"]  = anzeige == ANZ_ALBEN;
   doc["rennRekord"] = rnRekord;
+  spielBuchJson(doc);
   doc["tasterMv"]   = tastenMv;
   doc["touch"]      = touchOk;
 
@@ -4733,6 +4767,8 @@ static void handleStats() {
   doc["hoerGesamtMin"]  = hoerSek / 60;
   doc["spielGesamtMin"] = spielZeit.gesamtSek / 60;
 
+  spielBuchStat(doc);
+
   JsonArray alben = doc["alben"].to<JsonArray>();
   uint32_t best = 0; int bestA = -1, bestT = 0;
   for (int a = 0; a < ALBUM_MAX; a++) {
@@ -4760,6 +4796,8 @@ static void handleStatsReset() {
   sekOhneZeit = 0;
   memset(&spielZeit, 0, sizeof(spielZeit));
   spielZeit.ver = SPIELZ_VER;
+  memset(spielBuch.sek, 0, sizeof(spielBuch.sek));   // records stay
+  memset(spielBuch.gesamt, 0, sizeof(spielBuch.gesamt));
   spielSekOhneZeit = 0;
   spielDirty = true;
   statDirty = true;
@@ -5151,7 +5189,8 @@ void setup() {
   drawAll();
   aktivSeit = bedientSeit = millis();
   if (debugAn) zeigeDebug();
-  else if (vonAus) { animStarten(true); startTon(); }
+  // rocket launch after the metal button and after a power cut, not after a crash or flashing
+  else if (vonAus || (esp_reset_reason() == ESP_RST_POWERON && !ruheModus)) { animStarten(true); startTon(); }
   else spielWieder(true);
   // Watchdog: restart if loop() hangs for more than 5 s
   enableLoopWDT();
@@ -5240,6 +5279,9 @@ static void tastenUpdate() {
     if (anzeige == ANZ_RENNEN) { rennenTaste(neu); continue; }
     if (anzeige == ANZ_BURG) { burgTaste(neu); continue; }
     if (anzeige == ANZ_STEINE) { steineTaste(neu); continue; }
+    if (anzeige == ANZ_PINBALL) { pinballTaste(neu); continue; }
+    if (anzeige == ANZ_BREAKOUT) { breakoutTaste(neu); continue; }
+    if (anzeige == ANZ_FAHRRAD) { fahrradTaste(neu); continue; }
     if (memoryAn()) {                      // belongs to the ring
       if (w.bits == T_WEISS) weissSeit = millis();
       continue;
@@ -5322,8 +5364,10 @@ static void gesteVerarbeiten(const TouchGeste &g) {
   if (anzeige == ANZ_NEU) { zeigePlayer(); return; }
   if (anzeige == ANZ_FEUER) { if (g.art == G_TIPP) feuerTonSetzen(!feuerTon); return; }
   if (anzeige == ANZ_STEINE) { steineGeste(g.art, g.x, g.y); return; }
+  if (anzeige == ANZ_PINBALL) { pinballGeste(g.art, g.x, g.y); return; }
+  if (anzeige == ANZ_BREAKOUT) { breakoutGeste(g.art, g.x, g.y); return; }
+  if (anzeige == ANZ_FAHRRAD) { fahrradGeste(g.art, g.x, g.y); return; }
   if (anzeige == ANZ_RENNEN) {             // tap or swipe
-    if (g.art == G_TIPP && rnPhase == RN_BEREIT && g.y > 192 && g.y < 232) { zeigeBurg(); return; }
     if (g.art == G_TIPP)        rennenLenken(g.x < MITTE_X ? -1 : 1);
     else if (g.art == G_LINKS)  rennenLenken(-1);
     else if (g.art == G_RECHTS) rennenLenken(1);
@@ -5413,12 +5457,13 @@ void loop() {
       audioZeit();
     }
     if (imSpiel()) spielTick();
+    spielBuchTick();
     sperrePruefen();
     statSpeichern(false);
     wegmarke("set clock");
     stellenPflegen();
     wegmarke("every second");
-    static const char *ANZ_TXT[] = { "player", "clock", "off", "debug", "launch", "memory", "racing", "albums", "castle", "blocks", "lava", "campfire", "new card" };
+    static const char *ANZ_TXT[] = { "player", "clock", "off", "debug", "launch", "memory", "racing", "albums", "castle", "blocks", "lava", "campfire", "new card", "pinball", "breakout", "bike" };
     char st[64];
     snprintf(st, sizeof(st), "%s, %s, album %u track %u, vol %u", zustandTxt(),
              ANZ_TXT[anzeige], albumCur, cur + 1, vol);
@@ -5459,6 +5504,10 @@ void loop() {
   steineUpdate();
   lavaUpdate();
   feuerUpdate();
+  pinballUpdate();
+  breakoutUpdate();
+  fahrradUpdate();
+  spielBuchUpdate();
   spielMerken();
   wegmarke("idle");
   ruheUpdate();

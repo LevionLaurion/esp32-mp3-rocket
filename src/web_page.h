@@ -86,6 +86,9 @@ td:last-child{text-align:right;color:var(--mut)}
 <button class="haupt" data-karte="rennen">Racing game</button>
 <button class="haupt" data-karte="burg">Castle game</button>
 <button class="haupt" data-karte="steine">Falling blocks</button>
+<button class="haupt" data-karte="pinball">Pinball</button>
+<button class="haupt" data-karte="breakout">Breakout</button>
+<button class="haupt" data-karte="fahrrad">Bike</button>
 <button class="haupt" data-karte="lava">Lava lamp</button>
 <button class="haupt" data-karte="feuer">Campfire</button>
 <button class="haupt" data-karte="musik">Music</button>
@@ -135,7 +138,7 @@ td:last-child{text-align:right;color:var(--mut)}
 const $=id=>document.getElementById(id);
 const WMO={0:"clear",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"freezing fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"light showers",81:"showers",82:"heavy showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
 const ZUST={bereit:"Ready",laeuft:"Playing",pause:"Paused"};
-const KART={spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",lava:"Lava lamp",feuer:"Campfire",musik:"Music"};
+const KART={spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",pinball:"Pinball",breakout:"Breakout",fahrrad:"Bike",lava:"Lava lamp",feuer:"Campfire",musik:"Music"};
 const SPERRE=["","Enough for today: the box pauses until tomorrow.","Quiet hours: the box is paused."];
 const WT=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 let st=null,albumsGez="",folgenGez="",figurGez="";

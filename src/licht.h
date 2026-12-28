@@ -83,7 +83,9 @@ static volatile uint8_t  rennPhase = 0, rennTempo = 0, rennZahl = 0, rennPolizei
 static volatile uint32_t rennSeit  = 0;
 static volatile uint32_t rennBummSeit = 0;
 static volatile bool     rennSchild = false;    // shield ready: white blinks
-static volatile uint8_t  rennRgb[3] = { 0, 0, 0 };   // falling blocks: color of the block
+static volatile uint8_t  rennRgb[3] = { 0, 0, 0 };   // falling blocks: color of the block or of the pinball/breakout/bike world
+static volatile uint8_t  rennBlitz[3] = { 0, 0, 0 };  // hits in pinball, breakout, bike
+static volatile uint32_t rennBlitzSeit = 0;
 
 // task -> loop()
 struct TastenWechsel { uint8_t bits, vorher; };
@@ -352,6 +354,7 @@ static void spielSchritt(uint32_t ms, uint8_t bits, uint16_t ton) {
 
 // Phases 0 to 3 racing, 10 to 12 castle game (power, explosion, rainbow),
 // 13 and 14 falling blocks (color, full rows in rennZahl).
+// 15 to 17 pinball, breakout, bike: world color with hits, tilt, cheer.
 static void rennenLicht(uint32_t ms, uint16_t ton) {
   static float    lauf = 0;
   static uint32_t vor = 0;
@@ -429,6 +432,24 @@ static void rennenLicht(uint32_t ms, uint16_t ton) {
       if (rennZahl >= 4) { if (d % 140 < 90) ringBogen(ton, 255); else ringAlle(255, 255, 255); }
       else { uint8_t h = d < 400 ? 255 - d * 200 / 400 : 55; ringAlle(h, h, h); }
       break;
+    case 15: {
+      const uint32_t b = ms - rennBlitzSeit;
+      const float h = 0.20f + 0.05f * sinf(ms / 700.0f), k = rennBlitzSeit && b < 420 ? 1 - b / 420.0f : 0;
+      const int kopf = (rennBlitzSeit / 7 + b / 22) % RING_N;
+      for (int i = 0; i < RING_N; i++) {
+        const int a = (i - kopf + RING_N) % RING_N, weg = min(a, RING_N - a);
+        const float t = k * max(0.35f, 1 - weg * 4.0f / RING_N);
+        for (int c = 0; c < 3; c++) ringPix[i][c] = (uint8_t)min(255.0f, rennRgb[c] * h * (1 - k) + rennBlitz[c] * t);
+      }
+      wsFarbe[0][1] = rennSchild ? ((ms / 160) % 2 ? 255 : 0) : 70;      // white blinks: launch, laser
+      break;
+    }
+    case 16:                                                 // tilt
+      if (d < 1500 ? d % 200 < 110 : d % 900 < 450) ringAlle(255, 0, 0); else ringAlle(0, 0, 0);
+      break;
+    case 17:                                                 // cheer
+      if (d % 160 < 110) ringBogen(ton + (uint16_t)(d * 180), 255); else ringAlle(255, 255, 255);
+      break;
     default:
       ringBogen(ton, 255);
   }
@@ -461,8 +482,10 @@ static void kuppelSchritt(uint32_t ms, uint8_t modus, bool ambi, uint8_t pegel) 
       case 3:  hell = d < 1200 ? KUPPEL_EFFEKT : 0; break;
       case 10: hell = 0; break;
       case 11: hell = KUPPEL_EFFEKT; break;
-      case 14: hell = KUPPEL_EFFEKT; break;
-      default: flott = false;
+      case 14: case 17: hell = KUPPEL_EFFEKT; break;
+      case 15: if (rennBlitzSeit && ms - rennBlitzSeit < 260) hell = KUPPEL_SPIEL; else flott = false; break;
+      case 16: hell = d < 1500 ? KUPPEL_EFFEKT : KUPPEL_LEISE; break;
+      default: flott = false;              // block, rainbow
     }
   } else if (ambi && lichtMusik) hell = KUPPEL_MUSIK;
 

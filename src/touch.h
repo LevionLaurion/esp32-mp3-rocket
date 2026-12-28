@@ -42,31 +42,33 @@ static void touchBegin() {
   logbuch.printf("Touch: chip %02X\n", id);
 }
 
+static bool tpUnten = false;                       // finger down, here (pinball, breakout, bike)
+static int  tpX = 0, tpY = 0;
+
 static TouchGeste touchUpdate() {
-  static bool     unten = false;
-  static int      ax = 0, ay = 0, lx = 0, ly = 0;  // first and last position
+  static int      ax = 0, ay = 0;                  // first position
   static uint8_t  fehler = 0;
   static uint32_t t = 0;
   TouchGeste g = { G_KEINE, 0, 0 };
-  if (!touchOk || !(tpIrq || unten) || millis() - t < 12) return g;
+  if (!touchOk || !(tpIrq || tpUnten) || millis() - t < 12) return g;
   t = millis();
   tpIrq = false;
 
   uint8_t b[6];                                    // gesture, fingers, X, Y
   if (!tpLies(0x01, b, 6)) {
-    if (++fehler > 10) { fehler = 0; unten = false; }
+    if (++fehler > 10) { fehler = 0; tpUnten = false; }
     return g;
   }
   fehler = 0;
   if (b[1] & 0x0F) {
-    lx = ((b[2] & 0x0F) << 8) | b[3];
-    ly = ((b[4] & 0x0F) << 8) | b[5];
-    if (!unten) { unten = true; ax = lx; ay = ly; }
+    tpX = ((b[2] & 0x0F) << 8) | b[3];
+    tpY = ((b[4] & 0x0F) << 8) | b[5];
+    if (!tpUnten) { tpUnten = true; ax = tpX; ay = tpY; }
     return g;
   }
-  if (!unten) return g;
-  unten = false;
-  int dx = lx - ax, dy = ly - ay;
+  if (!tpUnten) return g;
+  tpUnten = false;
+  int dx = tpX - ax, dy = tpY - ay;
   g.x = ax;
   g.y = ay;
   if (abs(dx) < 36 && abs(dy) < 36) g.art = G_TIPP;

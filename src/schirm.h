@@ -59,6 +59,7 @@ class Schirm : public GFXcanvas16 {
   // the same without tracking, also from the other core: call ganzNeu() once afterwards
   void zeileRoh(int16_t y, const uint16_t *px) { memcpy(buffer + y * LCD_B, px, LCD_B * 2); }
   void ganzNeu() { merke(0, 0, LCD_B, LCD_H); }
+  void neu(int16_t x, int16_t y, int16_t b, int16_t h) { merke(x, y, b, h); }   // painted directly into getBuffer()
 
   // Zoom: rows y0 to y1 show the buffer f times enlarged around (mx, my)
   void lupe(float f, int mx, int my, int y0, int y1) {

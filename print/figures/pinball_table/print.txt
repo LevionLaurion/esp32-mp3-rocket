@@ -1,0 +1,10 @@
+Pinball table: two parts to glue, for the pinball game
+
+0.2 mm layers, supports OFF, print each plate as it lies. No AMS needed. Finished D36, 31.6 high.
+
+1. plate_blue_table.3mf (3 walls, 25 % infill, pause at 1.0 mm), plate_silver_ball.3mf (40 % infill).
+2. At the pause stick the sticker (25 mm, thinner than 0.4 mm) into the recess, print on.
+3. Glue the ball in with 2K epoxy, let it cure for 24 hours.
+4. GLUING IS MANDATORY: the ball is small enough to swallow.
+5. Before play, pull and twist the ball hard. If anything moves or cracks: throw it away.
+6. Not for children under 3 or children who still put things in their mouth.

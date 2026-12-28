@@ -50,6 +50,10 @@ label{display:block;margin:10px 0 4px;font-size:13px;color:var(--mut)}
 /* Player */
 .jetzt{display:grid;grid-template-columns:132px 1fr;gap:14px;align-items:center}
 .bild{aspect-ratio:6/5;width:100%;border-radius:10px;background:var(--card2) center/cover no-repeat;display:block;object-fit:cover}
+.jetzt .symbol{aspect-ratio:6/5;width:100%;border-radius:10px;background:radial-gradient(circle at 50% 40%,#2c3445,#171b23);display:flex;align-items:center;justify-content:center;font-size:58px;overflow:hidden}
+.jetzt .symbol img{width:100%;height:100%;object-fit:contain}
+#pWerte{margin-top:12px}.kachel b.text{font-size:16px;line-height:30px;margin:0 -8px}.kachel b.text+span{display:block;line-height:1.35}
+#pMusik{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);overflow-wrap:anywhere}
 #pAlbum{font-size:19px;font-weight:600;line-height:1.25;overflow-wrap:anywhere}
 #pTitel{margin-top:6px;overflow-wrap:anywhere}
 .zeiten{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:4px}
@@ -146,11 +150,13 @@ body{display:flex;flex-direction:column}header{order:0}nav{order:1}main{order:2;
 <div class="reiter an box" id="r-player">
 <section>
 <div class="jetzt">
-<img class="bild" id="pBild" alt="">
+<div><img class="bild" id="pBild" alt=""><div class="symbol" id="pSymbol" style="display:none"></div></div>
 <div><div id="pAlbum">…</div><div class="mut klein" id="pReihe"></div><div id="pTitel"></div></div>
 </div>
-<div class="balken" style="margin-top:14px"><div id="pFort"></div></div>
-<div class="zeiten"><span id="pFolge"></span><span id="pRest"></span></div>
+<div class="kacheln" id="pWerte" style="display:none"></div>
+<div id="pLauf"><div class="balken" style="margin-top:14px"><div id="pFort"></div></div>
+<div class="zeiten"><span id="pFolge"></span><span id="pRest"></span></div></div>
+<div class="mut klein" id="pMusik" style="display:none"></div>
 <div class="steuer">
 <button id="pZurueck" aria-label="Previous track">&#9198;</button>
 <button class="haupt" id="pToggle" aria-label="Play or pause">&#9654;</button>
@@ -338,7 +344,7 @@ const $=id=>document.getElementById(id);
 const h=t=>String(t??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const WMO={0:"clear",1:"mostly clear",2:"partly cloudy",3:"overcast",45:"fog",48:"freezing fog",51:"light drizzle",53:"drizzle",55:"heavy drizzle",56:"freezing drizzle",57:"freezing drizzle",61:"light rain",63:"rain",65:"heavy rain",66:"freezing rain",67:"freezing rain",71:"light snow",73:"snow",75:"heavy snow",77:"snow grains",80:"light showers",81:"showers",82:"heavy showers",85:"snow showers",86:"heavy snow showers",95:"thunderstorm",96:"thunderstorm with hail",99:"thunderstorm with hail"};
 const ZUST={bereit:"Ready",laeuft:"Playing",pause:"Paused"};
-const ART={musik:"Music",spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",lava:"Lava lamp",feuer:"Campfire"};
+const ART={musik:"Music",spiel:"Memory game",wetter:"Weather",rennen:"Racing game",burg:"Castle game",steine:"Falling blocks",pinball:"Pinball",breakout:"Breakout",fahrrad:"Bike",lava:"Lava lamp",feuer:"Campfire"};
 const FEUER=[["Realistic","#ee4e04","#ffb028"],["Blue","#0e5af0","#46beff"],["Green","#14b428","#96f046"],["Purple","#b41cc8","#ff6ed2"]];   // same as FEUER_FARBEN in src/feuer_farben.h
 const LAVA=[["Red and yellow","#eb280a","#ffbe28"],["Green","#14be46","#c8ff5a"],["Pink","#e11482","#ff96d2"],["Blue","#145afa","#82ebff"]];   // same as LAVA_FARBEN in src/lava.h
 const SPERRE=["","Daily limit reached: the box pauses until tomorrow.","Quiet hours: the box is paused."];
@@ -390,26 +396,20 @@ function zeige(s){
   st=s;document.body.classList.remove("weg");
   $("netz").className="da";$("netz").textContent=s.wlan.verbunden?s.wlan.rssi+" dBm":"no WiFi";
   const o=s.albums[s.album],a=o?album(o):null;
-  $("pBild").src=o?coverUrl(o):"/icon.svg";
-  $("pAlbum").textContent=a?a.name:(s.trackCount?"Music":"SD card error");
-  $("pReihe").textContent=a?a.reihe:"";
-  $("pTitel").textContent=s.trackCount?titelVon(o,s.track,s.trackName):"no tracks";
+  // Player
+  zeigeJetzt(s,o,a);
   $("pFort").style.width=(s.len?100-100*s.rest/s.len:0)+"%";
   $("pFolge").textContent=s.trackCount?`Track ${s.track+1} of ${s.trackCount}`:"";
   $("pRest").textContent=s.trackCount?mmss(s.rest)+" left":"";
   $("pToggle").innerHTML=s.zustand==="laeuft"?"&#10074;&#10074;":"&#9654;";
   $("pZurueck").disabled=!s.trackCount||s.track<1;
-  const chips=[`<span class="chip ${s.zustand==="laeuft"?"gruen":""}">${ZUST[s.zustand]||h(s.zustand)}</span>`];
+  const chips=[];if(["musik","pause"].includes(jetztArt(s)))chips.push(`<span class="chip ${s.zustand==="laeuft"?"gruen":""}">${ZUST[s.zustand]||h(s.zustand)}</span>`);
   if(s.nfc&&s.nfc.liegtAuf&&s.nfc.uid)chips.push(`<span class="chip gelb"><span class="puls"></span>${h(kartenName(s.nfc.uid))}</span>`);
   if(s.schlaf)chips.push('<span class="chip">Falling asleep</span>');
   if(s.ruhe)chips.push('<span class="chip">Quiet mode</span>');
   if(s.sperre)chips.push(`<span class="chip rot">${s.sperre===1?"Daily limit":"Quiet hours"}</span>`);
   if(s.spielSperre)chips.push('<span class="chip rot">Games locked</span>');
-  const sp=s.spiel>=0?"Memory game":s.rennen>=0?"Racing game":s.burg>=0?"Castle game":s.steine>=0?"Falling blocks":"";
-  if(sp)chips.push(`<span class="chip gelb">${sp}</span>`);
   if(s.lampe)chips.push('<span class="chip gelb">Lamp</span>');
-  if(s.lava)chips.push('<span class="chip gelb">Lava lamp</span>');
-  if(s.feuer)chips.push('<span class="chip gelb">Campfire</span>');
   if(s.aus)chips.push('<span class="chip">Display off</span>');
   $("pChips").innerHTML=chips.join("");
   if(s.sperre)$("pMsg").textContent=SPERRE[s.sperre];else if(SPERRE.includes($("pMsg").textContent))$("pMsg").textContent="";
@@ -433,6 +433,42 @@ function zeige(s){
   zeigeAlben();zeigeNfc();zeigeGeraet();
   // names missing: fetch them, at most every 30 s
   if((meta.da===false||s.albums.some(o=>!meta.alben.some(a=>a.ordner===o)))&&Date.now()-metaZeit>30000){metaZeit=Date.now();ladeMeta().catch(()=>{});}
+}
+
+
+// What is running now. Since when, record and times need "jetzt" in the status (src/spielbuch.h).
+const JETZT={rennen:["Racing game","🏎️"],spiel:["Memory game","🧠"],burg:["Castle game","🏰"],steine:["Falling blocks","🧱"],pinball:["Pinball","🪩"],breakout:["Breakout","🏓"],fahrrad:["Bike","🚲"],lampe:["Lamp","💡"],lava:["Lava lamp","🫧"],feuer:["Campfire","🔥"],uhr:["Clock and weather","🕒"],aus:["Display off","🌙"]};
+const WERT={rennen:n=>n+(n===1?" car":" cars"),spiel:n=>n+(n===1?" color":" colors"),burg:n=>"Level "+n,steine:n=>n.toLocaleString("en-GB")+" points",pinball:n=>n.toLocaleString("en-GB")+" points",breakout:n=>n.toLocaleString("en-GB")+" points",fahrrad:n=>n.toLocaleString("en-GB")+" points"};
+const jetztArt=s=>s.jetzt?s.jetzt.art:s.rennen>=0?"rennen":s.spiel>=0?"spiel":s.burg>=0?"burg":s.steine>=0?"steine":s.zustand==="laeuft"?"musik":s.lampe?"lampe":s.lava?"lava":s.feuer?"feuer":s.aus?"aus":s.idle?"uhr":"pause";
+const zeitTxt=sek=>sek<60?"under 1 min":dauer(Math.floor(sek/60));
+const rekordDa=(art,n)=>n>(art==="burg"?1:0);
+function wannTxt(sek){                 // "today, 14:05", "yesterday, ...", else with date
+  if(!sek)return "time unknown";
+  const d=new Date(sek*1000),tag=x=>new Date(x.getFullYear(),x.getMonth(),x.getDate(),12),n=Math.round((tag(new Date())-tag(d))/864e5);
+  return (n===0?"today":n===1?"yesterday":d.toLocaleDateString("en-GB",{day:"numeric",month:"numeric",year:"numeric"}))+", "+d.toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+}
+const wertKachel=(b,sp,small)=>`<div class="kachel"><b class="text">${h(b)}</b><span>${h(sp)}</span><small>${h(small||"")}</small></div>`;
+function zeigeJetzt(s,o,a){
+  const art=jetztArt(s),musik=art==="musik"||art==="pause",j=s.jetzt||{},titel=s.trackCount?titelVon(o,s.track,s.trackName):"";
+  $("pBild").style.display=musik?"":"none";$("pSymbol").style.display=musik?"none":"";$("pLauf").style.display=musik?"":"none";
+  $("pMusik").style.display=musik||!s.trackCount?"none":"";$("pWerte").style.display=WERT[art]&&s.jetzt?"":"none";
+  if(musik){
+    $("pBild").src=o?coverUrl(o):"/icon.svg";
+    $("pAlbum").textContent=a?a.name:(s.trackCount?"Music":"SD card error");
+    $("pReihe").textContent=a?a.reihe:"";
+    $("pTitel").textContent=titel||"no tracks";
+    return;
+  }
+  const [name,bild]=JETZT[art]||[art,"🚀"],k=s.nfc&&s.nfc.liegtAuf&&artVon(s.nfc.uid)===art?karte(s.nfc.uid).bild:"";
+  const sym=k?`<img src="/app/figur/${h(k)}" alt="">`:bild;
+  if($("pSymbol").dataset.s!==sym){$("pSymbol").dataset.s=sym;$("pSymbol").innerHTML=sym;}
+  $("pAlbum").textContent=name;
+  $("pReihe").textContent=art==="uhr"||art==="aus"?"Nothing is playing":s.jetzt?(j.seit<60?"just started":"running for "+zeitTxt(j.seit)):"running now";
+  $("pTitel").textContent=WERT[art]&&j.stand?"Score: "+WERT[art](j.stand):"";
+  if(WERT[art]&&s.jetzt){const w=stat&&stat.spiele&&stat.spiele[art];
+    $("pWerte").innerHTML=(rekordDa(art,j.rekord)?wertKachel(WERT[art](j.rekord),"record",wannTxt(j.wann)):wertKachel("–","record","none yet"))
+      +wertKachel(zeitTxt(j.heute),"played today")+wertKachel(w?zeitTxt(Math.max(w.gesamt,j.heute)):"–","played in total");}
+  $("pMusik").textContent=`Last played: ${a?a.name+" · ":""}${titel}`;
 }
 
 function zeigeHeute(){
@@ -592,6 +628,19 @@ function nachMeta(){metaV++;gez={folgen:"",alben:"",nfc:""};if(st)zeige(st);else
 
 // ---- NFC
 let nOffen=new Set();
+const hoerMin=o=>{const x=stat&&stat.alben.find(a=>a.name===o);return x?x.min:0;};
+function tagWerte(a,f){                // opened card: listening time, record, times
+  if(!stat)return "";
+  let k="";
+  if(f){const summe=f.alben.reduce((n,o)=>n+hoerMin(o),0),top=f.alben.reduce((x,o)=>hoerMin(o)>hoerMin(x)?o:x,f.alben[0]);
+    k=wertKachel(dauer(summe),"listened in total")+(summe&&f.alben.length>1?wertKachel(dauer(hoerMin(top)),"most played",album(top).name):"");}
+  else{const w=stat.spiele&&stat.spiele[a];if(!w)return "";
+    const spiel=!!WERT[a];
+    if(spiel)k=rekordDa(a,w.rekord)?wertKachel(WERT[a](w.rekord),"record",wannTxt(w.wann)):wertKachel("–","record","none yet");
+    const z=n=>n?zeitTxt(n):"0 min";
+    k+=wertKachel(z(w.heute),spiel?"played today":"on today")+wertKachel(z(w.gesamt),spiel?"played in total":"on in total");}
+  return `<div class="kacheln" style="margin-top:12px;grid-template-columns:repeat(auto-fit,minmax(90px,1fr))">${k}</div>`;
+}
 function tagKarte(u,neu){
   const k=karte(u),f=figur(u),a=artVon(u),liegt=st&&st.nfc&&st.nfc.liegtAuf&&st.nfc.uid===u,auf=nOffen.has(u);
   const chips=[];
@@ -600,16 +649,16 @@ function tagKarte(u,neu){
   const jetzt=st?st.albums[st.album]:"";
   // a real card can only be removed by hand
   const knopf=!st||!st.nfc||st.nfc.web===undefined?"":!liegt?`<button class="haupt" data-auf="${h(u)}">Place</button>`:st.nfc.web?`<button class="haupt" data-ab="1">Remove</button>`:"";
-  const rumpf=auf?`<div class="rumpf">`+(f?`<ul class="liste">`+f.alben.map(o=>{const al=album(o),i=st.albums.indexOf(o);
-    return `<li ${i>=0?`data-album="${i}"`:""} class="${o===jetzt?"akt":""}"><img class="bild" loading="lazy" src="${coverUrl(o)}" alt=""><span class="t">${h(al.name)}<br><span class="mut klein">${i<0?"not on the SD card":al.folgen.length+" tracks"}</span></span></li>`;}).join("")+"</ul>"
-    :`<div class="mut klein" style="padding:10px 0 0">${a==="musik"?"Starts the music, removing it pauses.":a==="spiel"?"Starts the memory game.":a==="wetter"?"Shows the weather.":a==="burg"?"Starts the castle game.":a==="steine"?"Starts the falling blocks game.":a==="lava"?"Turns the rocket into a lava lamp, removing it goes to standby.":a==="feuer"?"Lights the campfire, removing it goes to standby.":"Starts the racing game."}</div>`)
+  const rumpf=auf?`<div class="rumpf">`+tagWerte(a,f)+(f?`<ul class="liste">`+f.alben.map(o=>{const al=album(o),i=st.albums.indexOf(o);
+    return `<li ${i>=0?`data-album="${i}"`:""} class="${o===jetzt?"akt":""}"><img class="bild" loading="lazy" src="${coverUrl(o)}" alt=""><span class="t">${h(al.name)}<br><span class="mut klein">${i<0?"not on the SD card":al.folgen.length+" tracks"+(hoerMin(o)?" · "+dauer(hoerMin(o))+" played":"")}</span></span></li>`;}).join("")+"</ul>"
+    :`<div class="mut klein" style="padding:10px 0 0">${a==="musik"?"Starts the music, removing it pauses.":a==="spiel"?"Starts the memory game.":a==="wetter"?"Shows the weather.":a==="burg"?"Starts the castle game.":a==="steine"?"Starts the falling blocks game.":a==="pinball"?"Starts pinball.":a==="breakout"?"Starts breakout.":a==="fahrrad"?"Starts the bike game.":a==="lava"?"Turns the rocket into a lava lamp, removing it goes to standby.":a==="feuer"?"Lights the campfire, removing it goes to standby.":"Starts the racing game."}</div>`)
     +`<div class="zeile" style="margin:10px 0 0"><span class="uid">${h(u)}</span></div><div class="fuss"><button data-karte="${h(u)}">&#9998; ${neu?"Set up":"Edit"}</button>${knopf}</div></div>`:"";
   return `<div class="tag ${liegt?"liegt":""} ${auf?"auf":""}"><div class="kopf" data-tag="${h(u)}"><div class="pic">${k.bild?`<img src="/app/figur/${h(k.bild)}" alt="">`:TAG_SVG}</div>
 <div><div class="name">${h(neu?"New card":kartenName(u))}</div><div class="info">${chips.join("")}</div></div><span class="pfeil">&rsaquo;</span></div>${rumpf}</div>`;
 }
 function zeigeNfc(){
   const fig=st?(st.figuren||[]):[],kar=st?(st.karten||[]):[],n=st&&st.nfc||{};
-  const k=metaV+"|"+[...nOffen].join(",")+"|"+JSON.stringify([fig,kar,n.uid,n.liegtAuf,n.web,st&&st.album,st&&st.albums]);
+  const k=metaV+"|"+[...nOffen].join(",")+"|"+JSON.stringify([fig,kar,n.uid,n.liegtAuf,n.web,st&&st.album,st&&st.albums,nOffen.size&&stat&&[stat.alben,stat.spiele]]);
   if(k===gez.nfc)return;gez.nfc=k;
   const bekannt=u=>fig.some(f=>f.uid===u)||kar.some(x=>x.uid===u)||karte(u).name;
   const oben=n.liegtAuf&&n.uid?n.uid:"";
@@ -629,6 +678,7 @@ $("r-nfc").onclick=async e=>{
   const li=e.target.closest("[data-album]");
   if(li){try{await spiele(li.dataset.album);}catch(err){alert(err.message);}return;}
   const t=e.target.closest("[data-tag]");if(!t)return;
+  if(!nOffen.has(t.dataset.tag))stats();          // fresh times when opened
   nOffen.has(t.dataset.tag)?nOffen.delete(t.dataset.tag):nOffen.add(t.dataset.tag);zeigeNfc();
 };
 // UID for a virtual card: F0 and 8 characters, real tags have 14
@@ -718,7 +768,7 @@ function zeigeStat(s){
   $("zTeile").textContent=sum>hoer?`listening ${hoer} min, games ${sum-hoer} min`:"";
   $("zTage").innerHTML=tage.map(t=>{const d=new Date(t.datum+"T12:00");
     return `<div class="tagz"><span class="mut">${WT[d.getDay()]} ${d.getDate()}</span><div class="balken blau" style="display:flex"><div style="width:${100*t.min/mx}%"></div><div style="width:${100*(t.spiel||0)/mx}%;background:var(--warn)"></div></div><span class="n">${t.min}${t.spiel?" + "+t.spiel:""} min</span></div>`;}).join("")||'<div class="mut">Nothing played yet.</div>';
-  zeigeHeute();
+  zeigeHeute();zeigeNfc();
   const al=[...s.alben].sort((a,b)=>b.min-a.min),am=Math.max(1,...al.map(a=>a.min));
   $("zAlben").innerHTML=al.map(a=>{const x=album(a.name);
     return `<div style="margin:10px 0"><div class="zeile" style="margin:0 0 4px"><span>${h(x.name)}<span class="mut klein"> ${h(x.reihe)}</span></span><span class="mut klein" style="white-space:nowrap">${dauer(a.min)}</span></div><div class="balken"><div style="width:${100*a.min/am}%"></div></div></div>`;}).join("")||'<div class="mut">Nothing played yet.</div>';

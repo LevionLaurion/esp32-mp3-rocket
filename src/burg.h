@@ -1,7 +1,7 @@
 // Castle game: knock down buildings with a catapult
 //   green   hold = draw, release = shoot
 //   red     next ammunition: stone, bomb, triple stone, fire, giant ball
-//   white   flat, medium or steep; on the panel: next game
+//   white   flat, medium or steep
 //   touch   top = ammunition, elsewhere = draw, again = shoot
 // You cannot lose. At BG_ZIEL percent the rest collapses and the next building comes.
 // Ten fixed buildings, then random ones. A block holds if something is below it or it
@@ -577,43 +577,12 @@ static void bgAltesWeg() {
   bgAltN = 0;
 }
 
-// White on the panel: next game (all three games)
-static void bgWechselBild(int x, int y, uint8_t spiel) {
-  tft.fillCircle(x - 20, y, 6, ST77XX_WHITE);
-  if (spiel == SPIEL_BURG) {
-    const uint16_t G = rgb565(176, 170, 160);
-    tft.fillRect(x - 6, y - 4, 26, 12, G);
-    for (int k = 0; k < 3; k++) tft.fillRect(x - 6 + k * 10, y - 8, 6, 5, G);
-    tft.fillRect(x + 4, y + 1, 6, 7, rgb565(116, 66, 28));
-  } else if (spiel == SPIEL_STEINE) {
-    for (int k = 0; k < 4; k++) tft.fillRect(x - 6 + (k < 3 ? k : 2) * 9, k < 3 ? y : y - 9, 8, 8, rgb565(250, 145, 35));
-  } else {
-    tft.fillRoundRect(x - 6, y - 2, 28, 8, 3, ST77XX_RED);
-    tft.fillRoundRect(x, y - 7, 15, 8, 3, ST77XX_RED);
-    tft.fillRect(x + 3, y - 5, 9, 4, rgb565(150, 200, 240));
-    tft.fillCircle(x, y + 6, 3, 0x4208);
-    tft.fillCircle(x + 15, y + 6, 3, 0x4208);
-  }
-}
-
 static void bgTafelMalen(bool start) {
-  tft.fillRoundRect(44, 76, 152, 122, 18, ST77XX_BLACK);
-  tft.drawRoundRect(44, 76, 152, 122, 18, ST77XX_WHITE);
-  if (start) {
-    char z[20];
-    tft.fillTriangle(104, 86, 104, 130, 142, 108, ST77XX_GREEN);
-    if (bgRekord > 1) {
-      snprintf(z, sizeof(z), "Best %u", bgRekord);
-      textMitte(z, MITTE_X, 155, &FreeSansBold9pt7b, C_VOL_FG);
-    }
-    bgWechselBild(MITTE_X, 178, SPIEL_STEINE);
-  } else {
-    char z[8];
-    snprintf(z, sizeof(z), "%u", bgSchuesse);
-    textMitte(z, MITTE_X, 119, &FreeSansBold24pt7b, ST77XX_WHITE);
-    textMitte(bgSchuesse == 1 ? "try" : "tries", MITTE_X, 146, &FreeSansBold12pt7b, rgb565(255, 220, 40));
-    tft.fillTriangle(110, 158, 110, 186, 134, 172, ST77XX_GREEN);
-  }
+  char z[8], r[20] = "";
+  snprintf(z, sizeof(z), "%u", bgSchuesse);
+  if (bgRekord > 1) snprintf(r, sizeof(r), "Best %u", bgRekord);
+  if (start) spielTafel(nullptr, r);
+  else       spielTafel(z, bgSchuesse == 1 ? "try" : "tries", true);
 }
 
 static void bgAllesMalen() {
@@ -996,8 +965,7 @@ static void bgMunWeiter() {
 
 static void burgTaste(uint8_t neu) {
   if (bgPhase == BG_TAFEL) {
-    if (neu & T_WEISS) zeigeSteine();
-    else if (neu & (T_GRUEN | T_ROT)) bgStarten();
+    if (neu & (T_GRUEN | T_ROT | T_WEISS)) bgStarten();
     return;
   }
   if (bgPhase == BG_ERGEBNIS) { if (millis() - bgSeit > 500 && (neu & (T_GRUEN | T_ROT | T_WEISS))) bgStarten(); return; }
@@ -1009,7 +977,7 @@ static void burgTaste(uint8_t neu) {
 }
 
 static void burgTipp(int x, int y) {
-  if (bgPhase == BG_TAFEL) { if (y > 154 && y < 198) zeigeSteine(); else bgStarten(); return; }
+  if (bgPhase == BG_TAFEL) { bgStarten(); return; }
   if (bgPhase == BG_ERGEBNIS) { burgTaste(T_GRUEN); return; }
   if (bgPhase == BG_FERTIG) return;
   if (bgPhase == BG_ZIELEN) bgLupeWeg();

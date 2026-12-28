@@ -1,0 +1,29 @@
+// Records and playing times in NVS ("spielb"), takes over older versions
+// Order: 0 racing, 1 memory, 2 castle, 3 blocks, 4 pinball, 5 breakout, 6 bike (with record), then lava lamp and campfire (times only)
+#pragma once
+#include <stdint.h>
+
+#define SPIELE     7                       // with record
+#define BUCH_N     9                       // plus lava lamp and campfire
+#define SPIELB_VER 3
+struct SpielBuch  { uint8_t ver; uint32_t datum; uint32_t sek[BUCH_N]; uint32_t gesamt[BUCH_N]; uint32_t wann[SPIELE]; uint32_t rekord[SPIELE]; };
+struct SpielBuch1 { uint8_t ver; uint32_t datum; uint32_t sek[6]; uint32_t gesamt[6]; uint32_t wann[4]; uint16_t rekord[4]; };   // until 2026-12-27
+struct SpielBuch2 { uint8_t ver; uint32_t datum; uint32_t sek[8]; uint32_t gesamt[8]; uint32_t wann[6]; uint32_t rekord[6]; };   // until 2026-12-28
+
+template <class A> static void spielBuchHeben(SpielBuch &b, const void *p, int spiele) {   // games first, lava and campfire last
+  A a;
+  memcpy(&a, p, sizeof(a));
+  memset(&b, 0, sizeof(b));
+  b.ver = SPIELB_VER;
+  b.datum = a.datum;
+  for (int i = 0; i < spiele + 2; i++) { const int z = i < spiele ? i : i - spiele + SPIELE; b.sek[z] = a.sek[i]; b.gesamt[z] = a.gesamt[i]; }
+  for (int i = 0; i < spiele; i++) { b.wann[i] = a.wann[i]; b.rekord[i] = a.rekord[i]; }
+}
+
+// p = n bytes from NVS. false: unusable, b unchanged
+static bool spielBuchLesen(SpielBuch &b, const void *p, size_t n) {
+  if (n == sizeof(SpielBuch) && *(const uint8_t *)p == SPIELB_VER) { memcpy(&b, p, n); return true; }
+  if (n == sizeof(SpielBuch2) && *(const uint8_t *)p == 2) { spielBuchHeben<SpielBuch2>(b, p, 6); return true; }
+  if (n == sizeof(SpielBuch1) && *(const uint8_t *)p == 1) { spielBuchHeben<SpielBuch1>(b, p, 4); return true; }
+  return false;
+}

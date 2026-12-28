@@ -1,0 +1,12 @@
+Bike jumping over a crate: five parts to glue, for the bike game
+
+New design, not test-printed yet.
+0.2 mm layers, 4 walls, supports OFF, print each plate as it lies. No AMS needed. Finished D36, 37.8 high.
+
+1. plate_brown_base.3mf (25 % infill, pause at 1.0 mm), plate_black_frame.3mf and plate_orange_wheels.3mf (100 % infill).
+2. At the pause stick the sticker (25 mm, thinner than 0.4 mm) into the recess, print on.
+3. Dry fit first: wheels onto the hubs of one frame half, second half on top, bike into the slot of the cloud.
+4. Glue wheels and halves with 2K epoxy, clamp, let cure. Then glue the bike into the slot, 24 hours.
+5. GLUING IS MANDATORY: wheels and frame halves are small enough to swallow.
+6. Before play, pull and twist every part hard. If anything moves or cracks: throw it away.
+7. Not for children under 3 or children who still put things in their mouth.
