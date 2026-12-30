@@ -1,5 +1,6 @@
 // Bike: side view through an obstacle course
-//   panel   any button or tap = go
+//   panel   two start buttons: green = this course, red = BMX (bmx.h), white = BMX from the side or through the rider's eyes
+//           finger: tap a button or the view
 //   game    green = jump, hold = higher; again in the air = backflip
 //           red = duck, in the air: fall faster
 //           white = turbo when the bar is full, else bell
@@ -963,6 +964,12 @@ static void frEinsammeln(float dt) {
 }
 
 // ---- Panel and flow
+// BMX shares the panel (bmx.h)
+static void     bmxStarten();
+static void     bmxSichtWechseln();
+static uint32_t bmxRekord();
+static bool     bmxEgo();
+
 static void frTafel() {
   tft.lupeAus();
   frWeltBauen(0);
@@ -981,8 +988,19 @@ static void frTafel() {
   sbAltN = 0;
   frBildMalen(0);
   sbAltN = 0;
-  startKnopf(MITTE_X, START_Y);
-  if (frRekord) { sbGlas(44, 30, 152, 34, 15, FR_WELT[0].akzent, 0.68f); sbRekordText(frRekord, 120, 47, 8); }
+  const SbF f = FR_WELT[0].akzent;
+  for (int i = 0; i < 2; i++) {                               // left the course, right BMX, each with its best score
+    const int x = i ? 176 : 64;
+    const uint32_t r = i ? bmxRekord() : frRekord;
+    startKnopf(x, 128, i);
+    sbGlas(x - 52, 186, 104, r ? 46 : 28, 13, f, 0.68f);
+    sbText(i ? "BMX" : "BIKE", x, 200, 9, { 1, 1, 1 }, { 0.7f, 0.9f, 1 }, { 0.1f, 0.3f, 0.6f });
+    if (r) sbRekordText(r, x, 219, 6.5f);
+  }
+  sbGlas(124, 240, 104, 26, 12, f, 0.68f);                    // white changes it
+  sbKnopf(140, 253, 6, { 0.9f, 0.9f, 0.95f });
+  sbText(bmxEgo() ? "RIDER" : "SIDE", 186, 253, 8, { 1, 1, 1 }, { 0.7f, 0.9f, 1 }, { 0.1f, 0.3f, 0.6f });
+  sbAltN = 0;
   frBildSeit = millis();
 }
 
@@ -1017,13 +1035,20 @@ static void frStarten() {
   frBildSeit = millis();
 }
 static void fahrradTaste(uint8_t neu) {
-  if (frPhase == FR_TAFEL) { if (neu & (T_GRUEN | T_ROT | T_WEISS)) frStarten(); return; }
+  if (frPhase == FR_TAFEL) {
+    if (neu & T_GRUEN) frStarten(); else if (neu & T_ROT) bmxStarten(); else if (neu & T_WEISS) { bmxSichtWechseln(); frTafel(); }
+    return;
+  }
   if (frPhase == FR_ENDE) { if (millis() - frSeit > 700) frStarten(); return; }
   if (neu & T_GRUEN) frNeu = 1;
   if (neu & T_WEISS) frTurbo();
 }
-static void fahrradGeste(uint8_t art, int, int) {
-  if (frPhase == FR_TAFEL) { if (art == G_TIPP) frStarten(); return; }
+static void fahrradGeste(uint8_t art, int x, int y) {
+  if (frPhase == FR_TAFEL) {
+    if (art != G_TIPP || y >= 236) { if (art != G_KEINE) { bmxSichtWechseln(); frTafel(); } }
+    else if (x < MITTE_X) frStarten(); else bmxStarten();
+    return;
+  }
   if (frPhase == FR_ENDE && millis() - frSeit > 700) frStarten();
 }
 

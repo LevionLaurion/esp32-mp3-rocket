@@ -7,7 +7,7 @@
 #define START_Y  140                   // center on the start panel
 #define ENDE_Y   176                   // ... and on the end panel
 
-static void startKnopf(int cx, int cy) {
+static void startKnopf(int cx, int cy, bool rot = false) {      // rot: red instead of green
   uint16_t *p = tft.getBuffer();
   const int R = START_R + 7;
   const int x0 = max(0, cx - R), x1 = min(LCD_B - 1, cx + R), y0 = max(0, cy - R), y1 = min(LCD_H - 1, cy + R);
@@ -18,6 +18,7 @@ static void startKnopf(int cx, int cy) {
       if (d > 6) continue;
       uint16_t &z = p[y * LCD_B + x];
       float f[3] = { (float)((z >> 11) * 255 / 31), (float)((z >> 5 & 63) * 255 / 63), (float)((z & 31) * 255 / 31) };
+      if (rot) { const float t = f[0]; f[0] = f[1]; f[1] = t; }
       auto misch = [&](float r, float g, float b, float a) { f[0] += (r - f[0]) * a; f[1] += (g - f[1]) * a; f[2] += (b - f[2]) * a; };
       const float s = grenze(1 - d / 6), h = 0.5f - v / (2 * START_R);                 // h: 1 top, 0 bottom
       misch(40, 255, 110, 0.55f * s * s);
@@ -29,7 +30,7 @@ static void startKnopf(int cx, int cy) {
       auto pfeil = [](float a, float b) { const float w = 0.866f * fabsf(b) + 0.5f * a - 10; return max(-a - 10, w); };   // distance to the triangle, negative inside
       misch(0, 60, 20, 0.45f * grenze((4.5f - pfeil(u - 5, v - 3)) / 4) * grenze(-6.0f - d));
       misch(255, 255, 255, grenze(4.5f - pfeil(u - 3, v)));
-      z = rgb565((int)f[0], (int)f[1], (int)f[2]);
+      z = rot ? rgb565((int)f[1], (int)f[0], (int)f[2]) : rgb565((int)f[0], (int)f[1], (int)f[2]);
     }
   tft.neu(x0, y0, x1 - x0 + 1, y1 - y0 + 1);
 }

@@ -354,7 +354,7 @@ static void spielSchritt(uint32_t ms, uint8_t bits, uint16_t ton) {
 
 // Phases 0 to 3 racing, 10 to 12 castle game (power, explosion, rainbow),
 // 13 and 14 falling blocks (color, full rows in rennZahl).
-// 15 to 17 pinball, breakout, bike: world color with hits, tilt, cheer.
+// 15 to 17 pinball, breakout, bike, BMX: world color with hits, tilt, cheer.
 static void rennenLicht(uint32_t ms, uint16_t ton) {
   static float    lauf = 0;
   static uint32_t vor = 0;
