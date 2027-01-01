@@ -377,7 +377,7 @@ static const char *sbZeichen(char c) {
                                       "4130100105163645443303", "00404116", "103041423313020110 3344453616050413", "0516364541301001021343" };
   if (c >= 'A' && c <= 'Z') return AZ[c - 'A'];
   if (c >= '0' && c <= '9') return ZI[c - '0'];
-  return c == '!' ? "0004 0606" : c == '+' ? "0343 2125" : c == '-' ? "0333" : c == 'x' ? "0236 3206" : c == '.' ? "0606" : "";
+  return c == '!' ? "0004 0606" : c == '+' ? "0343 2125" : c == '-' ? "0333" : c == 'x' ? "0236 3206" : c == '.' ? "0606" : c == ':' ? "0202 0505" : "";
 }
 // text into a sprite; oben, unten = gradient, schein = halo
 static void sbSchrift(SbSprite &s, const char *t, float hoch, SbF oben, SbF unten, SbF schein, float dick = 0) {

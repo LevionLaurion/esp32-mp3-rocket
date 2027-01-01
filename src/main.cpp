@@ -54,7 +54,7 @@
 #define BLK_KANAL   0
 #define BLK_HELL    255
 #define LCD_DREHUNG 2         // display orientation in the rocket
-#define LCD_HZ      40000000      // if the picture glitches: 20000000
+#define LCD_HZ      80000000      // a whole frame in 27 ms instead of 42; if the picture glitches: 40000000
 
 // Layout in pixels. The glass has round corners (radius about 43).
 #define MITTE_X     (LCD_B / 2)
@@ -223,13 +223,13 @@ static SemaphoreHandle_t wetterMux = nullptr;
 static TaskHandle_t      wetterTaskH = nullptr;
 
 // ---- Display mode
-enum Anzeige : uint8_t { ANZ_PLAYER, ANZ_IDLE, ANZ_AUS, ANZ_DEBUG, ANZ_ANIM, ANZ_SPIEL, ANZ_RENNEN, ANZ_ALBEN, ANZ_BURG, ANZ_STEINE, ANZ_LAVA, ANZ_FEUER, ANZ_NEU, ANZ_PINBALL, ANZ_BREAKOUT, ANZ_FAHRRAD, ANZ_BMX };
+enum Anzeige : uint8_t { ANZ_PLAYER, ANZ_IDLE, ANZ_AUS, ANZ_DEBUG, ANZ_ANIM, ANZ_SPIEL, ANZ_RENNEN, ANZ_ALBEN, ANZ_BURG, ANZ_STEINE, ANZ_LAVA, ANZ_FEUER, ANZ_NEU, ANZ_PINBALL, ANZ_BREAKOUT, ANZ_FAHRRAD, ANZ_BMX, ANZ_COCKPIT };
 static Anzeige  anzeige   = ANZ_PLAYER;
 static uint32_t aktivSeit = 0;
 static bool     nfcEin    = false;
 
 // Last activity, resumed after power-on and standby
-enum SpielMerker : uint8_t { SPIEL_KEINS = 0, SPIEL_RENNEN = 1, SPIEL_MERK = 2, SPIEL_BURG = 3, SPIEL_STEINE = 4, SPIEL_PINBALL = 5, SPIEL_BREAKOUT = 6, SPIEL_FAHRRAD = 7, SPIEL_BMX = 8 };
+enum SpielMerker : uint8_t { SPIEL_KEINS = 0, SPIEL_RENNEN = 1, SPIEL_MERK = 2, SPIEL_BURG = 3, SPIEL_STEINE = 4, SPIEL_PINBALL = 5, SPIEL_BREAKOUT = 6, SPIEL_FAHRRAD = 7, SPIEL_BMX = 8, SPIEL_COCKPIT = 9 };
 static uint8_t  spielZuletzt = 0;         // NVS "zuletzt": values as in SpielMerker
 static bool     spielVonSelbst = false;
 
@@ -330,7 +330,7 @@ static void     zeigeSteine();
 static void     zeigePinball();
 static void     zeigeBreakout();
 static void     zeigeFahrrad();
-static bool     tafelSpiel() { return anzeige == ANZ_RENNEN || anzeige == ANZ_BURG || anzeige == ANZ_STEINE || anzeige == ANZ_PINBALL || anzeige == ANZ_BREAKOUT || anzeige == ANZ_FAHRRAD || anzeige == ANZ_BMX; }
+static bool     tafelSpiel() { return anzeige == ANZ_RENNEN || anzeige == ANZ_BURG || anzeige == ANZ_STEINE || anzeige == ANZ_PINBALL || anzeige == ANZ_BREAKOUT || anzeige == ANZ_FAHRRAD || anzeige == ANZ_BMX || anzeige == ANZ_COCKPIT; }
 static bool     imSpiel() { return anzeige == ANZ_SPIEL || tafelSpiel(); }
 static bool     spielWieder(bool start);
 static void     spielPause();
@@ -1448,7 +1448,7 @@ static void nfcKarte() {
     nfcLogAdd(zeile);
     if (art == KARTE_SPIEL) { if (anzeige != ANZ_SPIEL) zeigeSpiel(); }
     if (art == KARTE_WETTER) { if (anzeige == ANZ_IDLE) zeigePlayer(); else zeigeWetter(); }
-    if (art == KARTE_RENNEN) { if (anzeige != ANZ_RENNEN) zeigeRennen(); }
+    if (art == KARTE_RENNEN) { if (anzeige != ANZ_RENNEN && anzeige != ANZ_COCKPIT) zeigeRennen(); }     // the cockpit race is started on its panel
     if (art == KARTE_BURG) { if (anzeige != ANZ_BURG) zeigeBurg(); }
     if (art == KARTE_STEINE) { if (anzeige != ANZ_STEINE) zeigeSteine(); }
     if (art == KARTE_LAVA) { if (anzeige != ANZ_LAVA) zeigeLava(); }
@@ -3506,7 +3506,12 @@ static void rnFundMalen(uint8_t art, int x, int y) {
 }
 
 // Panel: button and record before the start, score after a crash
+// The cockpit race shares the start panel (cockpit.h)
+static void cockpitTafel(uint32_t rekord);
+static void cockpitStarten();
+
 static void rnTafel(bool start) {
+  if (start) { cockpitTafel(rnRekord); rnTafelDa = true; return; }
   char z[8], r[20] = "";
   snprintf(z, sizeof(z), "%u", rnPunkte);
   const bool jubel = !start && rnNeuRekord;
@@ -3788,6 +3793,10 @@ static void rnSpezial() {
 }
 
 static void rennenTaste(uint8_t neu) {
+  if (rnPhase == RN_BEREIT) {              // start panel: green = this race, red = cockpit
+    if (neu & T_GRUEN) rnLos(); else if (neu & T_ROT) cockpitStarten();
+    return;
+  }
   const uint8_t beide = T_GRUEN | T_ROT;
   uint32_t jetzt = millis();
   if ((neu & beide) && rnPhase == RN_FAHREN && ((neu | tastenJetzt) & beide) == beide &&
@@ -4249,6 +4258,7 @@ static void rennenUpdate() {
 #include "breakout.h"
 #include "fahrrad.h"
 #include "bmx.h"
+#include "cockpit.h"
 
 #include "spielbuch.h"
 
@@ -4258,7 +4268,7 @@ static bool spielTafel() {
   return anzeige == ANZ_RENNEN ? rnPhase == RN_BEREIT : anzeige == ANZ_BURG ? bgPhase == BG_TAFEL
        : anzeige == ANZ_STEINE ? tsPhase == TS_TAFEL : anzeige == ANZ_PINBALL ? pnPhase == PN_TAFEL
        : anzeige == ANZ_BREAKOUT ? boPhase == BO_TAFEL : anzeige == ANZ_FAHRRAD ? frPhase == FR_TAFEL
-       : anzeige == ANZ_BMX ? false : spielPhase == Merkspiel::AUS;
+       : anzeige == ANZ_BMX || anzeige == ANZ_COCKPIT ? false : spielPhase == Merkspiel::AUS;
 }
 
 static void zuletztSetzen(uint8_t s) {
@@ -4280,6 +4290,7 @@ static bool spielWieder(bool start) {
   else if (spielZuletzt == SPIEL_BREAKOUT) zeigeBreakout();
   else if (spielZuletzt == SPIEL_FAHRRAD) zeigeFahrrad();
   else if (spielZuletzt == SPIEL_BMX) zeigeFahrrad();
+  else if (spielZuletzt == SPIEL_COCKPIT) zeigeRennen();
   else zeigeSpiel();
   spielVonSelbst = true;
   return imSpiel();
@@ -4301,6 +4312,7 @@ static void spielKarteWeg() {
     else if (anzeige == ANZ_BREAKOUT) zeigeBreakout();
     else if (anzeige == ANZ_FAHRRAD) zeigeFahrrad();
     else if (anzeige == ANZ_BMX) zeigeFahrrad();
+    else if (anzeige == ANZ_COCKPIT) zeigeRennen();
   }
   spielPause();
 }
@@ -4329,7 +4341,7 @@ static void spielMerken() {
   }
   if (spielVonSelbst && sperreAktiv && spielTafel()) { zeigePlayer(); return; }
   zuletztSetzen(anzeige == ANZ_RENNEN ? SPIEL_RENNEN : anzeige == ANZ_BURG ? SPIEL_BURG : anzeige == ANZ_STEINE ? SPIEL_STEINE
-              : anzeige == ANZ_PINBALL ? SPIEL_PINBALL : anzeige == ANZ_BREAKOUT ? SPIEL_BREAKOUT : anzeige == ANZ_FAHRRAD ? SPIEL_FAHRRAD : anzeige == ANZ_BMX ? SPIEL_BMX : SPIEL_MERK);
+              : anzeige == ANZ_PINBALL ? SPIEL_PINBALL : anzeige == ANZ_BREAKOUT ? SPIEL_BREAKOUT : anzeige == ANZ_FAHRRAD ? SPIEL_FAHRRAD : anzeige == ANZ_BMX ? SPIEL_BMX : anzeige == ANZ_COCKPIT ? SPIEL_COCKPIT : SPIEL_MERK);
 }
 
 // ---- Off
@@ -4473,6 +4485,7 @@ static void statusJson(JsonDocument &doc) {
   doc["breakout"]   = anzeige == ANZ_BREAKOUT ? boPhase : -1;
   doc["fahrrad"]    = anzeige == ANZ_FAHRRAD ? frPhase : -1;
   doc["bmx"]        = anzeige == ANZ_BMX ? bxPhase : -1;
+  doc["cockpit"]    = anzeige == ANZ_COCKPIT ? ckPhase : -1;
   doc["albenWahl"]  = anzeige == ANZ_ALBEN;
   doc["rennRekord"] = rnRekord;
   spielBuchJson(doc);
@@ -4678,9 +4691,9 @@ static void handleCmd() {
     esp_restart();
   } else if (was == "taste") {             // press foot buttons, n = bits from licht.h
     tasteSimulieren(n & 15, server.hasArg("ms") ? server.arg("ms").toInt() : 150);
-  } else if (was == "demo") {              // BMX rides alone: n=1/0, sicht=0 side, 1 rider view
-    if (n == 1 && (animLaeuft() || debugAn || spielGesperrt())) { sendeFehler(409, "Not now"); return; }
-    bmxDemo(n == 1, server.hasArg("sicht") ? server.arg("sicht").toInt() : -1);
+  } else if (was == "demo") {              // plays alone: n=1 BMX, n=2 cockpit, n=0 stops
+    if (n >= 1 && (animLaeuft() || debugAn || spielGesperrt())) { sendeFehler(409, "Not now"); return; }
+    if (n == 2) cockpitDemo(true); else { cockpitDemo(false); bmxDemo(n == 1); }
   } else if (was == "tipp") {              // touch, x and y in pixels
     gesteVerarbeiten({ G_TIPP, (int)server.arg("x").toInt(), (int)server.arg("y").toInt() });
   } else {
@@ -5291,6 +5304,7 @@ static void tastenUpdate() {
     if (anzeige == ANZ_BREAKOUT) { breakoutTaste(neu); continue; }
     if (anzeige == ANZ_FAHRRAD) { fahrradTaste(neu); continue; }
     if (anzeige == ANZ_BMX) { bmxTaste(neu); continue; }
+    if (anzeige == ANZ_COCKPIT) { cockpitTaste(neu); continue; }
     if (memoryAn()) {                      // belongs to the ring
       if (w.bits == T_WEISS) weissSeit = millis();
       continue;
@@ -5377,7 +5391,9 @@ static void gesteVerarbeiten(const TouchGeste &g) {
   if (anzeige == ANZ_BREAKOUT) { breakoutGeste(g.art, g.x, g.y); return; }
   if (anzeige == ANZ_FAHRRAD) { fahrradGeste(g.art, g.x, g.y); return; }
   if (anzeige == ANZ_BMX) { bmxGeste(g.art, g.x, g.y); return; }
+  if (anzeige == ANZ_COCKPIT) { cockpitGeste(g.art, g.x, g.y); return; }
   if (anzeige == ANZ_RENNEN) {             // tap or swipe
+    if (rnPhase == RN_BEREIT) { if (g.art == G_TIPP) { if (g.x < MITTE_X) rnLos(); else cockpitStarten(); } return; }
     if (g.art == G_TIPP)        rennenLenken(g.x < MITTE_X ? -1 : 1);
     else if (g.art == G_LINKS)  rennenLenken(-1);
     else if (g.art == G_RECHTS) rennenLenken(1);
@@ -5443,8 +5459,8 @@ static void lichtUpdate() {
 }
 
 #ifdef USB_TEST
-// Test build only (-DUSB_TEST): lines on USB. "bild" sends the picture, "demo 1 0" lets BMX ride alone
-// (second number: 0 side, 1 rider view), "bmx" opens the bike panel, "taste 1 150" presses buttons.
+// Test build only (-DUSB_TEST): lines on USB. "bild" sends the picture, "demo 1" lets BMX ride alone,
+// "bmx" opens the bike panel, "taste 1 150" presses buttons.
 static void usbTest() {
   static char z[40];
   static uint8_t n = 0;
@@ -5463,7 +5479,7 @@ static void usbTest() {
         if (w) leer = 0; else { leer++; delay(1); }
         feedLoopWDT();
       }
-    } else if (sscanf(z, "demo %d %d", &a, &b) >= 1) bmxDemo(a == 1, b);
+    } else if (sscanf(z, "demo %d", &a) == 1) bmxDemo(a == 1);
     else if (!strcmp(z, "bmx")) zeigeFahrrad();
     else if (sscanf(z, "taste %d %d", &a, &b) >= 1) tasteSimulieren(a & 15, b > 0 ? b : 150);
     else if (!strcmp(z, "stand")) Serial.printf("\nSTAND anz %d phase %d etappe %u punkte %u herzen %u x %d ms %u bilder %u us %u max %u\n", anzeige, bxPhase, bxEtappe, (unsigned)bxPunkte, bxHerzen, (int)bxRad.x, (unsigned)millis(), (unsigned)sbMessN, (unsigned)(sbMessN ? sbMessSumme / sbMessN : 0), (unsigned)sbMessHoch);
@@ -5505,7 +5521,7 @@ void loop() {
     wegmarke("set clock");
     stellenPflegen();
     wegmarke("every second");
-    static const char *ANZ_TXT[] = { "player", "clock", "off", "debug", "launch", "memory", "racing", "albums", "castle", "blocks", "lava", "campfire", "new card", "pinball", "breakout", "bike", "bmx" };
+    static const char *ANZ_TXT[] = { "player", "clock", "off", "debug", "launch", "memory", "racing", "albums", "castle", "blocks", "lava", "campfire", "new card", "pinball", "breakout", "bike", "bmx", "cockpit" };
     char st[64];
     snprintf(st, sizeof(st), "%s, %s, album %u track %u, vol %u", zustandTxt(),
              ANZ_TXT[anzeige], albumCur, cur + 1, vol);
@@ -5550,6 +5566,7 @@ void loop() {
   breakoutUpdate();
   fahrradUpdate();
   bmxUpdate();
+  cockpitUpdate();
   spielBuchUpdate();
   spielMerken();
   wegmarke("idle");

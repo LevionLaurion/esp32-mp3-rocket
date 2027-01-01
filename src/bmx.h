@@ -1,13 +1,13 @@
-// BMX: dirt track with hills, long jumps and tricks, from the side or through the rider's eyes
-//   panel   the one of the bike course (fahrrad.h): the red start button, white changes the view
+// BMX: dirt track with hills, long jumps and tricks, seen from the side
+//   panel   the one of the bike course (fahrrad.h): the red start button
 //   ground  green = pop (pressed on a ramp it fires at the lip)
 //           red = pump: sticks to the ground, faster downhill, slower uphill
 //           white = turbo when the bar is full, else bell
 //   air     green = lean back, red = lean forward, white = hold a trick, let go before landing
 //           finger: left = green, right = red, top = white
-// Three hearts, best score in NVS "bmxbest", view in "bmxsicht". No landscape, all the paint goes into the track.
+// Three hearts, best score in NVS "bmxbest". No landscape, all the paint goes into the track.
 // The track is one height profile (bxH, a sample every 2 px), built piece by piece in bxStueck().
-// bxFahren() is all the physics, bxSeite() and bxEgo() only paint it. Web: /api/cmd?do=demo&n=1 lets it ride alone.
+// bxFahren() is all the physics, bxSeite() only paints it. Web: /api/cmd?do=demo&n=1 lets it ride alone.
 
 #pragma once
 #include "fahrrad.h"                   // strokes, tyres, coins, heart, digits
@@ -33,9 +33,6 @@
 #define BX_DINGE  96
 #define BX_BILD_MS 15
 #define BX_TURBO_S 3.0f
-#define BX_F      200.0f               // rider view: focal length
-#define BX_EY     150                  // ... row of the horizon when looking level
-#define BX_BREIT  46.0f                // ... half width of the track
 
 enum BxPhase : uint8_t { BX_FAHRT = 1, BX_STURZ, BX_ZIEL, BX_ENDE };
 enum BxTyp : uint8_t { BT_ERDE, BT_WASSER, BT_HOLZ };
@@ -58,12 +55,11 @@ static uint16_t *bxErde = nullptr;                            // soil, 128 wide,
 static uint16_t *bxHudGrund = nullptr;                        // score area with empty bars
 static int      bxI = 0;                                      // next sample
 static float    bxNiv = 0;                                    // height there
-static uint8_t  bxPhase = BX_ENDE, bxHerzen = 3, bxWelt = 255, bxFach = 1, bxLetzter = 255, bxSicht = 0, bxTrickNr = 0, bxNeu = 0, bxLeiter = 0;
+static uint8_t  bxPhase = BX_ENDE, bxHerzen = 3, bxWelt = 255, bxFach = 1, bxLetzter = 255, bxTrickNr = 0, bxNeu = 0, bxLeiter = 0;
 static uint16_t bxEtappe = 1;
 static uint32_t bxPunkte = 0, bxRekord = 0, bxSeit = 0, bxBildSeit = 0;
-static float    bxUhr = 0, bxRest = 0, bxZielX = 0, bxEnergie = 0, bxFachBis = 0, bxTritt = 0, bxRollt = 0, bxKamX = 0, bxKamY = 0, bxMeter = 0, bxWackel = 0, bxBlick = 0, bxKick = 0, bxMuenzBis = 0, bxPumpBis = 0;
+static float    bxUhr = 0, bxRest = 0, bxZielX = 0, bxEnergie = 0, bxFachBis = 0, bxTritt = 0, bxRollt = 0, bxKamX = 0, bxKamY = 0, bxMeter = 0, bxWackel = 0, bxMuenzBis = 0, bxPumpBis = 0;
 static bool     bxNeuRekord = false, bxHud = true, bxFingerL = false, bxAuto = false, bxBogenDa = false, bxFlach = false, bxNass = false;
-static SbF      bxRampe[256];                                 // sky from zenith (0) to horizon (127), below it haze
 static uint16_t bxLuft[4][LCD_H];                             // sky per row, four columns of dither
 
 struct BxWelt { SbF oben, unten, erde, tief, kante, gras, akzent, ring; };
@@ -295,8 +291,7 @@ static bool bxWeltBauen(int w) {
   if (bxWelt == w) return true;
   bxWelt = w;
   const BxWelt &f = BX_WELT[w];
-  for (int t = 0; t < 256; t++) bxRampe[t] = t < 128 ? sbMix(f.oben, f.unten, powf(t / 127.0f, 1.6f)) : sbMix(f.unten, f.tief, sbStufe(0, 70, t - 127));
-  for (int y = 0; y < LCD_H; y++) for (int x = 0; x < 4; x++) bxLuft[x][y] = frPack(bxRampe[14 + y * 2 / 5], x, y);
+  for (int y = 0; y < LCD_H; y++) for (int x = 0; x < 4; x++) bxLuft[x][y] = frPack(sbMix(f.oben, f.unten, powf((14 + y * 2 / 5) / 127.0f, 1.6f)), x, y);
   for (int d = 0; d < 96; d++)                                // crust, layers that follow the surface, pebbles
     for (int x = 0; x < 128; x++) {
       SbF c = sbMix(f.erde, f.tief, 0.9f * sbG(d / 84.0f)) * (0.93f + 0.14f * sbWeich(x * 0.5f, d * 0.12f));
@@ -449,255 +444,6 @@ static void bxSeite(uint32_t jetzt) {
   if (sturz || r.schutz <= 0 || jetzt / 90 % 2) bxRadMalen(x, y, r, sturz);
 }
 
-// ---- Rider view: the track as strips between cross lines, far to near
-static float bxEz, bxEh, bxEc, bxEs, bxEk0, bxEk1;            // eye: along the track, height, cos and sin of the pitch, bend
-struct BxPunkt { float z, y, l; };                            // seen from the eye: depth, up, to the right
-static float bxKurve(float x) { return 70 * sinf(x * 0.0031f + bxEtappe) + 34 * sinf(x * 0.0079f + 2.1f * bxEtappe); }     // bends, only for the eye
-static inline BxPunkt bxSehen(float X, float Y, float L) {
-  const float dz = X - bxEz, dy = Y - bxEh;
-  return { dz * bxEc + dy * bxEs, -dz * bxEs + dy * bxEc, L + bxKurve(X) - bxEk0 - bxEk1 * dz };
-}
-static inline bool bxAuf(float X, float Y, float L, float &sx, float &sy, float &k) {     // onto the screen
-  const BxPunkt q = bxSehen(X, Y, L);
-  if (q.z < 12) return false;
-  k = BX_F / q.z; sx = LCD_B / 2 + q.l * k; sy = BX_EY - q.y * k;
-  return true;
-}
-static int bxUnten = LCD_H;                                   // nothing is painted from this row down: nearer ground is there already
-static int bxBodenAlt = BX_OBEN;                              // where the ground began in the picture before
-static uint32_t bxZeile[LCD_H];                               // sky colors of each row in the picture before
-// strip between two cross lines; f = pairs of colors for outside, edge line, track. nurBahn: only as wide as the track,
-// dicht: down to bxUnten without a gap. Returns its top row.
-static int bxBand(BxPunkt a, BxPunkt b, const uint16_t *f, bool nurBahn = false, bool dicht = false) {
-  const float NAH = 7;
-  if (a.z < NAH && b.z < NAH) return LCD_H;
-  if (a.z < NAH) { const float t = (NAH - a.z) / (b.z - a.z); a = { NAH, a.y + (b.y - a.y) * t, a.l + (b.l - a.l) * t }; }
-  if (b.z < NAH) { const float t = (NAH - b.z) / (a.z - b.z); b = { NAH, b.y + (a.y - b.y) * t, b.l + (a.l - b.l) * t }; }
-  const float ka = BX_F / a.z, kb = BX_F / b.z, ya = BX_EY - a.y * ka, yb = BX_EY - b.y * kb;
-  const int oben = (int)floorf(min(ya, yb) + 0.5f), y0 = max(BX_OBEN, oben), y1 = dicht ? bxUnten : min(bxUnten, (int)floorf(max(ya, yb) + 0.5f));
-  if (y0 >= y1) return oben;
-  const float xa = LCD_B / 2 + a.l * ka, xb = LCD_B / 2 + b.l * kb, wa = BX_BREIT * ka, wb = BX_BREIT * kb, iq = fabsf(yb - ya) > 0.01f ? 1 / (yb - ya) : 0;
-  uint16_t *p = tft.getBuffer();
-  for (int y = y0; y < y1; y++) {
-    const float t = sbG((y + 0.5f - ya) * iq), mx = xa + (xb - xa) * t, hw = wa + (wb - wa) * t, lw = max(1.0f, hw * 0.07f);
-    const float g[6] = { nurBahn ? mx - hw : -1.0f, mx - hw, mx - hw + lw, mx + hw - lw, mx + hw, nurBahn ? mx + hw : LCD_B + 1.0f };
-    uint16_t *z = p + y * LCD_B;
-    for (int k = 0; k < 5; k++) {
-      const int l = (int)constrain(g[k], 0.0f, (float)LCD_B), e = (int)constrain(g[k + 1], 0.0f, (float)LCD_B);
-      const uint16_t *c = f + (k == 2 ? 4 : (k & 1) ? 2 : 0);
-      for (int x = l; x < e; x++) z[x] = c[(x ^ y) & 1];
-    }
-  }
-  return oben;
-}
-// thick line with round ends, row by row: fast for the big strokes of handlebar, arms and flags
-static void bxBalken(float ax, float ay, float ex, float ey, float r, SbF f) {
-  const uint16_t c = sb565(f);
-  uint16_t *p = tft.getBuffer();
-  const float ux = ex - ax, uy = ey - ay, l = sqrtf(ux * ux + uy * uy) + 0.001f, nx = -uy / l * r, ny = ux / l * r;
-  for (int y = max(BX_OBEN, (int)floorf(min(ay, ey) - r)); y <= min(bxUnten - 1, (int)ceilf(max(ay, ey) + r)); y++) {
-    float li = 1e9f, re = -1e9f;
-    for (int k = 0; k < 2; k++) {                             // both ends, then both long edges
-      const float d = y - (k ? ey : ay), w = r * r - d * d;
-      if (w >= 0) { const float q = sqrtf(w), m = k ? ex : ax; li = min(li, m - q); re = max(re, m + q); }
-      const float py = ay + (k ? ny : -ny), qy = ey + (k ? ny : -ny), px = ax + (k ? nx : -nx), qx = ex + (k ? nx : -nx);
-      if ((y - py) * (y - qy) > 0) continue;
-      const bool quer = fabsf(qy - py) < 0.01f;
-      const float x = quer ? px : px + (qx - px) * (y - py) / (qy - py);
-      li = min(li, quer ? min(px, qx) : x); re = max(re, quer ? max(px, qx) : x);
-    }
-    if (re < li) continue;
-    const int a = max(0, (int)ceilf(li)), e = min(LCD_B - 1, (int)floorf(re));
-    uint16_t *z = p + y * LCD_B;
-    for (int x = a; x <= e; x++) z[x] = c;
-    if (a > 0 && a <= e + 1) z[a - 1] = sbMisch565(z[a - 1], c, (int)((a - li) * 32));              // soft edges
-    if (e < LCD_B - 1 && e >= a - 1) z[e + 1] = sbMisch565(z[e + 1], c, (int)((re - e) * 32));
-  }
-  int x = (int)floorf(min(ax, ex) - r - 1), y = (int)floorf(min(ay, ey) - r - 1), b = (int)(fabsf(ex - ax) + 2 * r + 4), h = (int)(fabsf(ey - ay) + 2 * r + 4);
-  if (sbKlipp(x, y, b, h)) sbMerke(x, y, b, h);
-}
-static void bxScheibe(float cx, float cy, float r, uint16_t innen, uint16_t rand) {
-  uint16_t *p = tft.getBuffer();
-  for (int y = max(BX_OBEN, (int)(cy - r)); y <= min(bxUnten - 1, (int)(cy + r)); y++)
-    for (int x = max(0, (int)(cx - r)); x <= min(LCD_B - 1, (int)(cx + r)); x++) {
-      const float d = sqrtf((x - cx) * (x - cx) + (y - cy) * (y - cy));
-      if (d < r) p[y * LCD_B + x] = d > r * 0.68f ? rand : innen;
-    }
-  int x = (int)(cx - r), y = (int)(cy - r), b = (int)(2 * r + 3), h = b;
-  if (sbKlipp(x, y, b, h)) sbMerke(x, y, b, h);
-}
-static void bxEgoDing(const BxDing &d, uint32_t jetzt) {
-  const BxWelt &f = BX_WELT[bxWelt];
-  float sx, sy, k, ox, oy, ok;
-  if (!bxAuf(d.x, d.y, 0, sx, sy, k)) return;
-  switch (d.art) {
-    case BD_MUENZE: if (k < 6) bxScheibe(sx, sy, constrain(6.5f * k, 1.6f, 13.0f), rgb565(255, 224, 70), rgb565(232, 150, 16)); break;
-    case BD_HERZ: {
-      const float gr = constrain(9 * k, 3.0f, 16.0f);
-      uint16_t *p = tft.getBuffer();
-      for (int y = max(BX_OBEN, (int)(sy - gr)); y <= min(bxUnten - 1, (int)(sy + gr)); y++)
-        for (int x = max(0, (int)(sx - gr)); x <= min(LCD_B - 1, (int)(sx + gr)); x++)
-          if (boHerzD((x - sx) / (1.7f * gr), (sy + 0.8f * gr - y) / (1.7f * gr)) < 0) p[y * LCD_B + x] = rgb565(255, 46, 80);
-      int x = (int)(sx - gr), y = (int)(sy - gr), b = (int)(2 * gr + 3), h = b;
-      if (sbKlipp(x, y, b, h)) sbMerke(x, y, b, h);
-      break; }
-    case BD_FAHNE:
-      for (int s = -1; s <= 1; s += 2) {
-        if (!bxAuf(d.x, d.y, s * (BX_BREIT + 8), sx, sy, k) || !bxAuf(d.x, d.y + 44, s * (BX_BREIT + 8), ox, oy, ok)) continue;
-        const float w = 3 * k * sinf(jetzt / 110.0f + s);
-        bxBalken(sx, sy, ox, oy, max(0.5f, 1.3f * k), sbHex(0xE8E8F0));
-        for (int i = 0; i < 4; i++) bxBalken(ox, oy + (i + 1) * 2.5f * k, ox - s * (16 - i * 4) * k, oy + (3 + i) * 2.5f * k + w, max(0.6f, 1.6f * k), f.akzent);
-      }
-      break;
-    case BD_BOGEN: {
-      float lx, ly, rx, ry;
-      if (!bxAuf(d.x, d.y + 100, -BX_BREIT - 6, lx, ly, k) || !bxAuf(d.x, d.y + 100, BX_BREIT + 6, rx, ry, k)) break;
-      for (int s = 0; s < 2; s++) if (bxAuf(d.x, d.y, s ? BX_BREIT + 6 : -BX_BREIT - 6, sx, sy, ok)) bxBalken(sx, sy, s ? rx : lx, s ? ry : ly, max(1.0f, 3 * k), s ? sbHex(0xFF3C50) : SB_WEISS);
-      uint16_t *p = tft.getBuffer();
-      const int h = max(3, (int)(24 * k));
-      for (int y = max(BX_OBEN, (int)ly - h); y < min(bxUnten, (int)ly); y++)
-        for (int x = max(0, (int)lx); x < min(LCD_B, (int)rx); x++) p[y * LCD_B + x] = (((int)((x - lx) * 8 / (rx - lx + 1)) + (int)((ly - y) * 2 / h)) & 1) ? 0xFFFF : rgb565(24, 24, 32);
-      int x = (int)lx, y = (int)ly - h, b = (int)(rx - lx) + 2, hoch = h;
-      if (sbKlipp(x, y, b, hoch)) sbMerke(x, y, b, hoch);
-      break; }
-  }
-}
-
-// handlebar, hands and front tyre at the bottom of the picture
-static void bxLenker() {
-  const BxRad &r = bxRad;
-  const int trick = bxTrickNr % 3;
-  const float po = r.pose, su = trick == 0 ? po : 0, nh = trick == 1 ? po : 0, bs = trick == 2 ? po : 0;
-  const bool tritt = r.boden && r.duck < 0.3f && bxPhase == BX_FAHRT;
-  const float mx = LCD_B / 2 + (tritt ? 3 * sinf(bxTritt) : 0), my = 250 - 12 * r.duck + 18 * su + constrain(r.om * 1.5f, -8.0f, 8.0f) + 70 * bxKick;
-  const float gr = 1 - 0.22f * su, dreh = cosf(bs * 6.28318f * (1 + 2 * r.trickS)), tief = sinf(bs * 6.28318f * (1 + 2 * r.trickS));
-  const SbF chrom = sbHex(0xC8CCD8), dunkel = { 0.08f, 0.08f, 0.14f }, trikot = sbHex(0x18C8B8), orange = sbHex(0xFF7A10);
-  bxBalken(mx, my + 22, mx, LCD_H + 20, 15 * gr, { 0.09f, 0.09f, 0.11f });               // tyre with tread running towards the rider
-  for (int i = 0; i < 4; i++) { const float y = my + 12 + fmodf(bxRollt * 8 + i * 10, 40); bxBalken(mx - 10 * gr, y, mx + 10 * gr, y, 0.7f, { 0.3f, 0.3f, 0.34f }); }
-  bxBalken(mx, my + 8, mx, my + 26, 5 * gr, orange);                                     // steerer
-  auto bx = [&](float u, float v) { return mx + u * dreh * gr; };
-  auto by = [&](float u, float v) { return my - v * gr + u * tief * 0.16f * gr; };
-  auto rohr = [&](float a, float b, float c, float d, float dick, SbF f) { bxBalken(bx(a, b), by(a, b), bx(c, d), by(c, d), dick * gr, f); };
-  for (int s = -1; s <= 1; s += 2) {
-    rohr(0, 0, s * 26, 0, 3.4f, chrom); rohr(s * 26, 0, s * 38, 26, 3.2f, chrom); rohr(s * 38, 26, s * 86, 29, 3.0f, chrom);
-    rohr(s * 60, 28, s * 88, 29.5f, 4.6f, dunkel);                                       // grip
-  }
-  rohr(-33, 15, 33, 15, 2.4f, chrom);                                                    // crossbar
-  bxBalken(mx, my, mx, my, 6 * gr, dunkel);
-  const float los = max(nh, bs);
-  for (int s = -1; s <= 1; s += 2) {                                                     // gloves and forearms
-    const float gx = mx + s * 74 * gr, gy = my - 29 * gr - 1;                           // the bar spins without the hands
-    const float hx = gx + (LCD_B / 2 + s * 78 - gx) * nh + s * 10 * bs, hy = gy + (150 - gy) * nh - 22 * bs;
-    bxBalken(LCD_B / 2 + s * (112 - 20 * los), LCD_H + 14, hx + s * 3, hy + 6, 9.5f, trikot * 0.82f);
-    bxBalken(hx, hy, hx - s * 4, hy - 1, 9, sbHex(0x20242E)); bxBalken(hx - s * 2, hy - 5, hx - s * 7, hy - 5, 2.6f, SB_WEISS * 0.9f);
-  }
-}
-
-// ground between the samples ip and iq. teil: 1 = soil, water and the ground below a deck, 2 = the deck. Returns its top row.
-static int bxEgoStueck(int ip, int iq, int teil, bool dicht) {
-  const BxWelt &f = BX_WELT[bxWelt];
-  const float yp = bxH[ip & (BX_N - 1)], yq = bxH[iq & (BX_N - 1)], zp = ip * 2.0f, zq = iq * 2.0f;
-  const uint8_t typ = bxT[iq & (BX_N - 1)];
-  const bool sichtbar = -(yq - yp) * (bxEz - zp) + (zq - zp) * (bxEh - yp) > 0;         // the eye is above this face
-  const float fern = sbG((fabsf(zq - bxEz) - 220) / 440), wand = fabsf(yq - yp) > 2.5f * (zq - zp) ? 0.62f : 1;
-  const bool hell = (iq >> 3) & 1;
-  uint16_t c[6];
-  auto farbe = [&](int k, SbF a, float korn) { a = sbMix(a * wand, bxRampe[127], fern); c[k] = sb565(a * (1 + korn)); c[k + 1] = sb565(a * (1 - korn)); };
-  int oben = LCD_H;
-  if (typ == BT_HOLZ) {
-    const float up = bxU[ip & (BX_N - 1)], uq = bxU[iq & (BX_N - 1)];
-    if ((teil & 1) && -(uq - up) * (bxEz - zp) + (zq - zp) * (bxEh - up) > 0) {
-      farbe(0, f.gras * (hell ? 1.0f : 0.92f), 0.05f); c[2] = c[4] = c[0]; c[3] = c[5] = c[1];
-      oben = bxBand(bxSehen(zq, uq, 0), bxSehen(zp, up, 0), c, false, dicht);
-    }
-    if ((teil & 2) && sichtbar) {
-      farbe(4, sbHex(0xD6A05C) * (((iq >> 2) & 1) ? 1.0f : 0.8f), 0.03f); farbe(2, sbHex(0xD6A05C) * 0.55f, 0);
-      bxBand(bxSehen(zq, yq, 0), bxSehen(zp, yp, 0), c, true);
-    }
-  } else if ((teil & 1) && sichtbar) {
-    if (typ == BT_WASSER) { farbe(0, (bxWelt == 2 ? sbHex(0xFF7A20) : sbHex(0x2C9CE8)) * ((((iq + (int)(bxUhr * 6)) >> 2) & 1) ? 1.15f : 0.9f), 0.03f); c[2] = c[4] = c[0]; c[3] = c[5] = c[1]; }
-    else { farbe(0, f.gras * (hell ? 1.0f : 0.92f), 0.05f); farbe(2, sbMix(f.kante, SB_WEISS, 0.45f), 0); farbe(4, f.erde * (hell ? 1.05f : 0.93f), 0.06f); }
-    oben = bxBand(bxSehen(zq, yq, 0), bxSehen(zp, yp, 0), c, false, dicht);
-  }
-  return oben;
-}
-
-struct BxSpaeter { int32_t a, b; int16_t unten; bool ding; };  // decks and things wait until the ground is painted
-static void bxEgo(uint32_t jetzt) {
-  const BxRad &r = bxRad;
-  const BxWelt &f = BX_WELT[bxWelt];
-  const float p = bxBlick - 0.12f - bxKick;
-  bxEc = cosf(p); bxEs = sinf(p);
-  bxEz = r.cx - sinf(r.w) * 20 * BX_GROSS; bxEh = r.cy + cosf(r.w) * 20 * BX_GROSS;
-  bxEk0 = bxKurve(bxEz); bxEk1 = (bxKurve(bxEz + 4) - bxKurve(bxEz - 4)) / 8;
-  auto himmel = [p](int bis) {                                // sky by the direction of each row, also upside down
-    uint16_t *bild = tft.getBuffer();
-    int von = -1;                                             // rows that look as before stay away from the display
-    for (int y = BX_OBEN; y <= bis; y++) {
-      bool neu = false;
-      if (y < bis) {
-        const SbF c = bxRampe[constrain((int)(127 * (1 - sinf(p + atanf((BX_EY - y) / BX_F)))), 0, 255)];
-        uint16_t q[4], *z = bild + y * LCD_B;
-        for (int x = 0; x < 4; x++) q[x] = frPack(c, x, y);
-        for (int x = 0; x < LCD_B; x++) z[x] = q[x & 3];
-        const uint32_t k = q[0] | (uint32_t)q[2] << 16;
-        neu = k != bxZeile[y] || y >= bxBodenAlt;
-        bxZeile[y] = k;
-      }
-      if (neu && von < 0) von = y;
-      if (!neu && von >= 0) { tft.neu(0, von, LCD_B, y - von); von = -1; }
-    }
-  };
-  const int i0 = (int)floorf(bxEz / 2);
-  int16_t ab[220];
-  int n = 0;
-  for (int k = 0; k <= 330 && n < 220; k += k < 50 ? 1 : k < 130 ? 2 : 4) ab[n++] = k;
-  bxUnten = LCD_H;
-  if (bxEc > 0.5f) {                                          // upright: near to far, every pixel only once
-    static BxSpaeter sp[280];
-    int ns = 0;
-    for (int j = 1; j < n; j++) {
-      const int ip = min(i0 + ab[j - 1], bxI - 1), iq = min(i0 + ab[j], bxI - 1);
-      if (ip == iq) break;
-      for (int k = 0; k < BX_DINGE; k++) if (bxDing[k].art != BD_LEER && bxDing[k].x >= ip * 2.0f && bxDing[k].x < iq * 2.0f && ns < 280) sp[ns++] = { k, 0, (int16_t)bxUnten, true };
-      if (bxT[iq & (BX_N - 1)] == BT_HOLZ && ns < 280) sp[ns++] = { ip, iq, (int16_t)bxUnten, false };
-      bxUnten = min(bxUnten, max(BX_OBEN, bxEgoStueck(ip, iq, 1, true)));
-    }
-    himmel(bxUnten);                                          // only above the ground
-    tft.neu(0, bxUnten, LCD_B, LCD_H - bxUnten);
-    bxBodenAlt = bxUnten;
-    for (int k = ns - 1; k >= 0; k--) {                       // far to near, each hidden as far as the ground in front of it reaches
-      bxUnten = sp[k].unten;
-      if (sp[k].ding) bxEgoDing(bxDing[sp[k].a], jetzt); else bxEgoStueck(sp[k].a, sp[k].b, 2, false);
-    }
-  } else {                                                    // turning over: far to near, behind the rider too
-    bxBodenAlt = BX_OBEN;
-    himmel(LCD_H);
-    for (int seite = 0; seite < 2; seite++) {
-      if (seite ? bxEc < -0.5f : bxEc > 0.5f) continue;
-      for (int j = min(n, seite ? n : 100) - 1; j > 0; j--) {
-        const int fern = min(i0 + (seite ? ab[j] : -ab[j]), bxI - 1), nah = min(i0 + (seite ? ab[j - 1] : -ab[j - 1]), bxI - 1);
-        const int ip = min(fern, nah), iq = max(fern, nah);
-        if (ip == iq) continue;
-        bxEgoStueck(ip, iq, 3, false);
-        for (auto &d : bxDing) if (d.art != BD_LEER && d.x >= ip * 2.0f && d.x < iq * 2.0f) bxEgoDing(d, jetzt);
-      }
-    }
-  }
-  bxUnten = LCD_H;
-  if (r.turbo > 0) for (int i = 0; i < 6; i++) { const float w = sbZuf(0, 6.28f), a = sbZuf(60, 110); bxBalken(120 + cosf(w) * a, BX_EY + sinf(w) * a, 120 + cosf(w) * (a + 30), BX_EY + sinf(w) * (a + 30), 0.7f, SB_WEISS); }
-  if (bxPhase != BX_STURZ && (r.schutz <= 0 || jetzt / 90 % 2)) bxLenker();
-  if (!r.boden && r.luft > 0.15f && bxPhase == BX_FAHRT) {    // level: the bar is the bike, the line the ground where it will land
-    float a;
-    bxLandung(r, a);
-    const float d = fabsf(bxRund(r.w - a)), y = BX_OBEN + 26, ca = cosf(a), sa = sinf(a), cw = cosf(r.w), sw = sinf(r.w);
-    bxBalken(120 - 30 * ca, y + 30 * sa, 120 + 30 * ca, y - 30 * sa, 3.0f, { 0.05f, 0.06f, 0.12f });
-    bxBalken(120 - 30 * ca, y + 30 * sa, 120 + 30 * ca, y - 30 * sa, 1.6f, f.kante);
-    bxBalken(120 - 15 * cw, y - 8 + 15 * sw, 120 + 15 * cw, y - 8 - 15 * sw, 4.4f, { 0.05f, 0.06f, 0.12f });
-    bxBalken(120 - 15 * cw, y - 8 + 15 * sw, 120 + 15 * cw, y - 8 - 15 * sw, 3.0f, d < BX_GLATT ? sbHex(0x40F070) : d < 0.6f ? sbHex(0xFFD23C) : sbHex(0xFF4040));
-  }
-}
-
 // ---- Picture
 static void bxHudMalen() {                                    // into sbSchicht: hearts, score, turbo, progress
   const BxWelt &w = BX_WELT[bxWelt];
@@ -734,7 +480,7 @@ static void bxBildMalen(uint32_t jetzt) {
   sbDreh = 0;
   sbKlippY = LCD_H;
   if (bxHud) bxHudMalen();
-  if (bxSicht) bxEgo(jetzt); else bxSeite(jetzt);
+  bxSeite(jetzt);
   sbFunkenMalen();
   sbPunkteMalen(jetzt);
   sbAnsageMalen(jetzt);
@@ -748,8 +494,8 @@ static void bxPhaseSetzen(uint8_t p) {
   if (rennPhase != licht) { rennPhase = licht; rennSeit = bxSeit; }
   bxHud = true;
 }
-static float bxOrtX() { return bxSicht ? LCD_B / 2 : bxRad.x - bxKamX + 10; }             // where points and sparks appear
-static float bxOrtY() { return bxSicht ? 196 : BX_LINIE - (bxRad.y - bxKamY); }
+static float bxOrtX() { return bxRad.x - bxKamX + 10; }      // where points and sparks appear
+static float bxOrtY() { return BX_LINIE - (bxRad.y - bxKamY); }
 static void bxZaehlen(float n, bool zeigen, float hoch = 40) {
   n *= bxFach;
   bxPunkte = min((uint32_t)9999990, bxPunkte + (uint32_t)n);
@@ -802,7 +548,6 @@ static void bxKameraSetzen() {
   float a;
   bxKamX = bxRad.cx - BX_ICH;
   bxKamY = bxGrund(bxRad.x, a) - 6;
-  bxBlick = bxRad.w; bxKick = 0;
 }
 static void bxEtappeAnfangen() {
   bxWeltBauen((bxEtappe - 1) % 4);
@@ -811,7 +556,7 @@ static void bxEtappeAnfangen() {
   BxRad &r = bxRad;
   r = BxRad();
   bxI = -80; bxNiv = 58; bxLetzter = 255; bxBogenDa = bxFlach = false;
-  bxFreiAlt = bxBodenAlt = BX_OBEN;
+  bxFreiAlt = BX_OBEN;
   bxZielX = 5200 + 300.0f * min((int)bxEtappe - 1, 8);        // about 32 s
   bxZug(220, 0, 0, BT_HOLZ, 0); bxZug(120, -58, 1, BT_HOLZ, 0); bxZug(130, 0);          // start tower and roll-in
   bxDazu(BD_FAHNE, 62, 58);
@@ -848,7 +593,6 @@ static void bxMelden(int m) {                                 // sound, sparks a
   const bool rauh = r.dw > 0.6f, glatt = r.dw < BX_GLATT && r.landA < -0.12f && r.luft > 0.45f;
   klang(KL_SCHLAEGER, rauh ? 220 : 130, rauh ? 150 : 190);
   sbFunken(x, y, rauh ? 9 : 5, rauh ? 120 : 70, w.erde + SbF{ 0.25f, 0.25f, 0.25f }, 0.35f, 2.4f);
-  bxKick = min(0.12f, r.luft * 0.1f);
   if (rauh) {                                                 // wobble: speed and combo are gone
     r.v *= 0.8f; bxWackel = 0.25f; bxFach = 1; bxFachBis = 0; bxHud = true;
     r.trickS = 0; r.salti = 0;
@@ -880,7 +624,7 @@ static void bxEinsammeln() {
     if (fabsf(r.cx - d.x) > 22 || fabsf(r.cy + 6 - d.y) > 30) continue;
     const uint8_t a = d.art;
     d.art = BD_LEER;
-    const float x = bxSicht ? LCD_B / 2 : d.x - bxKamX, y = bxSicht ? 170 : BX_LINIE - (d.y - bxKamY);
+    const float x = d.x - bxKamX, y = BX_LINIE - (d.y - bxKamY);
     if (a == BD_MUENZE) {
       static const uint16_t L[8] = { 256, 287, 322, 341, 384, 431, 483, 512 };
       bxLeiter = bxUhr < bxMuenzBis ? min(bxLeiter + 1, 7) : 0;
@@ -911,21 +655,13 @@ static void bxStarten() {
   bxEtappeAnfangen();
   bxBildSeit = millis();
 }
-static void bxLaden() {                                      // best score and view, once
+static void bxLaden() {                                      // best score, once
   static bool da = false;
   if (da) return;
   da = true;
   bxRekord = nvs.isKey("bmxbest") ? nvs.getUInt("bmxbest", 0) : 0;
-  bxSicht = nvs.isKey("bmxsicht") ? nvs.getUChar("bmxsicht", 0) & 1 : 0;
 }
 static uint32_t bmxRekord() { bxLaden(); return bxRekord; }
-static bool bmxEgo() { bxLaden(); return bxSicht; }
-static void bmxSichtWechseln() {
-  bxLaden();
-  bxSicht ^= 1;
-  nvs.putUChar("bmxsicht", bxSicht);
-  klang(KL_BLAETTERN);
-}
 static void bmxStarten() {                                    // red button on the bike panel
   bxLaden();
   if (!bxWeltBauen(0)) { blitz(BLITZ_FEHLER); return; }
@@ -942,14 +678,13 @@ static void bmxTaste(uint8_t neu) {
 static void bmxGeste(uint8_t, int, int) {
   if (bxPhase == BX_ENDE && millis() - bxSeit > 700) { bxAuto = false; bxStarten(); }
 }
-// web: the game rides alone, sicht 0 = from the side, 1 = rider view, else as it is
-static void bmxDemo(bool an, int sicht) {
+// web: the game rides alone
+static void bmxDemo(bool an) {
   if (!an) { if (anzeige == ANZ_BMX) zeigeFahrrad(); return; }
   if (anzeige != ANZ_FAHRRAD && anzeige != ANZ_BMX) zeigeFahrrad();
   if (anzeige != ANZ_FAHRRAD && anzeige != ANZ_BMX) return;
   bmxStarten();
   if (anzeige != ANZ_BMX) return;
-  if (sicht == 0 || sicht == 1) bxSicht = sicht;
   bxAuto = true;
 }
 
@@ -1048,18 +783,14 @@ static void bmxUpdate() {
   ziel = max(ziel, r.y - 108);
   bxKamX = r.cx - BX_ICH;
   bxKamY += (ziel - bxKamY) * min(1.0f, dt * 5);
-  if (r.boden) { bxBlick -= 6.28318f * lroundf((bxBlick - r.w) / 6.28318f); bxBlick += (r.w - bxBlick) * min(1.0f, dt * 10); } else bxBlick = r.w;
-  bxKick = max(0.0f, bxKick - dt * 0.7f);
-  if (!bxSicht) {
-    for (auto &k : sbFunke) { k.x -= bxKamX - vorKamX; k.y += bxKamY - vorKamY; }
-    for (auto &p : sbPunkte) p.x -= (bxKamX - vorKamX) * 0.3f;
-  }
+  for (auto &k : sbFunke) { k.x -= bxKamX - vorKamX; k.y += bxKamY - vorKamY; }
+  for (auto &p : sbPunkte) p.x -= (bxKamX - vorKamX) * 0.3f;
   sbFunkenWeiter(dt);
   bxWackel = max(0.0f, bxWackel - dt);
-  const float echtX = bxKamX, echtB = bxBlick;
-  if (bxWackel > 0) { bxKamX += 4 * sinf(bxWackel * 70) * bxWackel / 0.35f; bxBlick += 0.03f * sinf(bxWackel * 70) * bxWackel / 0.35f; }
+  const float echtX = bxKamX;
+  if (bxWackel > 0) bxKamX += 4 * sinf(bxWackel * 70) * bxWackel / 0.35f;
   bxBildMalen(jetzt);
-  bxKamX = echtX; bxBlick = echtB;
+  bxKamX = echtX;
   sbMessen("BMX", micros() - t0);
 }
 

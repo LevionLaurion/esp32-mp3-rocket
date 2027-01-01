@@ -1009,7 +1009,7 @@ static void pnWeiter(uint32_t jetzt) {                        // ball lost: next
 
 static void pinballUpdate() {
   const uint32_t jetzt = millis();
-  if (anzeige == ANZ_PINBALL || anzeige == ANZ_BREAKOUT || anzeige == ANZ_FAHRRAD || anzeige == ANZ_BMX) klangLaden(); else klangAn = false;
+  if (anzeige == ANZ_PINBALL || anzeige == ANZ_BREAKOUT || anzeige == ANZ_FAHRRAD || anzeige == ANZ_BMX || anzeige == ANZ_COCKPIT) klangLaden(); else klangAn = false;
   if (anzeige != ANZ_PINBALL || jetzt - pnBild < PN_BILD_MS) return;
   const float dt = min(0.05f, (jetzt - pnBild) / 1000.0f);
   if (pnPhase == PN_TAFEL && pnTasteWarte && jetzt - pnTasteSeit >= PN_WARTE_MS) { const int d = pnTasteWarte; pnTasteWarte = 0; pnBlaettern(d); return; }
