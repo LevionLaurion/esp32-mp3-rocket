@@ -2470,203 +2470,36 @@ static inline uint16_t rgb565(int r, int g, int b) {
   return (uint16_t)(((r & 0xF8) << 8) | ((g & 0xFC) << 3) | ((b & 0xFF) >> 3));
 }
 
-// Rocket with its tip at y, x is the center, flamme = flame length
-#define RAK_H    104
-#define BODEN_Y  250                       // top edge of the launch pad
-static void animRakete(int x, int y, int flamme) {
-  const uint16_t ROT = rgb565(230, 30, 35), DROT = rgb565(150, 15, 25);
-  const uint16_t GRAU = rgb565(120, 122, 135), HELL = rgb565(200, 205, 218);
-  if (flamme > 0) {
-    int u = y + RAK_H;
-    tft.fillTriangle(x - 16, u, x + 16, u, x, u + flamme, rgb565(255, 80, 0));
-    tft.fillTriangle(x - 11, u, x + 11, u, x, u + flamme * 7 / 10, rgb565(255, 190, 0));
-    tft.fillTriangle(x - 5, u, x + 5, u, x, u + flamme * 4 / 10, ST77XX_WHITE);
-  }
-  tft.fillTriangle(x - 11, y + 94, x + 11, y + 94, x + 15, y + RAK_H, GRAU);       // nozzle
-  tft.fillTriangle(x - 11, y + 94, x - 15, y + RAK_H, x + 15, y + RAK_H, GRAU);
-  tft.fillTriangle(x - 20, y + 62, x - 20, y + 94, x - 38, y + 102, ROT);          // fins
-  tft.fillTriangle(x + 20, y + 62, x + 20, y + 94, x + 38, y + 102, DROT);
-  tft.fillRoundRect(x - 20, y + 28, 41, 68, 8, ST77XX_WHITE);                      // body
-  tft.fillRect(x + 11, y + 34, 7, 58, HELL);
-  tft.fillRect(x - 20, y + 78, 41, 7, ROT);
-  tft.fillRect(x - 3, y + 86, 7, 16, DROT);                                        // front fin
-  tft.fillTriangle(x, y, x - 20, y + 32, x + 20, y + 32, ROT);                     // tip
-  tft.fillTriangle(x, y, x + 8, y + 32, x + 20, y + 32, DROT);
-  tft.fillCircle(x, y + 52, 11, GRAU);                                             // window
-  tft.fillCircle(x, y + 52, 8, rgb565(40, 170, 255));
-  tft.fillCircle(x - 3, y + 49, 2, ST77XX_WHITE);
-}
+// Rocket launch at power-on: painted in raketenstart.h
+static void rsBild(uint32_t t);
+static void rsNeu();
+// Shutdown: countdown with a padlock, painted in raketenstart.h
+static void rsAusBild(uint32_t t);
 
-// Sky, fades to black with the height (cam)
-static void animHimmel(int cam) {
-  float d = cam > 700 ? 0.0f : 1.0f - cam / 700.0f;
-  for (int b = 0; b < LCD_H; b += 10) {
-    float h = (float)b / LCD_H, k = h * h * d;
-    tft.fillRect(0, b, LCD_B, 10, rgb565(8 + 30 * k, 10 + 70 * k, 30 + 130 * k));
-  }
-}
-
-// Stars in three depths
-static void animSterne(int cam, int strich, uint32_t t) {
-  for (int i = 0; i < 48; i++) {
-    uint32_t h = (uint32_t)(i + 1) * 2654435761u;
-    int x = h % LCD_B, tiefe = 1 + (h >> 12) % 3;
-    int y = (int)(((h >> 4) % 640) + (uint32_t)cam * tiefe / 3) % 640 - 180;
-    if (y < 0 || y >= LCD_H) continue;
-    uint8_t g = 110 + 45 * tiefe;
-    if ((t / 120 + i) % 9 == 0) g /= 2;
-    int l = 1 + strich * tiefe / 3;
-    tft.fillRect(x, y - l + 1, tiefe == 3 ? 2 : 1, l, rgb565(g, g, g));
-  }
-}
-
-// Launch pad with tower, arm = arm length
-static void animRampe(int cam, int arm) {
-  int y0 = BODEN_Y + cam;
-  if (y0 - 150 >= LCD_H) return;
-  const uint16_t T = rgb565(150, 150, 165), D = rgb565(85, 85, 100);
-  int tx = 42, top = y0 - 150;
-  tft.fillRect(tx, top, 3, 150, T);
-  tft.fillRect(tx + 14, top, 3, 150, T);
-  for (int y = top; y < y0 - 8; y += 15) {
-    tft.drawLine(tx, y, tx + 16, y + 15, D);
-    tft.drawLine(tx + 16, y, tx, y + 15, D);
-    tft.fillRect(tx, y, 17, 2, T);
-  }
-  if (arm > 0) tft.fillRect(tx + 17, y0 - 66, arm, 4, T);
-  tft.fillRect(0, y0 + 8, LCD_B, LCD_H, rgb565(30, 60, 35));
-  tft.fillRect(MITTE_X - 46, y0, 93, 10, D);
-  tft.fillRect(MITTE_X - 30, y0 - 4, 61, 5, T);
-}
-
-// Smoke clouds that grow and fade
-struct Rauch { float x, y, r, vx, vy; bool an; };
-static Rauch    rauch[40];
-static uint32_t animFrame = 0, animZufall = 1;
-static int animZ(int n) { animZufall = animZufall * 1103515245u + 12345u; return (int)((animZufall >> 16) % (uint32_t)n); }
-static void rauchNeu(float x, float y, float vx, float vy, float r) {
-  for (auto &p : rauch) if (!p.an) { p = { x, y, r, vx, vy, true }; return; }
-}
-static void rauchZeichnen(int cam, float dt) {
-  for (auto &p : rauch) {
-    if (!p.an) continue;
-    p.x += p.vx * dt; p.y += p.vy * dt; p.r += 16 * dt; p.vx *= 0.96f;
-    int y = (int)p.y + cam;
-    if (p.r > 36 || y - p.r > LCD_H) { p.an = false; continue; }
-    uint8_t g = 235 - (uint8_t)(p.r * 3.5f);
-    tft.fillCircle((int)p.x, y, (int)p.r, rgb565(g, g, g + 6));
-  }
-}
-
-// One frame of the launch, t = time since the start
-static void animStartBild(uint32_t t) {
-  float dt = animFrame && t > animFrame ? min(0.1f, (t - animFrame) / 1000.0f) : 0.03f;
-  animFrame = t;
-  const int TIP0 = BODEN_Y - 4 - RAK_H;
-  if (t < ANIM_EIN_COUNT_MS) {
-    int n = 5 - (int)(t / 1000);
-    uint32_t s = t % 1000;
-    int arm = t < 3500 ? 37 : max(0, 37 - (int)(t - 3500) / 30);
-    int flamme = 0;
-    if (n == 1) {
-      flamme = 6 + (int)s / 35 + animZ(10);
-      if (animZ(2)) rauchNeu(MITTE_X + animZ(30) - 15, BODEN_Y - 2, (animZ(2) ? 1 : -1) * (25 + animZ(40)), -6, 5);
-    }
-    animHimmel(0);
-    animSterne(0, 0, t);
-    rauchZeichnen(0, dt);
-    animRampe(0, arm);
-    animRakete(MITTE_X, TIP0 + (n == 1 ? animZ(3) - 1 : 0), flamme);
-    uint16_t farbe = n <= 2 ? ST77XX_RED : n == 3 ? ST77XX_YELLOW : ST77XX_GREEN;
-    uint8_t g = 200 - s / 5;
-    for (int k = 0; k < 3; k++) tft.drawCircle(MITTE_X, 64, 40 + s / 10 + k, rgb565(g, g, g));
-    char z[4];
-    snprintf(z, sizeof(z), "%d", n);
-    textMitte(z, MITTE_X, 94, &FreeSansBold24pt7b, farbe, 2);
-    if (n != animZahl) { animZahl = n; lichtWert = n * 2; }
-    return;
-  }
-  uint32_t f = t - ANIM_EIN_COUNT_MS;
-  if (animPhase == 0) { animPhase = 1; lichtStartSeit = millis(); }
-  const uint32_t RAUS = ANIM_ZUEND_MS + ANIM_STEIG_MS, BLITZ = RAUS + ANIM_RAUS_MS;
-  if (f >= BLITZ) {
-    uint8_t g = 255 - (uint8_t)min(255UL, (unsigned long)(f - BLITZ) * 255UL / ANIM_BLITZ_MS);
-    tft.fillScreen(rgb565(g, g, g));
-    return;
-  }
-  float st = f > ANIM_ZUEND_MS ? (min(f, RAUS) - ANIM_ZUEND_MS) / 1000.0f : 0.0f;
-  float alt = 50.0f * st * st;
-  float v = 100.0f * st;
-  const int FOLGE = TIP0 - 50;
-  int cam = alt > FOLGE ? (int)(alt - FOLGE) : 0;
-  int tip = TIP0 - (int)alt + cam;
-  if (f > RAUS) { float r = (f - RAUS) / 1000.0f; tip -= (int)(700.0f * r * r + 150.0f * r); }
-  int wackel = f < 2400 ? (int)(4 * (1.0f - f / 2400.0f)) : 0;
-  int dx = wackel ? animZ(2 * wackel + 1) - wackel : 0;
-  float duese = TIP0 - alt + RAK_H;
-  if (f < RAUS)
-    for (int k = 0; k < 2; k++) {
-      if (alt < 30) rauchNeu(MITTE_X + animZ(24) - 12, duese, (animZ(2) ? 1 : -1) * (50 + animZ(90)), -10 - animZ(15), 6);
-      else          rauchNeu(MITTE_X + animZ(10) - 5, duese + 6, animZ(30) - 15, 30, 5);
-    }
-  animHimmel(cam);
-  animSterne(cam, min(40, (int)(v / 25)), t);
-  rauchZeichnen(cam, dt);
-  animRampe(cam, 0);
-  animRakete(MITTE_X + dx, tip, (f < RAUS ? 40 : 55) + animZ(f < ANIM_ZUEND_MS ? 20 : 35));
-  if (f < 1500 && (f / 150) % 2 == 0)
-    textMitte("START!", MITTE_X, 50, &FreeSansBold24pt7b, ST77XX_YELLOW);
-}
-
-// Padlock; hub = how far the shackle is open (0 = closed)
-#define SCHLOSS_BY   198
-#define SCHLOSS_AUF  28
-static void animSchloss(int hub) {
-  const int cx = MITTE_X, by = SCHLOSS_BY;
-  tft.fillRect(cx - 38, by - 80, 76, 80, ST77XX_BLACK);
-  int oy = by - 16 - hub;
-  tft.fillCircle(cx, oy, 34, C_MUTED);
-  tft.fillCircle(cx, oy, 26, ST77XX_BLACK);
-  tft.fillRect(cx - 36, oy, 73, 40, ST77XX_BLACK);
-  int lang = by - oy + 4;
-  tft.fillRect(cx - 34, oy, 8, lang, C_MUTED);
-  if (lang - hub > 0) tft.fillRect(cx + 27, oy, 8, lang - hub, C_MUTED);
-  tft.fillRoundRect(cx - 48, by, 97, 72, 12, C_VOL_FG);
-  tft.fillCircle(cx, by + 28, 8, ST77XX_BLACK);
-  tft.fillRect(cx - 4, by + 28, 9, 20, ST77XX_BLACK);
-}
-
-// Shutdown countdown
-#define ZIFFER_Y      112
-static void animCountdown(int n, bool ein) {
-  tft.fillRect(0, 0, LCD_B, ZIFFER_Y + 4, ST77XX_BLACK);
-  textMitte(ein ? "START IN" : "OFF IN", MITTE_X, 32, &FreeSansBold12pt7b, C_MUTED);
-  char z[4];
-  snprintf(z, sizeof(z), "%d", n);
-  textMitte(z, MITTE_X, ZIFFER_Y, &FreeSansBold24pt7b, n <= 3 ? ST77XX_RED : ST77XX_GREEN, 2);
-  lichtWert = n;
-
-  if (!ein) animSchloss(SCHLOSS_AUF);
-}
-
-// Picture collapses to a line, then to a dot
+// Picture collapses like an old tube: a bright band with a glow, then a line, then a dot that fades
 static void animRoehre(uint32_t f) {
   const int my = LCD_H / 2;
-  float p = (float)f / (float)ANIM_ROEHRE_MS;
-  if (p < 0.55f) {
-    int h = (int)(LCD_H * (1.0f - p / 0.55f)) + 4;
-    tft.fillRect(0, 0, LCD_B, my - h / 2, ST77XX_BLACK);
-    tft.fillRect(0, my + h / 2, LCD_B, LCD_H - (my + h / 2), ST77XX_BLACK);
-    tft.fillRect(0, my - h / 2, LCD_B, h, ST77XX_WHITE);
-    return;
+  const float p = (float)f / (float)ANIM_ROEHRE_MS;
+  uint16_t *b = tft.getBuffer();
+  if (p < 0.55f) {                                           // the band gets lower
+    const float h = LCD_H * (1 - p / 0.55f) / 2 + 2;
+    for (int y = 0; y < LCD_H; y++) {
+      const float d = fabsf(y - my) - h;
+      const int hell = d <= 0 ? 255 : d < 10 ? (int)(150 * (1 - d / 10) * (1 - d / 10)) : 0;
+      const uint16_t c = rgb565(hell, hell, min(255, hell + hell / 8));
+      for (int x = 0; x < LCD_B; x++) b[y * LCD_B + x] = c;
+    }
+  } else {                                                   // the line gets shorter, at the end a dot fades
+    const float w = p < 0.85f ? LCD_B * (1 - (p - 0.55f) / 0.30f) / 2 + 4 : 0, kraft = p < 0.85f ? 1 : max(0.0f, 1 - (p - 0.85f) / 0.15f);
+    memset(b, 0, LCD_B * LCD_H * 2);
+    for (int y = my - 9; y <= my + 9; y++)
+      for (int x = 0; x < LCD_B; x++) {
+        const float dx = max(0.0f, fabsf(x - MITTE_X) - w), d = sqrtf(dx * dx + (y - my) * (y - my));
+        const int hell = (int)((d < 2 ? 255 : d < 9 ? 170 * (1 - d / 9) * (1 - d / 9) : 0) * kraft);
+        if (hell) b[y * LCD_B + x] = rgb565(hell, hell, min(255, hell + hell / 8));
+      }
   }
-  tft.fillRect(0, 0, LCD_B, LCD_H, ST77XX_BLACK);
-  if (p < 0.85f) {
-    int w = (int)(LCD_B * (1.0f - (p - 0.55f) / 0.30f)) + 8;
-    tft.fillRect(MITTE_X - w / 2, my - 2, w, 5, ST77XX_WHITE);
-  } else {
-    tft.fillCircle(MITTE_X, my, 3, p < 0.95f ? ST77XX_WHITE : C_MUTED);
-  }
+  tft.ganzNeu();
 }
 
 // End of the animation, also when skipped
@@ -2698,9 +2531,7 @@ static void animStarten(bool ein) {
   animY     = -1000;
   animHub   = -1;
   animPhase = 0;
-  animFrame = 0;
-  animZufall = esp_random() | 1;
-  for (auto &p : rauch) p.an = false;
+  rsNeu();
   anzeige   = ANZ_ANIM;
   tft.fillScreen(ST77XX_BLACK);
   if (wecken) blkBlende(BLK_HELL);
@@ -2713,25 +2544,15 @@ static void animUpdate() {
 
   if (ein) {
     if (t >= ANIM_EIN_COUNT_MS + ANIM_RAKETE_MS) { animSofortEnde(); return; }
-    animStartBild(t);
+    rsBild(t);
     return;
   }
 
-  if (t < ANIM_COUNT_MS) {
-    int n = 10 - (int)(t / 1000);
-    if (n != animZahl) { animZahl = n; animCountdown(n, ein); }
-    return;
-  }
+  if (t < ANIM_COUNT_MS) { rsAusBild(t); return; }
 
   uint32_t f = t - ANIM_COUNT_MS;
 
-  if (animPhase < 2 && f < ANIM_SCHLOSS_MS) {
-    if (animPhase == 0) { animPhase = 1; tft.fillRect(0, 0, LCD_B, ZIFFER_Y + 4, ST77XX_BLACK); }
-    int hub = SCHLOSS_AUF - (int)((float)SCHLOSS_AUF * f / (float)(ANIM_SCHLOSS_MS - 600));
-    if (hub < 0) hub = 0;
-    if (hub != animHub) { animHub = hub; animSchloss(hub); }
-    return;
-  }
+  if (animPhase < 2 && f < ANIM_SCHLOSS_MS) { animPhase = 1; rsAusBild(t); return; }
 
   if (animPhase < 2) { animPhase = 2; animSeit = millis() - ANIM_COUNT_MS; f = 0; }
   if (f >= ANIM_ROEHRE_MS) { animSofortEnde(); return; }
@@ -3009,6 +2830,110 @@ static bool rnGegnerDarf(int k, float y, int lang) {
   return true;
 }
 
+#include "spielbild.h"
+#include "spielrahmen.h"
+// Cars are painted once per colour as pictures with soft edges (3 x 3 samples per pixel), the light comes from the top left
+struct RnBild { uint16_t farbe; uint8_t art; SbSprite s; };  // art: 0 car, 1 your car, 2 truck, 3 bus, 4 and 5 police with the left or the right lamp on
+static RnBild rnBilder[30];
+static int    rnBilderN = 0;
+
+template <class F> static void rnBildNeu(SbSprite &s, int b, int h, F f) {
+  if (!sbSpritePlatz(s, b, h)) return;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < b; x++) {
+      SbF c = { 0, 0, 0 };
+      float a = 0;
+      for (int k = 0; k < 9; k++) {
+        const SbFA q = f(x + (k % 3 + 0.5f) / 3, y + (k / 3 + 0.5f) / 3);
+        c = c + q.c * q.a; a += q.a;
+      }
+      s.px[y * b + x] = a > 0 ? sb565(c * (1 / a)) : 0;
+      s.a[y * b + x] = (uint8_t)(a * 32 / 9 + 0.5f);
+    }
+}
+static SbFA rnGlas(float x, float y, float hell) {           // window: dark blue with a light band across
+  const float band = sbG(1 - fabsf(x + y * 0.7f - 3) / 3.5f);
+  return { sbMix(SbF{ 0.09f, 0.14f, 0.25f }, SbF{ 0.5f, 0.68f, 0.88f }, (0.18f + 0.5f * band) * hell), 1 };
+}
+static SbFA rnAutoMalen(float px, float py, SbF lack, int art) {      // 30 x 48, the front at the top; art as in RnBild
+  const float x = px - 15, y = py, ax = fabsf(x);
+  const float d = Pinsel::kasten(x, y, 0, 24, 24, 46, 8);   // body 24 x 46 with round corners
+  if (d > 0) {
+    if (ax < 14.6f && ((y > 7 && y < 17.5f) || (y > 31 && y < 41.5f))) return { { 0.08f, 0.08f, 0.1f }, 1 };      // tyres
+    if (ax > 11 && ax < 14.2f && y > 17.5f && y < 20.5f) return { lack * 0.8f, 1 };                               // mirrors
+    return { { 0, 0, 0 }, 0 };
+  }
+  SbF c = lack * (1.1f - 0.42f * (ax / 12) * (ax / 12) - (x > 0 ? 0.08f : 0));      // rounded sides, the right one in the shade
+  if (d > -1.1f) c = c * 0.68f;
+  if (art == 1 && ax < 2.2f) c = { 0.97f, 0.97f, 1 };                            // stripe of your car
+  if (art >= 4 && ((y > 5.5f && y < 9.5f) || (y > 42.5f && y < 45.5f))) c = { 0.12f, 0.35f, 0.9f };      // police: blue bands
+  if (y > 11.5f && y < 20.5f && ax < 9.2f - (20.5f - y) * 0.13f) return rnGlas(x, y - 11, 1);            // windscreen
+  if (y > 33.5f && y < 39.5f && ax < 8.8f - (y - 33.5f) * 0.18f) return rnGlas(x, y - 33, 0.55f);        // rear window
+  if (y >= 20.5f && y <= 33.5f) {                                                 // roof with the side windows
+    if (ax > 9.3f && ax < 10.6f && y > 21.5f && y < 32.5f) return { { 0.1f, 0.15f, 0.26f }, 1 };
+    if (ax < 9.3f) {
+      if (art >= 4 && y > 24 && y < 31) return { (art == 4) == (x < 0) ? SbF{ 0.55f, 0.82f, 1 } : SbF{ 0.06f, 0.14f, 0.45f }, 1 };      // light bar
+      c = c * 1.1f + SbF{ 0.07f, 0.07f, 0.07f } * sbG(1 - fabsf(x + 4.5f) / 2.5f);     // gloss along the roof
+    }
+  }
+  if (y > 1.3f && y < 4.6f && ax > 4.5f && ax < 10.5f) return { { 1, 0.95f, 0.62f }, 1 };        // headlights
+  if (y > 43.6f && y < 46.6f && ax > 5 && ax < 10.5f) return { { 0.85f, 0.06f, 0.06f }, 1 };     // tail lights
+  if ((fabsf(y - 10.8f) < 0.45f || fabsf(y - 40.8f) < 0.45f) && ax < 9.5f) c = c * 0.78f;        // edges of bonnet and boot
+  return { c, 1 };
+}
+static SbFA rnLasterMalen(float px, float py, SbF lack, bool bus) {   // 30 x 76: truck with a box, or a bus
+  const float x = px - 15, y = py, ax = fabsf(x);
+  const float schatten = 1.08f - 0.3f * (ax / 14) * (ax / 14) - (x > 0 ? 0.07f : 0);
+  const bool rad = ax < 14.8f && ((y > 9 && y < 20) || (y > 43 && y < 54) || (y > 58 && y < 69));
+  if (bus) {
+    const float d = Pinsel::kasten(x, y, 0, 38, 27, 75, 6);
+    if (d > 0) return { { 0.08f, 0.08f, 0.1f }, rad ? 1.0f : 0.0f };
+    if (y > 4.5f && y < 12.5f && ax < 10.5f) return rnGlas(x, y - 4, 1);
+    for (int k = 0; k < 3; k++)                               // roof lights
+      if (Pinsel::kasten(x, y, 0, 25.5f + k * 16, 15, 10, 3) < 0) return { sbMix(SbF{ 1, 0.93f, 0.62f }, SB_WEISS, 0.35f * sbG(1 - fabsf(x + 3) / 3)), 1 };
+    if (y > 1.2f && y < 4.2f && ax > 5 && ax < 11) return { { 1, 0.95f, 0.62f }, 1 };
+    if (y > 71.8f && y < 74.6f && ax > 5.5f && ax < 11.5f) return { { 0.85f, 0.06f, 0.06f }, 1 };
+    return { SbF{ 0.98f, 0.76f, 0.08f } * (d > -1.1f ? 0.7f : schatten), 1 };
+  }
+  const float dk = Pinsel::kasten(x, y, 0, 11, 25, 22, 6), dl = Pinsel::kasten(x, y, 0, 50, 28, 52, 2.5f);      // cab and box
+  if (dk > 0 && dl > 0) {
+    if (rad) return { { 0.08f, 0.08f, 0.1f }, 1 };
+    return { { 0.2f, 0.2f, 0.24f }, ax < 4 && y >= 21 && y <= 25 ? 1.0f : 0.0f };        // coupling
+  }
+  if (dl <= 0) {                                              // the box: light grey, a panel in the colour of the cab
+    if (y > 72.6f && y < 75.2f && ax > 6 && ax < 12) return { { 0.85f, 0.06f, 0.06f }, 1 };
+    if (dl > -1.1f) return { SbF{ 0.62f, 0.63f, 0.66f }, 1 };
+    if (Pinsel::kasten(x, y, 0, 49, 20, 38, 2) < 0) return { lack * schatten * (0.95f + 0.12f * sbG(1 - fabsf(x + 4) / 3)), 1 };
+    return { SbF{ 0.9f, 0.91f, 0.94f } * schatten, 1 };
+  }
+  if (y > 5.5f && y < 13.5f && ax < 9.5f) return rnGlas(x, y - 5, 1);
+  if (y > 1.2f && y < 4.2f && ax > 4.5f && ax < 10.5f) return { { 1, 0.95f, 0.62f }, 1 };
+  return { lack * (dk > -1.1f ? 0.7f : schatten), 1 };
+}
+static const SbSprite &rnBildVon(uint8_t art, uint16_t farbe) {      // the picture for this kind and colour, painted at first use
+  for (int i = 0; i < rnBilderN; i++) if (rnBilder[i].art == art && rnBilder[i].farbe == farbe) return rnBilder[i].s;
+  RnBild &n = rnBilder[min(rnBilderN, 29)];
+  const SbF lack = { ((farbe >> 11) << 3) / 248.0f, ((farbe >> 5 & 63) << 2) / 252.0f, ((farbe & 31) << 3) / 248.0f };
+  const bool lang = art == 2 || art == 3;
+  n.art = art; n.farbe = farbe;
+  rnBildNeu(n.s, RN_AUTO_B, lang ? RN_LASTER_H : RN_AUTO_H, [&](float x, float y) { return lang ? rnLasterMalen(x, y, lack, art == 3) : rnAutoMalen(x, y, lack, art); });
+  if (n.s.px && rnBilderN < 29) rnBilderN++;
+  return n.s;
+}
+static void rnBildMalen(const SbSprite &s, int x, int y, uint16_t sonst) {      // x, y = left top; not over the fog (tft.kappe). sonst = colour if there is no picture
+  if (!s.px) { if (sonst) tft.fillRoundRect(x + 2, y, RN_AUTO_B - 4, RN_AUTO_H, 8, sonst); return; }
+  const int xa = max(0, x), xe = min((int)LCD_B, x + s.b), ya = max((int)tft.kappe, y), ye = min((int)LCD_H, y + s.h);
+  if (xa >= xe || ya >= ye) return;
+  uint16_t *p = tft.getBuffer();
+  for (int j = ya; j < ye; j++) {
+    const uint16_t *q = s.px + (j - y) * s.b - x;
+    const uint8_t  *a = s.a + (j - y) * s.b - x;
+    uint16_t *z = p + j * LCD_B;
+    for (int i = xa; i < xe; i++) { const int t = a[i]; if (t >= 32) z[i] = q[i]; else if (t) z[i] = sbMisch565(z[i], q[i], t); }
+  }
+  tft.neu(xa, ya, xe - xa, ye - ya);
+}
+
 // ---- Draw the road
 // Rows y to y1 with the same edge, between x and x1
 static void rnZeilen(int x, int x1, int y, int y1) {
@@ -3016,42 +2941,61 @@ static void rnZeilen(int x, int x1, int y, int y1) {
   uint8_t umg = neu ? rnNeu.umg : rnAlt.umg;
   const RnFarben &f = rnFarben(umg, neu ? rnNeu.nacht : rnAlt.nacht);
   const int l = rnKante(false, y), r = rnKante(true, y), weg = (int)rnWeg;
-  auto flaeche = [&](int a, int e, uint16_t c) {
-    a = max(a, x);
-    e = min(e, x1);
-    if (a < e) tft.fillRect(a, y, e - a, y1 - y, c);
-  };
-  auto muster = [&](int a, int e, int L, uint16_t c1, uint16_t c2) {
-    a = max(a, x);
-    e = min(e, x1);
+  y = max(y, (int)tft.kappe);
+  if (x >= x1 || y >= y1) return;
+  // what stands still: verge and asphalt get darker towards the curbs, each lane has two faint tracks. The same in every row
+  static uint16_t zeile[LCD_B];
+  for (int i = x; i < x1; i++) {
+    uint16_t c = f.asphalt;
+    int k = 0;
+    if (i < l - RN_STEIN_B) { c = f.links; k = i - (l - RN_STEIN_B - 10); }
+    else if (i >= r + RN_STEIN_B) {
+      if (umg != RN_STRAND) { c = f.rechts; k = r + RN_STEIN_B + 9 - i; }
+      else c = i < r + RN_STEIN_B + 6 ? f.links : i < r + RN_STEIN_B + 9 ? f.strich : f.rechts;
+    } else if (i >= l && i < r) {
+      const int d = min(i - l, r - 1 - i), u = (i - RN_SPUR_A) % RN_SPUR_B;
+      k = d < 7 ? 7 - d : abs(u - 13) <= 2 || abs(u - 32) <= 2 ? 2 : 0;
+    }
+    zeile[i] = k > 0 ? sbMisch565(c, 0, min(k, 9)) : c;
+  }
+  uint16_t *p = tft.getBuffer();
+  for (int j = y; j < y1; j++) memcpy(p + j * LCD_B + x, zeile + x, (x1 - x) * 2);
+  tft.neu(x, y, x1 - x, y1 - y);
+  // what moves: curbs (form -1 lit from the left, 1 from the right) and the dashes between the lanes (form 0)
+  auto muster = [&](int a0, int e0, int L, uint16_t c1, uint16_t c2, int form) {
+    const int a = max(a0, x), e = min(e0, x1);
     if (a >= e) return;
     const int P = 2 * L, o = weg % P;
     for (int yy = y; yy < y1;) {
-      int s = ((yy - o) % P + P) % P;
-      bool an = s < L;
-      int bis = min(y1, yy + (an ? L - s : P - s));
-      tft.fillRect(a, yy, e - a, bis - yy, an ? c1 : c2);
+      const int s = ((yy - o) % P + P) % P;
+      const bool an = s < L;
+      const int bis = min(y1, yy + (an ? L - s : P - s));
+      const uint16_t c = an ? c1 : c2;
+      if (form) {
+        for (int i = a; i < e; i++) {
+          const int pos = form < 0 ? i - a0 : e0 - 1 - i, innen = e0 - a0 - 1 - pos;      // 0 = at the outer or at the inner edge
+          tft.fillRect(i, yy, 1, bis - yy, pos == 0 ? sbMisch565(c, 0xFFFF, 7) : pos == 1 ? sbMisch565(c, 0xFFFF, 3) : innen == 0 ? sbMisch565(c, 0, 9) : innen == 1 ? sbMisch565(c, 0, 4) : c);
+        }
+      } else {
+        tft.fillRect(a, yy, e - a, bis - yy, c);
+        if (an) for (int ende = 0; ende < 2; ende++) {          // first and last row of a dash lose their corners
+          const int zy = ende ? yy + (L - 1 - s) : yy - s;
+          if (zy < yy || zy >= bis) continue;
+          if (a0 >= x && a0 < x1) tft.fillRect(a0, zy, 1, 1, c2);
+          if (e0 - 1 >= x && e0 - 1 < x1) tft.fillRect(e0 - 1, zy, 1, 1, c2);
+        }
+      }
       yy = bis;
     }
   };
-  flaeche(0, l - RN_STEIN_B, f.links);
-  muster(l - RN_STEIN_B, l, RN_STEIN_L, f.stein1, f.stein2);
-  int a = l;
+  muster(l - RN_STEIN_B, l, RN_STEIN_L, f.stein1, f.stein2, -1);
   for (int k = 1; k < RN_SPUREN; k++) {
     bool alt = rnDrin(rnAlt, k - 1) && rnDrin(rnAlt, k), nn = rnDrin(rnNeu, k - 1) && rnDrin(rnNeu, k);
     if (!(neu ? nn : keil ? alt && nn : alt)) continue;
     int s = RN_SPUR_A + k * RN_SPUR_B;
-    flaeche(a, s - 2, f.asphalt);
-    muster(s - 2, s + 2, RN_STRICH_L, f.strich, f.asphalt);
-    a = s + 2;
+    muster(s - 2, s + 2, RN_STRICH_L, f.strich, f.asphalt, 0);
   }
-  flaeche(a, r, f.asphalt);
-  muster(r, r + RN_STEIN_B, RN_STEIN_L, f.stein1, f.stein2);
-  if (umg == RN_STRAND) {
-    flaeche(r + RN_STEIN_B, r + RN_STEIN_B + 6, f.links);
-    flaeche(r + RN_STEIN_B + 6, r + RN_STEIN_B + 9, f.strich);
-    flaeche(r + RN_STEIN_B + 9, LCD_B, f.rechts);
-  } else flaeche(r + RN_STEIN_B, LCD_B, f.rechts);
+  muster(r, r + RN_STEIN_B, RN_STEIN_L, f.stein1, f.stein2, 1);
 }
 
 // Redraw the background in this rectangle
@@ -3098,11 +3042,14 @@ static void rnStrasse(int d) {
 
 // Yellow arrows on a lane that ends (r = -1 left, 1 right)
 static void rnPfeil(int x, int y, int r) {
-  const uint16_t C = rgb565(255, 210, 0);
-  int s = x - r * 7;
-  tft.fillRect(s - 3, y + 9, 6, 21, C);
-  tft.fillRect(min(s - 3, s + r * 9), y + 9, 12, 6, C);
-  tft.fillTriangle(x + r * 2, y + 1, x + r * 2, y + 23, x + r * 12, y + 12, C);
+  static SbSprite s[2];
+  SbSprite &b = s[r > 0];
+  if (!b.px) sbSpriteFein(b, RN_PFEIL_B, RN_PFEIL_H, 3, [r](float px, float py) -> SbFA {
+    const float u = (px - 13) * r, v = py;                   // as if it pointed to the right
+    const bool drin = (u >= -10 && u < -4 && v >= 9 && v < 30) || (u >= -10 && u < 2 && v >= 9 && v < 15) || sbImDreieck(u, v, 2, 1, 2, 23, 12, 12);
+    return { SbF{ 1, 0.83f, 0.02f } * (v < 11 ? 1.0f : 0.93f), drin ? 1.0f : 0.0f };
+  });
+  rnBildMalen(b, x - RN_PFEIL_B / 2, y, 0);
 }
 static void rnPfeile(int d, bool weg) {
   if (!rnWechsel) return;
@@ -3129,68 +3076,33 @@ static void rnBlinkerMalen(int l, int y, int lang, int blink) {
 }
 // Car from above, x = center, y = top edge; blink: -1 left, 1 right
 static void rnAuto(int x, int y, uint16_t farbe, bool ich, int blink = 0) {
-  const uint16_t RAD = 0x18E3, SCHEIBE = rgb565(40, 60, 90), LICHT = rgb565(255, 235, 120), RUECK = rgb565(170, 0, 0);
-  const int l = x - RN_AUTO_B / 2, r = l + RN_AUTO_B - 5;
-  tft.fillRoundRect(l, y + 7, 5, 11, 2, RAD);
-  tft.fillRoundRect(r, y + 7, 5, 11, 2, RAD);
-  tft.fillRoundRect(l, y + RN_AUTO_H - 17, 5, 11, 2, RAD);
-  tft.fillRoundRect(r, y + RN_AUTO_H - 17, 5, 11, 2, RAD);
-  tft.fillRoundRect(l + 2, y, RN_AUTO_B - 4, RN_AUTO_H, 8, farbe);
-  tft.fillRoundRect(l + 6, y + 12, RN_AUTO_B - 12, 9, 3, SCHEIBE);
-  tft.fillRoundRect(l + 7, y + RN_AUTO_H - 13, RN_AUTO_B - 14, 6, 2, SCHEIBE);
-  tft.fillRect(l + 5, y + 1, 5, 3, LICHT);
-  tft.fillRect(r - 5, y + 1, 5, 3, LICHT);
-  tft.fillRect(l + 6, y + RN_AUTO_H - 4, 5, 3, RUECK);
-  tft.fillRect(r - 6, y + RN_AUTO_H - 4, 5, 3, RUECK);
-  if (ich) {
-    tft.fillRect(x - 2, y + 3, 4, 8, ST77XX_WHITE);
-    tft.fillRect(x - 2, y + 22, 4, 12, ST77XX_WHITE);
-  }
-  if (blink) rnBlinkerMalen(l, y, RN_AUTO_H, blink);
+  rnBildMalen(rnBildVon(ich ? 1 : 0, farbe), x - RN_AUTO_B / 2, y, farbe);
+  if (blink) rnBlinkerMalen(x - RN_AUTO_B / 2, y, RN_AUTO_H, blink);
 }
 static void rnGegnerAuto(int x, int y, uint8_t farbe, int blink) { rnAuto(x, y, rnFarbe(farbe), false, blink); }
 
 // Truck or bus, depending on the color
 static void rnLaster(int x, int y, uint8_t farbe, int blink) {
-  const uint16_t RAD = 0x18E3, SCHEIBE = rgb565(40, 60, 90), LICHT = rgb565(255, 235, 120), RUECK = rgb565(170, 0, 0);
-  const int l = x - RN_AUTO_B / 2, H = RN_LASTER_H;
-  for (int k = 0; k < 3; k++) tft.fillRoundRect(l, y + (k ? 28 + k * 15 : 9), RN_AUTO_B, 11, 2, RAD);
-  if (farbe % 2) {
-    tft.fillRoundRect(l + 1, y, RN_AUTO_B - 2, H, 6, rgb565(250, 195, 20));
-    tft.fillRoundRect(l + 4, y + 5, RN_AUTO_B - 8, 8, 3, SCHEIBE);
-    for (int k = 0; k < 3; k++) tft.fillRoundRect(l + 7, y + 20 + k * 16, RN_AUTO_B - 14, 11, 3, rgb565(255, 235, 150));
-  } else {
-    tft.fillRoundRect(l + 2, y, RN_AUTO_B - 4, 22, 6, rnFarbe(farbe));
-    tft.fillRoundRect(l + 5, y + 6, RN_AUTO_B - 10, 8, 3, SCHEIBE);
-    tft.fillRect(l + 1, y + 24, RN_AUTO_B - 2, H - 24, rgb565(225, 228, 235));
-    tft.fillRect(l + 5, y + 30, RN_AUTO_B - 10, H - 38, rnFarbe(farbe));
-  }
-  tft.fillRect(l + 4, y + 1, 5, 3, LICHT);
-  tft.fillRect(l + RN_AUTO_B - 9, y + 1, 5, 3, LICHT);
-  tft.fillRect(l + 3, y + H - 4, 6, 3, RUECK);
-  tft.fillRect(l + RN_AUTO_B - 9, y + H - 4, 6, 3, RUECK);
-  if (blink) rnBlinkerMalen(l, y, H, blink);
+  rnBildMalen(rnBildVon(farbe % 2 ? 3 : 2, farbe % 2 ? 0 : rnFarbe(farbe)), x - RN_AUTO_B / 2, y, rnFarbe(farbe));
+  if (blink) rnBlinkerMalen(x - RN_AUTO_B / 2, y, RN_LASTER_H, blink);
 }
 
 // Police
 static void rnPolizeiMalen(int x, int y, bool links) {
-  const uint16_t BLAU = rgb565(30, 90, 230), AN = rgb565(130, 200, 255), AUS = rgb565(15, 35, 110);
-  rnAuto(x, y, rgb565(235, 235, 240), false);
-  tft.fillRect(x - 11, y + 6, 22, 4, BLAU);
-  tft.fillRect(x - 11, y + RN_AUTO_H - 5, 22, 3, BLAU);
-  tft.fillRect(x - 10, y + 24, 9, 7, links ? AN : AUS);
-  tft.fillRect(x + 1, y + 24, 9, 7, links ? AUS : AN);
+  rnBildMalen(rnBildVon(links ? 4 : 5, rgb565(235, 235, 240)), x - RN_AUTO_B / 2, y, rgb565(235, 235, 240));
 }
 
-static void rnBumm(int cx, int cy) {
-  const uint16_t GELB = rgb565(255, 220, 40), ORANGE = rgb565(250, 120, 20);
-  for (int k = 0; k < 8; k++) {
-    float a = k * PI / 4, b = a + PI / 8, c = a - PI / 8;
-    tft.fillTriangle(cx + 32 * cosf(a), cy + 32 * sinf(a), cx + 14 * cosf(b), cy + 14 * sinf(b),
-                     cx + 14 * cosf(c), cy + 14 * sinf(c), GELB);
-  }
-  tft.fillCircle(cx, cy, 16, GELB);
-  tft.fillCircle(cx, cy, 9, ORANGE);
+static void rnBumm(int cx, int cy) {                          // star of a crash: white hot in the middle, eight points
+  static SbSprite s;
+  if (!s.px) rnBildNeu(s, 67, 67, [](float px, float py) -> SbFA {
+    const float x = px - 33.5f, y = py - 33.5f, d = sqrtf(x * x + y * y), zacke = fabsf(cosf(atan2f(y, x) * 4));
+    if (d > 14 + 18 * zacke * zacke * zacke) return { { 0, 0, 0 }, 0 };
+    if (d < 6) return { sbMix(SB_WEISS, SbF{ 1, 0.95f, 0.55f }, d / 6), 1 };
+    if (d < 11) return { sbMix(SbF{ 1, 0.7f, 0.12f }, SbF{ 1, 0.48f, 0.06f }, (d - 6) / 5), 1 };
+    return { sbMix(SbF{ 1, 0.9f, 0.22f }, SbF{ 1, 0.66f, 0.08f }, (d - 11) / 21), 1 };
+  });
+  if (s.px) rnBildMalen(s, cx - 33, cy - 33, 0);
+  else tft.fillCircle(cx, cy, 16, rgb565(255, 220, 40));
 }
 
 // Headlights
@@ -3198,10 +3110,17 @@ static bool rnDunkel() {
   const RnStrecke &s = rnWechsel && rnIchY < rnKeilY - RN_KEIL ? rnNeu : rnAlt;
   return rnFarben(s.umg, s.nacht).dunkel;
 }
-static void rnKegel(int x, int y) {
-  const uint16_t C = rgb565(120, 116, 84);
-  tft.fillTriangle(x - 8, y - 1, x + 8, y - 1, x - 17, y - RN_KEGEL_L, C);
-  tft.fillTriangle(x + 8, y - 1, x - 17, y - RN_KEGEL_L, x + 17, y - RN_KEGEL_L, C);
+static void rnKegel(int x, int y) {                           // soft light in front of your car, added to what is there: erase before painting it again
+  uint16_t *p = tft.getBuffer();
+  const int ya = max((int)tft.kappe, y - RN_KEGEL_L), ye = min((int)LCD_H, y);
+  for (int j = ya; j < ye; j++) {
+    const float t = (y - 1 - j) / (float)(RN_KEGEL_L - 1), w = 8 + 9 * t;
+    for (int i = max(0, (int)(x - w)); i <= min(LCD_B - 1, (int)(x + w)); i++) {
+      const int a = (int)(14 * (1 - 0.8f * t) * min(1.0f, (1 - fabsf(i - x) / (w + 0.5f)) * 2.5f));
+      if (a > 0) p[j * LCD_B + i] = sbPlus565(p[j * LCD_B + i], a, a * 2 - a / 3, a / 2);
+    }
+  }
+  if (ye > ya) tft.neu(max(0, x - 17), ya, min((int)LCD_B, x + 18) - max(0, x - 17), ye - ya);
 }
 
 // ---- Roadside, center x, y
@@ -3209,131 +3128,180 @@ static const uint8_t RN_DING_MASS[RD_N][2] = {
   { 11, 11 }, { 11, 9 }, { 10, 13 }, { 10, 19 }, { 18, 16 }, { 9, 14 }, { 10, 8 }, { 11, 15 }, { 9, 15 },
   { 11, 14 }, { 10, 10 }, { 10, 12 }, { 9, 3 }, { 7, 7 }, { 11, 11 } };
 
-static void rnDingMalen(const RnDing &g) {
-  const int x = g.x, y = g.y;
-  const bool nacht = g.nacht || g.umg == RN_NACHT, dunkler = g.nacht && g.art != RD_SCHILD;
-  auto rgb565 = [dunkler](int rot, int gruen, int blau) { return dunkler ? rnNachtFarbe(rot, gruen, blau) : ::rgb565(rot, gruen, blau); };
-  const uint16_t FENSTER = ::rgb565(255, 225, 90);
-  const uint16_t W = rgb565(255, 255, 255), S = ST77XX_BLACK, BRAUN = rgb565(120, 75, 35);
-  switch (g.art) {
-    case RD_BAUM:
-      tft.fillCircle(x, y, 11, rgb565(20, 95, 35));
-      tft.fillCircle(x - 3, y - 3, 6, rgb565(70, 165, 70));
-      break;
-    case RD_KUH:
-      tft.fillRect(x - 8, y + 3, 3, 6, S);
-      tft.fillRect(x + 2, y + 3, 3, 6, S);
-      tft.fillRoundRect(x - 10, y - 5, 16, 11, 4, W);
-      tft.fillCircle(x - 6, y - 1, 3, S);
-      tft.fillCircle(x + 1, y + 2, 2, S);
-      tft.fillRoundRect(x + 4, y - 8, 7, 9, 3, W);
-      tft.fillRect(x + 5, y - 2, 5, 3, rgb565(245, 150, 160));
-      tft.fillRect(x + 7, y - 6, 2, 2, S);
+static bool rnDrei(float x, float y, float ax, float ay, float bx, float by, float cx, float cy) {      // inside the triangle
+  const float d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by), d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy), d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
+static inline bool rnKr(float x, float y, float cx, float cy, float r) { return (x - cx) * (x - cx) + (y - cy) * (y - cy) < r * r; }
+static inline bool rnRe(float x, float y, float x0, float y0, float x1, float y1) { return x >= x0 && x < x1 && y >= y0 && y < y1; }
+static SbF rnBall(float x, float y, float cx, float cy, float r, SbF hell, SbF dunkel) {                // shading of a ball lit from the top left
+  return sbMix(hell, dunkel, sbG(0.35f + 0.45f * ((x - cx) + (y - cy)) / r));
+}
+static bool rnLeuchtet = false;                               // set by rnDingFarbe: this sample is a light and stays bright at night
+static SbFA rnFensterFarbe(float u, float v, float b, float h, bool licht) {      // window b x h with frame and cross
+  static const SbF HELL = { 1, 0.88f, 0.35f }, GLAS = { 0.24f, 0.43f, 0.63f };
+  if (u < 0.8f || u > b - 0.8f || v < 0.8f || v > h - 0.8f || fabsf(u - b / 2) < 0.4f || fabsf(v - h / 2) < 0.4f) return { { 0.92f, 0.92f, 0.92f }, 1 };
+  rnLeuchtet = licht;
+  return { licht ? HELL : sbMix(GLAS, SbF{ 0.6f, 0.78f, 0.92f }, u + v < b * 0.7f ? 0.5f : 0.0f), 1 };
+}
+// One sample of a thing beside the road, x and y from its middle. umg: 1 = scenery of the night, 2 = snow; licht = the windows are lit
+static SbFA rnDingFarbe(uint8_t art, float x, float y, int bunt, int umg, bool licht) {
+  static const SbF NIX = { 0, 0, 0 }, W = { 1, 1, 1 }, S = { 0.05f, 0.05f, 0.07f }, BRAUN = { 0.47f, 0.29f, 0.14f }, KNAUF = { 0.95f, 0.8f, 0.3f };
+  switch (art) {
+    case RD_BAUM: {                                           // round crown from above, lumpy edge, clusters of leaves
+      const float d = sqrtf(x * x + y * y), rand = 10.2f + 0.9f * sinf(atan2f(y, x) * 7);
+      if (d > rand) break;
+      SbF c = sbMix(SbF{ 0.3f, 0.68f, 0.28f }, SbF{ 0.06f, 0.33f, 0.13f }, sbG(0.5f + (x + y) / 19));
+      if (rnKr(x, y, -4, -4, 3.2f) || rnKr(x, y, 3, -5, 2.4f) || rnKr(x, y, -5, 3, 2.4f) || rnKr(x, y, 2, 2, 2.8f)) c = c * 1.18f;
+      return { d > rand - 1.2f ? c * 0.7f : c, 1 };
+    }
+    case RD_KUH:                                              // from the front to the back: eye, muzzle, head, body with spots, legs and tail
+      if (rnRe(x, y, 7, -6.2f, 8.8f, -4.4f)) return { S, 1 };
+      if (rnRe(x, y, 5, -2.2f, 10.2f, 1)) return { { 0.96f, 0.6f, 0.64f }, 1 };
+      if (Pinsel::kasten(x, y, 7.5f, -3.5f, 7, 9, 3) < 0) return { W * (y > -1 ? 0.88f : 1.0f), 1 };
+      if (Pinsel::kasten(x, y, -2, 0.5f, 16, 11, 4) < 0) {
+        if (rnKr(x, y, -6, -1, 3) || rnKr(x, y, 1, 2, 2.2f) || rnKr(x, y, -1, -4.5f, 1.6f)) return { S, 1 };
+        return { W * (1 - 0.16f * sbG((y + 1) / 6)), 1 };
+      }
+      if (rnRe(x, y, -8, 3, -5, 9) || rnRe(x, y, 2, 3, 5, 9) || rnRe(x, y, -11, -3, -9.8f, 3)) return { S, 1 };
       break;
     case RD_HAUS: {
-      const uint16_t WAND[3] = { rgb565(250, 225, 150), rgb565(170, 215, 240), rgb565(245, 190, 180) };
-      tft.fillRect(x - 8, y - 3, 17, 16, g.umg == RN_NACHT ? rgb565(60, 55, 85) : WAND[g.bunt % 3]);
-      tft.fillTriangle(x - 10, y - 3, x + 10, y - 3, x, y - 13, g.umg == RN_NACHT ? rgb565(105, 40, 60) : rgb565(200, 50, 40));
-      tft.fillRect(x - 6, y + 1, 6, 6, nacht ? FENSTER : rgb565(60, 110, 160));
-      tft.fillRect(x + 2, y + 3, 5, 10, BRAUN);
-      break;
+      static const SbF WAND[3] = { { 0.98f, 0.88f, 0.59f }, { 0.67f, 0.84f, 0.94f }, { 0.96f, 0.75f, 0.71f } };
+      if (rnDrei(x, y, -10.5f, -3, 10.5f, -3, 0, -13.5f))      // roof: rows of tiles, the right half in the shade
+        return { (umg == 1 ? SbF{ 0.41f, 0.16f, 0.24f } : SbF{ 0.78f, 0.2f, 0.16f }) * ((x > 0 ? 0.8f : 1.05f) * (fmodf(y + 14, 3.4f) < 0.7f ? 0.78f : 1.0f)), 1 };
+      if (!rnRe(x, y, -8, -3, 9, 13)) break;
+      if (rnRe(x, y, -6, 1, 0, 7)) return rnFensterFarbe(x + 6, y - 1, 6, 6, licht);
+      if (rnRe(x, y, 2, 3, 7, 13)) return { rnKr(x, y, 5.8f, 8.5f, 0.8f) ? KNAUF : BRAUN * (x > 6.2f || x < 2.8f || y < 3.8f ? 0.7f : 1.0f), 1 };
+      return { (umg == 1 ? SbF{ 0.24f, 0.22f, 0.33f } : WAND[bunt % 3]) * ((y < -1.6f ? 0.8f : 1.06f - 0.12f * (y + 3) / 16) * (x > 8 ? 0.8f : 1.0f)), 1 };
     }
     case RD_HOCHHAUS: {
-      const uint16_t WAND[3] = { rgb565(90, 120, 165), rgb565(185, 95, 75), rgb565(95, 135, 125) };
-      tft.fillRect(x - 10, y - 19, 21, 39, WAND[g.bunt % 3]);
-      for (int j = 0; j < 5; j++)
-        for (int i = 0; i < 3; i++) tft.fillRect(x - 8 + i * 6, y - 16 + j * 7, 4, 4, nacht ? FENSTER : rgb565(255, 240, 170));
-      break;
+      static const SbF WAND[3] = { { 0.35f, 0.47f, 0.65f }, { 0.73f, 0.37f, 0.29f }, { 0.37f, 0.53f, 0.49f } };
+      if (!rnRe(x, y, -10, -19, 11, 20)) break;
+      const int spalte = (int)floorf((x + 8) / 6), zeile = (int)floorf((y + 16) / 7);
+      const float u = x + 8 - spalte * 6, v = y + 16 - zeile * 7;
+      if (spalte >= 0 && spalte < 3 && zeile >= 0 && zeile < 5 && u < 4 && v < 4) {      // three by five windows; at night some are dark
+        if (!licht) return { sbMix(SbF{ 1, 0.94f, 0.67f }, W, u + v < 3 ? 0.5f : 0.0f), 1 };
+        rnLeuchtet = (spalte * 7 + zeile * 3 + bunt) % 4 != 0;
+        return { rnLeuchtet ? SbF{ 1, 0.88f, 0.35f } : SbF{ 0.28f, 0.32f, 0.5f }, 1 };
+      }
+      return { WAND[bunt % 3] * ((x > 8.5f ? 0.72f : x < -9 ? 1.15f : 1.0f) * (y < -17.8f ? 1.25f : 1.0f)), 1 };
     }
     case RD_VILLA: {
-      const uint16_t WAND[3] = { rgb565(250, 240, 215), rgb565(245, 205, 120), rgb565(190, 225, 190) };
-      tft.fillRect(x - 15, y - 3, 31, 19, WAND[g.bunt % 3]);
-      tft.fillTriangle(x - 18, y - 3, x + 18, y - 3, x, y - 16, rgb565(190, 55, 45));
-      tft.fillRect(x - 12, y + 2, 7, 7, nacht ? FENSTER : rgb565(60, 110, 160));
-      tft.fillRect(x + 6, y + 2, 7, 7, nacht ? FENSTER : rgb565(60, 110, 160));
-      tft.fillRect(x - 3, y + 4, 7, 12, BRAUN);
-      break;
+      static const SbF WAND[3] = { { 0.98f, 0.94f, 0.84f }, { 0.96f, 0.8f, 0.47f }, { 0.75f, 0.88f, 0.75f } };
+      if (rnDrei(x, y, -18.5f, -3, 18.5f, -3, 0, -16.5f)) return { SbF{ 0.75f, 0.22f, 0.18f } * ((x > 0 ? 0.8f : 1.05f) * (fmodf(y + 17, 3.4f) < 0.7f ? 0.78f : 1.0f)), 1 };
+      if (!rnRe(x, y, -15, -3, 16, 16)) break;
+      if (rnRe(x, y, -12, 2, -5, 9)) return rnFensterFarbe(x + 12, y - 2, 7, 7, licht);
+      if (rnRe(x, y, 6, 2, 13, 9)) return rnFensterFarbe(x - 6, y - 2, 7, 7, licht);
+      if (rnRe(x, y, -3, 4, 4, 16)) return { rnKr(x, y, 2.6f, 10.5f, 0.8f) ? KNAUF : BRAUN * (x > 3.2f || x < -2.2f || y < 4.8f ? 0.7f : 1.0f), 1 };
+      return { WAND[bunt % 3] * (y < -1.4f ? 0.8f : 1.06f - 0.12f * (y + 3) / 19), 1 };
     }
     case RD_KAKTUS: {
-      const uint16_t G = rgb565(35, 135, 65);
-      tft.fillRoundRect(x - 3, y - 14, 7, 29, 3, G);
-      tft.fillRect(x - 8, y + 1, 6, 4, G);
-      tft.fillRoundRect(x - 9, y - 7, 4, 12, 2, G);
-      tft.fillRect(x + 3, y - 2, 6, 4, G);
-      tft.fillRoundRect(x + 6, y - 10, 4, 12, 2, G);
-      break;
+      float m;                                                // how far from the axis of the limb, for the round shading
+      if (rnKr(x, y, 0.5f, -13, 1.8f)) return { { 0.95f, 0.45f, 0.6f }, 1 };
+      if (Pinsel::kasten(x, y, 0.5f, 0.5f, 7, 29, 3.2f) < 0) m = fabsf(x - 0.5f) / 3.5f;
+      else if (Pinsel::kasten(x, y, -7, -1, 4, 12, 2) < 0) m = fabsf(x + 7) / 2;
+      else if (Pinsel::kasten(x, y, 8, -4, 4, 12, 2) < 0) m = fabsf(x - 8) / 2;
+      else if (rnRe(x, y, -8, 1, -2, 5)) m = fabsf(y - 3) / 2;
+      else if (rnRe(x, y, 3, -2, 9, 2)) m = fabsf(y) / 2;
+      else break;
+      return { SbF{ 0.14f, 0.53f, 0.25f } * (1.25f - 0.55f * m * m), 1 };
     }
-    case RD_FELS:
-      tft.fillTriangle(x - 10, y + 7, x + 2, y + 7, x - 4, y - 7, rgb565(165, 95, 60));
-      tft.fillTriangle(x - 4, y + 7, x + 10, y + 7, x + 4, y - 3, rgb565(135, 75, 50));
+    case RD_FELS:                                             // two rocks, each with a light left face
+      if (rnDrei(x, y, -10.5f, 7.5f, 2, 7.5f, -4, -7.5f)) return { SbF{ 0.65f, 0.37f, 0.24f } * (x < -4.2f - (y + 7.5f) * 0.1f ? 1.22f : 0.95f), 1 };
+      if (rnDrei(x, y, -4, 7.5f, 10.5f, 7.5f, 4, -3.5f)) return { SbF{ 0.53f, 0.29f, 0.2f } * (x < 4 ? 1.1f : 0.85f), 1 };
       break;
     case RD_TANNE: {
-      const uint16_t G = g.umg == RN_NACHT ? rgb565(20, 78, 66) : rgb565(25, 110, 70);
-      tft.fillRect(x - 2, y + 9, 5, 6, g.umg == RN_NACHT ? rgb565(50, 35, 30) : BRAUN);
-      for (int k = 2; k >= 0; k--) {
-        int o = y - 15 + k * 7, b = 6 + k * 2;
-        tft.fillTriangle(x - b, o + 11, x + b, o + 11, x, o, G);
-        if (g.umg == RN_SCHNEE) tft.fillTriangle(x - 3, o + 4, x + 3, o + 4, x, o, W);
+      const SbF gruen = umg == 1 ? SbF{ 0.08f, 0.31f, 0.26f } : SbF{ 0.1f, 0.43f, 0.27f };
+      for (int k = 0; k < 3; k++) {                           // three tiers, the upper one in front and casting a shadow
+        const float o = -15 + k * 7, b = 6.5f + k * 2;
+        if (!rnDrei(x, y, -b, o + 11, b, o + 11, 0, o - 0.5f)) continue;
+        if (umg == 2 && rnDrei(x, y, -3.2f, o + 4.5f, 3.2f, o + 4.5f, 0, o - 0.5f)) return { W * (x > 0.5f ? 0.86f : 1.0f), 1 };
+        return { gruen * ((x > 0 ? 0.78f : 1.12f) * (k && y < o + 6.5f ? 0.78f : 1.0f)), 1 };
       }
+      if (rnRe(x, y, -2.5f, 9, 2.5f, 15.5f)) return { (umg == 1 ? SbF{ 0.2f, 0.14f, 0.12f } : BRAUN) * (x > 0.5f ? 0.75f : 1.0f), 1 };
       break;
     }
     case RD_SCHNEEMANN: {
-      const uint16_t RING = rgb565(120, 145, 185);
-      tft.fillCircle(x, y + 7, 8, RING);
-      tft.fillCircle(x, y + 7, 7, W);
-      tft.fillCircle(x, y - 5, 6, RING);
-      tft.fillCircle(x, y - 5, 5, W);
-      tft.fillRect(x - 4, y - 15, 9, 6, S);
-      tft.fillRect(x - 6, y - 10, 13, 2, S);
-      tft.fillRect(x - 5, y, 11, 3, rgb565(220, 40, 40));
-      tft.fillRect(x - 3, y - 6, 2, 2, S);
-      tft.fillRect(x + 2, y - 6, 2, 2, S);
-      tft.fillRect(x, y - 4, 4, 2, rgb565(250, 130, 20));
+      static const SbF BLAU = { 0.62f, 0.72f, 0.88f };
+      if (rnRe(x, y, -4.5f, -15.5f, 4.5f, -9.5f) || rnRe(x, y, -6.5f, -10.5f, 6.5f, -8.5f)) return { S, 1 };      // hat, carrot, eyes, scarf, then the two balls
+      if (rnDrei(x, y, 0, -5.2f, 0, -3, 4.6f, -4)) return { { 0.98f, 0.5f, 0.08f }, 1 };
+      if (rnKr(x, y, -2.2f, -6.2f, 0.9f) || rnKr(x, y, 2.2f, -6.2f, 0.9f)) return { S, 1 };
+      if (rnRe(x, y, -5.5f, -0.5f, 5.5f, 2.2f) || rnRe(x, y, 2.5f, 2, 5, 6.5f)) return { SbF{ 0.86f, 0.16f, 0.16f } * (x > 3 ? 0.8f : 1.0f), 1 };
+      if (rnKr(x, y, 0, -5, 5.8f)) return { rnKr(x, y, 0, -5, 4.9f) ? rnBall(x, y, 0, -5, 5.8f, W, BLAU) : BLAU * 0.8f, 1 };
+      if (rnKr(x, y, 0, 5, 0.9f) || rnKr(x, y, 0, 8.6f, 0.9f)) return { S, 1 };
+      if (rnKr(x, y, 0, 7, 7.9f)) return { rnKr(x, y, 0, 7, 7) ? rnBall(x, y, 0, 7, 7.9f, W, BLAU) : BLAU * 0.8f, 1 };
       break;
     }
     case RD_PALME: {
-      const uint16_t G = rgb565(30, 150, 60), H = rgb565(80, 190, 70);
-      tft.fillTriangle(x - 2, y - 6, x + 1, y - 6, x + 4, y + 14, BRAUN);
-      tft.fillTriangle(x + 1, y - 6, x + 1, y + 14, x + 5, y + 14, BRAUN);
-      tft.fillTriangle(x, y - 9, x, y - 5, x - 11, y - 1, G);
-      tft.fillTriangle(x, y - 9, x, y - 5, x + 11, y - 1, G);
-      tft.fillTriangle(x, y - 9, x - 2, y - 5, x - 10, y - 12, H);
-      tft.fillTriangle(x, y - 9, x + 2, y - 5, x + 10, y - 12, H);
-      tft.fillTriangle(x - 2, y - 7, x + 3, y - 7, x + 1, y - 14, G);
-      tft.fillCircle(x, y - 5, 2, BRAUN);
+      static const SbF G = { 0.12f, 0.59f, 0.24f }, H = { 0.31f, 0.75f, 0.27f };
+      if (rnKr(x, y, 0, -5, 2.1f)) return { BRAUN * 0.8f, 1 };
+      if (rnDrei(x, y, -2, -7, 3, -7, 1, -14.5f)) return { G * 1.1f, 1 };                 // fronds, the left ones in the light
+      if (rnDrei(x, y, 0, -9, -2, -5, -10.5f, -12)) return { H, 1 };
+      if (rnDrei(x, y, 0, -9, 2, -5, 10.5f, -12)) return { H * 0.85f, 1 };
+      if (rnDrei(x, y, 0, -9.5f, 0, -5, -11.5f, -1)) return { G, 1 };
+      if (rnDrei(x, y, 0, -9.5f, 0, -5, 11.5f, -1)) return { G * 0.82f, 1 };
+      const float mitte = -0.5f + (y + 6) * 0.21f;             // leaning trunk with rings
+      if (y > -6 && y < 14.5f && fabsf(x - mitte) < 1.5f + (y + 6) * 0.03f) return { BRAUN * ((fmodf(y + 20, 3) < 0.8f ? 0.72f : 1.0f) * (x > mitte + 0.4f ? 0.8f : 1.1f)), 1 };
       break;
     }
-    case RD_SCHIRM: {
-      const uint16_t C[3] = { rgb565(225, 45, 45), rgb565(35, 110, 220), rgb565(240, 130, 20) };
-      tft.fillCircle(x, y, 10, C[g.bunt % 3]);
-      tft.fillTriangle(x, y, x - 4, y - 9, x + 4, y - 9, W);
-      tft.fillTriangle(x, y, x - 4, y + 9, x + 4, y + 9, W);
-      tft.fillTriangle(x, y, x - 9, y - 4, x - 9, y + 4, W);
-      tft.fillTriangle(x, y, x + 9, y - 4, x + 9, y + 4, W);
-      tft.fillCircle(x, y, 2, S);
-      break;
+    case RD_SCHIRM: {                                         // parasol from above: sectors in white and colour
+      static const SbF C[3] = { { 0.88f, 0.18f, 0.18f }, { 0.14f, 0.43f, 0.86f }, { 0.94f, 0.51f, 0.08f } };
+      const float d = sqrtf(x * x + y * y);
+      if (d > 10.3f) break;
+      if (d < 1.9f) return { S, 1 };
+      const bool weiss = fabsf(x) < 0.44f * fabsf(y) || fabsf(y) < 0.44f * fabsf(x);
+      return { (weiss ? W : C[bunt % 3]) * ((1.08f - 0.2f * d / 10 - 0.1f * (x + y) / 14) * (d > 9.3f ? 0.75f : 1.0f)), 1 };
     }
     case RD_BOOT:
-      tft.fillTriangle(x + 1, y - 12, x + 1, y + 3, x + 9, y + 3, W);
-      tft.fillTriangle(x - 1, y - 9, x - 1, y + 3, x - 8, y + 3, g.bunt % 2 ? rgb565(250, 205, 30) : rgb565(240, 80, 60));
-      tft.fillRect(x - 9, y + 5, 19, 3, BRAUN);
-      tft.fillRect(x - 7, y + 8, 15, 4, BRAUN);
+      if (rnRe(x, y, -0.5f, -12.5f, 0.8f, 5)) return { BRAUN * 0.7f, 1 };                 // mast, two sails, hull
+      if (rnDrei(x, y, 1, -12, 1, 3, 9.5f, 3)) return { W * (1 - 0.14f * sbG((x - 1) / 8)), 1 };
+      if (rnDrei(x, y, -1, -9, -1, 3, -8.5f, 3)) return { (bunt % 2 ? SbF{ 0.98f, 0.8f, 0.12f } : SbF{ 0.94f, 0.31f, 0.24f }) * (1 - 0.14f * sbG((-x - 1) / 7)), 1 };
+      if (y >= 5 && y < 12 && fabsf(x - 0.5f) < 9.5f - (y - 5) * 0.36f) return { BRAUN * (y < 6.3f ? 1.3f : 1 - 0.05f * (y - 6)), 1 };
       break;
     case RD_WELLE:
-      tft.fillTriangle(x - 9, y + 2, x, y + 2, x - 4, y - 3, rgb565(170, 220, 250));
-      tft.fillTriangle(x, y + 2, x + 9, y + 2, x + 5, y - 2, rgb565(170, 220, 250));
+      if (rnDrei(x, y, -9, 2.5f, 0, 2.5f, -4, -3.2f)) return { y < -1.3f ? W : SbF{ 0.67f, 0.86f, 0.98f }, 1 };
+      if (rnDrei(x, y, 0, 2.5f, 9, 2.5f, 5, -2.2f)) return { y < -0.5f ? W : SbF{ 0.67f, 0.86f, 0.98f }, 1 };
       break;
-    case RD_LAMPE:
-      tft.fillCircle(x, y, 7, rgb565(130, 105, 50));
-      tft.fillCircle(x, y, 4, rgb565(255, 225, 120));
-      break;
+    case RD_LAMPE: {                                          // street lamp from above
+      const float d = sqrtf(x * x + y * y);
+      if (d > 7.3f) break;
+      if (d > 4.2f) return { SbF{ 0.51f, 0.41f, 0.2f } * (1.1f - 0.35f * (x + y) / 10), 1 };
+      rnLeuchtet = true;
+      return { sbMix(W, SbF{ 1, 0.86f, 0.42f }, d / 4.2f), 1 };
+    }
     case RD_SCHILD:
-      tft.fillTriangle(x - 11, y + 10, x + 11, y + 10, x, y - 11, rgb565(220, 30, 30));
-      tft.fillTriangle(x - 7, y + 7, x + 7, y + 7, x, y - 5, W);
-      tft.fillRect(x - 1, y - 2, 3, 5, S);
-      tft.fillRect(x - 1, y + 4, 3, 2, S);
+      if (rnRe(x, y, -1.2f, -2.5f, 1.8f, 3) || rnRe(x, y, -1.2f, 4, 1.8f, 6)) return { S, 1 };
+      if (rnDrei(x, y, -7, 7.5f, 7.5f, 7.5f, 0.2f, -5.5f)) return { W, 1 };
+      if (rnDrei(x, y, -11.3f, 10.5f, 11.5f, 10.5f, 0.2f, -11.5f)) return { { 0.86f, 0.12f, 0.12f }, 1 };
       break;
   }
+  return { NIX, 0 };
+}
+
+struct RnDingBild { uint16_t art; SbSprite s; };
+static RnDingBild rnDingBilder[64];
+static int rnDingBilderN = 0;
+static void rnDingMalen(const RnDing &g) {                    // the picture for this thing is painted when it is first needed
+  const bool haus = g.art == RD_HAUS || g.art == RD_HOCHHAUS || g.art == RD_VILLA;
+  const int bunt = g.art == RD_BOOT ? g.bunt % 2 : haus || g.art == RD_SCHIRM ? g.bunt % 3 : 0;
+  const int umg = g.umg == RN_NACHT && (g.art == RD_HAUS || g.art == RD_TANNE) ? 1 : g.umg == RN_SCHNEE && g.art == RD_TANNE ? 2 : 0;
+  const bool licht = haus && (g.nacht || g.umg == RN_NACHT), dunkler = g.nacht && g.art != RD_SCHILD;
+  const uint16_t art = g.art | bunt << 4 | umg << 7 | dunkler << 9 | licht << 10;
+  const int hb = RN_DING_MASS[g.art][0], hh = RN_DING_MASS[g.art][1];
+  int i = 0;
+  while (i < rnDingBilderN && rnDingBilder[i].art != art) i++;
+  if (i == rnDingBilderN) {
+    i = min(i, 63);
+    rnDingBilder[i].art = art;
+    rnBildNeu(rnDingBilder[i].s, 2 * hb + 1, 2 * hh + 1, [&](float x, float y) {
+      rnLeuchtet = false;
+      SbFA q = rnDingFarbe(g.art, x - hb - 0.5f, y - hh - 0.5f, bunt, umg, licht);
+      if (dunkler && !rnLeuchtet) q.c = { q.c.r * 0.34f, q.c.g * 0.38f, q.c.b * 0.48f + 0.055f };      // darker by night
+      return q;
+    });
+    if (rnDingBilder[i].s.px && rnDingBilderN < 63) rnDingBilderN++;
+  }
+  rnBildMalen(rnDingBilder[i].s, g.x - hb, g.y - hh, 0);
 }
 
 // What stands beside the road; RD_N = nothing
@@ -3440,12 +3408,28 @@ static void rnTeileWeg() {
     p.gemalt = false;
   }
 }
+static void rnFleck(int cx, int cy, int r, uint16_t f, int deckt) {      // soft round blot, deckt 0..32, not over the fog
+  const int xa = max(0, cx - r), xe = min(LCD_B - 1, cx + r), ya = max((int)tft.kappe, cy - r), ye = min(LCD_H - 1, cy + r);
+  if (xa > xe || ya > ye) return;
+  uint16_t *p = tft.getBuffer();
+  const float w = 1.0f / ((r + 0.7f) * (r + 0.7f));
+  for (int j = ya; j <= ye; j++)
+    for (int i = xa; i <= xe; i++) {
+      const float q = 1 - ((i - cx) * (i - cx) + (j - cy) * (j - cy)) * w;
+      if (q > 0) p[j * LCD_B + i] = sbMisch565(p[j * LCD_B + i], f, min(deckt, (int)(q * 2.2f * deckt)));
+    }
+  tft.neu(xa, ya, xe - xa + 1, ye - ya + 1);
+}
 static void rnTeileMalen(bool neu) {
   for (auto &p : rnTeil) {
     if (!p.da) continue;
     if (neu) { p.gx = (int)p.x; p.gy = (int)p.y; p.gr = (int)p.r; p.gemalt = true; }
-    if (p.art == RT_REGEN) tft.fillRect(p.gx, p.gy, 2, 10, p.farbe);
-    else tft.fillCircle(p.gx, p.gy, p.gr, p.farbe);
+    if (p.art != RT_REGEN) { rnFleck(p.gx, p.gy, p.gr, p.farbe, p.art == RT_RAUCH ? 22 : 30); continue; }
+    const int ya = max((int)tft.kappe, (int)p.gy), ye = min((int)LCD_H, p.gy + 10);      // rain: a short streak, stronger at its lower end
+    if (p.gx < 0 || p.gx > LCD_B - 2 || ya >= ye) continue;
+    uint16_t *z = tft.getBuffer();
+    for (int j = ya; j < ye; j++) for (int i = p.gx; i < p.gx + 2; i++) z[j * LCD_B + i] = sbMisch565(z[j * LCD_B + i], p.farbe, 10 + 2 * (j - p.gy));
+    tft.neu(p.gx, ya, 2, ye - ya);
   }
 }
 
@@ -3476,35 +3460,51 @@ static int16_t  rnFundX = 0, rnFundY = 0, rnFundGy = 0;
 static uint32_t rnFundAb = 0, rnSchutzBis = 0, rnHupeSeit = 0;
 static bool     rnSchildHat = false, rnSchildGemalt = false;
 
-static void rnFundMalen(uint8_t art, int x, int y) {
-  if (art == RF_STERN) {
-    const uint16_t GELB = rgb565(255, 215, 30);
-    for (int k = 0; k < 5; k++) {
-      float a = k * 2 * PI / 5 - PI / 2;
-      tft.fillTriangle(x + 11 * cosf(a), y + 11 * sinf(a), x + 6 * cosf(a + 1.4f), y + 6 * sinf(a + 1.4f),
-                       x + 6 * cosf(a - 1.4f), y + 6 * sinf(a - 1.4f), GELB);
+static SbFA rnFundFarbe(uint8_t art, float x, float y) {     // one sample of an item, x and y from its middle
+  static const SbF NIX = { 0, 0, 0 }, W = { 1, 1, 1 };
+  switch (art) {
+    case RF_STERN: {                                          // star with five points: edge by the angle from the nearest point
+      const float rho = sqrtf(x * x + y * y);
+      float t = fmodf(atan2f(y, x) + PI / 2 + 4 * PI, 2 * PI / 5);
+      if (t > PI / 5) t = 2 * PI / 5 - t;
+      const float rand = 11 * 5 * 0.5878f / (11 * sinf(t) + 5 * sinf(PI / 5 - t));
+      if (rho > rand) break;
+      SbF c = sbMix(SbF{ 1, 0.95f, 0.45f }, SbF{ 0.98f, 0.6f, 0.04f }, sbG(0.5f + (x + y) / 20));
+      if (rho < 3.5f) c = sbMix(c, W, 0.5f * (1 - rho / 3.5f));
+      return { rho > rand - 1 ? c * 0.72f : c, 1 };
     }
-    tft.fillCircle(x, y, 5, GELB);
-  } else if (art == RF_SCHUTZ) {
-    const uint16_t BLAU = rgb565(30, 140, 245);
-    tft.fillRoundRect(x - 10, y - 11, 21, 13, 3, ST77XX_WHITE);
-    tft.fillTriangle(x - 10, y, x + 10, y, x, y + 11, ST77XX_WHITE);
-    tft.fillRoundRect(x - 8, y - 9, 17, 11, 2, BLAU);
-    tft.fillTriangle(x - 8, y, x + 8, y, x, y + 8, BLAU);
-  } else if (art == RF_RAMPE) {
-    tft.fillRect(x - 15, y - 13, 31, 27, rgb565(250, 130, 20));
-    tft.fillRect(x - 15, y - 13, 31, 4, ST77XX_WHITE);
-    for (int k = 0; k < 2; k++)
-      tft.fillTriangle(x - 10, y + 1 + k * 11, x + 10, y + 1 + k * 11, x, y - 7 + k * 11, ST77XX_WHITE);
-  } else if (art == RF_PFUETZE) {
-    tft.fillRoundRect(x - 16, y - 6, 33, 14, 7, rgb565(90, 165, 225));
-    tft.fillRoundRect(x - 9, y - 9, 21, 19, 8, rgb565(90, 165, 225));
-    tft.fillRoundRect(x - 7, y - 5, 10, 3, 1, rgb565(200, 230, 255));
-  } else {
-    tft.fillCircle(x, y, 11, ST77XX_WHITE);
-    tft.fillRoundRect(x - 5, y - 8, 11, 17, 3, rnFarbe(255));
-    tft.fillRect(x - 3, y - 4, 7, 3, rgb565(40, 60, 90));
+    case RF_SCHUTZ:
+      if (Pinsel::kasten(x, y, 0.5f, -3.5f, 17, 11, 2) < 0 || rnDrei(x, y, -8, 0, 9, 0, 0.5f, 8.5f))
+        return { sbMix(SbF{ 0.35f, 0.68f, 1 }, SbF{ 0.08f, 0.42f, 0.9f }, sbG(0.5f + (x + y * 0.6f) / 14)) + SbF{ 0.25f, 0.25f, 0.25f } * sbG(1 - ((x + 3.5f) * (x + 3.5f) + (y + 5) * (y + 5)) / 9), 1 };
+      if (Pinsel::kasten(x, y, 0.5f, -4.5f, 21, 13, 3) < 0 || rnDrei(x, y, -10, 0, 11, 0, 0.5f, 11.5f)) return { W * (y > 2 ? 0.88f : 1.0f), 1 };
+      break;
+    case RF_AUTO: {                                           // a small car of your own on a white disc
+      const SbFA a = rnAutoMalen(15 + x / 0.36f, 24 + y / 0.36f, { 0.9f, 0.12f, 0.14f }, 1);
+      const float rho = sqrtf(x * x + y * y);
+      if (a.a > 0) return a;
+      if (rho > 11.2f) break;
+      return { rho > 9.8f ? SbF{ 0.6f, 0.78f, 1 } : W * (1 - 0.1f * sbG((x + y) / 14 + 0.5f)), 1 };
+    }
+    case RF_RAMPE:                                            // ramp with two chevrons
+      if (!rnRe(x, y, -15.5f, -13.5f, 15.5f, 13.5f)) break;
+      if (y < -9.5f) return { W, 1 };
+      for (int k = 0; k < 2; k++)
+        if (rnDrei(x, y, -10, 1 + k * 11, 10, 1 + k * 11, 0, -7 + k * 11) && !rnDrei(x, y, -5.5f, 1 + k * 11, 5.5f, 1 + k * 11, 0, -3.2f + k * 11)) return { W, 1 };
+      return { SbF{ 0.98f, 0.5f, 0.08f } * ((1.12f - 0.3f * (y + 13) / 27) * (fabsf(x) > 14 ? 0.75f : 1.0f)), 1 };
+    case RF_PFUETZE: {                                        // puddle: you see the road through it
+      const float d = min(Pinsel::kasten(x, y, 0.5f, 1, 33, 14, 7), Pinsel::kasten(x, y, 1.5f, 0.5f, 21, 19, 8));
+      if (d > 0) break;
+      if (rnRe(x, y, -7, -5, 3, -2.5f)) return { { 0.8f, 0.92f, 1 }, 0.9f };
+      return { d > -1.3f ? SbF{ 0.2f, 0.42f, 0.66f } : sbMix(SbF{ 0.42f, 0.7f, 0.92f }, SbF{ 0.28f, 0.56f, 0.84f }, sbG(0.5f + y / 12)), 0.86f };
+    }
   }
+  return { NIX, 0 };
+}
+static void rnFundMalen(uint8_t art, int x, int y) {
+  static SbSprite s[RF_N];
+  const int hb = RN_FUND_MASS[art][0], hh = RN_FUND_MASS[art][1];
+  if (!s[art].px) sbSpriteFein(s[art], 2 * hb + 1, 2 * hh + 1, 3, [&](float px, float py) { return rnFundFarbe(art, px - hb - 0.5f, py - hh - 0.5f); });
+  rnBildMalen(s[art], x - hb, y - hh, 0);
 }
 
 // Panel: button and record before the start, score after a crash
@@ -3514,30 +3514,50 @@ static void cockpitStarten();
 
 static void rnTafel(bool start) {
   if (start) { cockpitTafel(rnRekord); rnTafelDa = true; return; }
-  char z[8], r[20] = "";
-  snprintf(z, sizeof(z), "%u", rnPunkte);
-  const bool jubel = !start && rnNeuRekord;
-  if (jubel) snprintf(r, sizeof(r), "New best!");
-  else if (rnRekord) snprintf(r, sizeof(r), "Best %u", rnRekord);
-  spielTafel(start ? nullptr : z, r, jubel);
+  sbDreh = 0;
+  sbKlippY = LCD_H;
+  sbEndeTafel(rnPunkte, rnRekord, rnNeuRekord, { 0.55f, 0.62f, 0.9f });
+  sbAltN = 0;
   rnTafelDa = true;
 }
 
+static SbFA rnHudFeld(float x, float y, float b, float h) {  // dark panel with a light rim
+  const float d = Pinsel::kasten(x, y, b / 2, h / 2, b, h, 9);
+  if (d > 0) return { { 0, 0, 0 }, 0 };
+  if (d > -1.3f) return { sbMix(SbF{ 0.62f, 0.72f, 1 }, SbF{ 0.3f, 0.38f, 0.62f }, y / h), 1 };
+  return { sbMix(SbF{ 0.09f, 0.11f, 0.2f }, SbF{ 0.03f, 0.04f, 0.09f }, y / h) + SbF{ 0.05f, 0.06f, 0.08f } * sbG(1 - (y - 1.5f) / 5), 1 };
+}
 static void rnHud() {
-  char z[8];
+  static SbSprite feld[2], pfeil[2], klein[2], zahl;         // panels, jump arrow and small cars are painted once, the number when it changes
+  static uint32_t zahlWert = 0xFFFFFFFF;
+  if (!feld[0].px) {
+    sbSpriteFein(feld[0], 50, 44, 3, [](float x, float y) { return rnHudFeld(x, y, 50, 44); });
+    sbSpriteFein(feld[1], 29, 29, 3, [](float x, float y) { return rnHudFeld(x, y, 29, 29); });
+    for (int k = 0; k < 2; k++) {
+      sbSpriteFein(pfeil[k], 21, 22, 3, [k](float x, float y) -> SbFA {            // arrow up: the jump is ready (green) or not
+        const bool drin = sbImDreieck(x, y, 1, 11.5f, 20, 11.5f, 10.5f, 0.5f) || (x >= 7 && x < 14 && y >= 11 && y < 21.5f);
+        return { (k ? SbF{ 0.15f, 0.95f, 0.3f } : SbF{ 0.26f, 0.27f, 0.3f }) * (x < 10.5f ? 1.1f : 0.85f), drin ? 1.0f : 0.0f };
+      });
+      sbSpriteFein(klein[k], 9, 13, 3, [k](float x, float y) { return rnAutoMalen(x * 30 / 9, y * 48 / 13, k ? SbF{ 0.9f, 0.12f, 0.14f } : SbF{ 0.24f, 0.25f, 0.28f }, k); });
+    }
+  }
   const int16_t kappe = tft.kappe;
   tft.kappe = 0;
-  snprintf(z, sizeof(z), "%u", rnPunkte);
-  tft.fillRoundRect(95, 6, 50, 44, 9, ST77XX_BLACK);
-  textMitte(z, MITTE_X, 29, &FreeSansBold12pt7b, (int32_t)(rnGelbBis - millis()) > 0 ? rgb565(255, 220, 40) : ST77XX_WHITE);
-  tft.fillRoundRect(62, 6, 29, 29, 9, ST77XX_BLACK);
-  uint16_t pf = !rnSprungBis && (int32_t)(millis() - rnSprungAb) >= 0 ? ST77XX_GREEN : 0x4208;
-  tft.fillTriangle(67, 20, 85, 20, 76, 10, pf);
-  tft.fillRect(73, 20, 7, 10, pf);
-  for (int i = 0; i < RN_LEBEN; i++)
-    tft.fillRoundRect(MITTE_X - 18 + i * 14, 34, 8, 12, 2, i < rnLeben ? rnFarbe(255) : 0x4208);
+  const bool gelb = (int32_t)(rnGelbBis - millis()) > 0;
+  if (zahlWert != (rnPunkte | (uint32_t)gelb << 31)) {       // the score glows yellow for a moment after a point
+    char z[8];
+    zahlWert = rnPunkte | (uint32_t)gelb << 31;
+    snprintf(z, sizeof(z), "%u", rnPunkte);
+    if (gelb) sbSchrift(zahl, z, 13, { 1, 1, 0.75f }, { 1, 0.82f, 0.15f }, { 0.8f, 0.4f, 0 });
+    else      sbSchrift(zahl, z, 13, { 1, 1, 1 }, { 0.8f, 0.87f, 1 }, { 0.1f, 0.2f, 0.6f });
+  }
+  rnBildMalen(feld[0], 95, 6, 0);
+  rnBildMalen(zahl, MITTE_X - zahl.b / 2, 21 - zahl.h / 2, 0);
+  rnBildMalen(feld[1], 62, 6, 0);
+  rnBildMalen(pfeil[!rnSprungBis && (int32_t)(millis() - rnSprungAb) >= 0], 66, 9, 0);
+  for (int i = 0; i < RN_LEBEN; i++) rnBildMalen(klein[i < rnLeben], MITTE_X - 18 + i * 14, 34, 0);
   if (rnSchildHat) {
-    tft.fillRoundRect(149, 6, 29, 29, 9, ST77XX_BLACK);
+    rnBildMalen(feld[1], 149, 6, 0);
     rnFundMalen(RF_SCHUTZ, 163, 20);
   }
   rnSchildGemalt = rennSchild = rnSchildHat;
@@ -3926,7 +3946,9 @@ static void rennenUpdate() {
     rnGrund(70, 84, 100, 92);
     if (z) {
       char t[2] = { (char)('0' + z), 0 };
-      textMitte(t, MITTE_X, 165, &FreeSansBold24pt7b, ST77XX_WHITE, 2);
+      static SbSprite zs;
+      sbSchrift(zs, t, 44, { 1, 1, 1 }, { 0.82f, 0.9f, 1 }, { 0.15f, 0.35f, 1 });
+      rnBildMalen(zs, MITTE_X - zs.b / 2, 130 - zs.h / 2, 0);
     } else {
       rnPhaseSetzen(RN_FAHREN);
       rnFahrSeit = jetzt;
@@ -4134,24 +4156,25 @@ static void rennenUpdate() {
     rnGrund(0, RN_NEBEL_H, LCD_B, RN_NEBEL_K);
   }
   rnTeileWeg();
+  // the pictures have soft edges and the headlights add light: erase each one before it is painted again
   for (auto &g : rnGegner)
-    if (g.gemalt && (!g.da || (int)g.y != g.gy || (int)g.x != g.gx)) { rnGrund(g.gx - RN_AUTO_B / 2, g.gy, RN_AUTO_B, g.lang); g.gemalt = false; }
-  if (rnPolGemalt && (!rnPolDa || (int)rnPolX != rnPolGx || (int)rnPolY != rnPolGy)) {
+    if (g.gemalt) { rnGrund(g.gx - RN_AUTO_B / 2, g.gy, RN_AUTO_B, g.lang); g.gemalt = false; }
+  if (rnPolGemalt) {
     rnGrund(rnPolGx - RN_AUTO_B / 2, rnPolGy, RN_AUTO_B, RN_AUTO_H);
     rnPolGemalt = false;
   }
   bool stern = !bumm && (int32_t)(rnBlitzBis - jetzt) > 0;
-  if (rnBlitzGemalt && (!stern || rnBlitzX != rnBlitzGx || rnBlitzY != rnBlitzGy)) {
+  if (rnBlitzGemalt) {
     rnGrund(rnBlitzGx - 33, rnBlitzGy - 33, 67, 67);
     rnBlitzGemalt = false;
   }
   bool ichDa = bumm || !blinkt || (jetzt / 100) % 2;
-  if (rnIchGemalt && (!ichDa || luft || rnKasten.h != RN_AUTO_H || (int)rnIchX != rnIchGx || (int)rnIchY != rnIchGy)) {
+  if (rnIchGemalt) {
     rnGrund(rnKasten.x, rnKasten.y, rnKasten.b, rnKasten.h);
     rnIchGemalt = false;
   }
   bool dunkel = rnDunkel();
-  if (rnKegelGemalt && (!dunkel || (int)rnIchX != rnKegelGx || (int)rnIchY != rnKegelGy)) {
+  if (rnKegelGemalt) {
     rnGrund(rnKegelGx - 17, rnKegelGy - RN_KEGEL_L, 35, RN_KEGEL_L);
     rnKegelGemalt = false;
   }
@@ -4162,11 +4185,9 @@ static void rennenUpdate() {
   }
   if (rnSchildGemalt && !rnSchildHat) rnGrund(149, 6, 29, 29);
   for (auto &g : rnDing)
-    if (g.gemalt && (!g.da || g.y != g.gy)) rnDingWeg(g, g.gy);
-  if (weg) {
-    rnPfeile(weg, true);
-    rnStrasse(weg);
-  }
+    if (g.gemalt) rnDingWeg(g, g.gy);                      // always erase: the pictures have soft edges
+  rnPfeile(weg, true);
+  if (weg) rnStrasse(weg);
   rnPfeile(0, false);
   for (auto &g : rnDing) {
     if (!g.da) continue;
@@ -4208,7 +4229,9 @@ static void rennenUpdate() {
     if (luft) {
       float auf = min(1.0f, (jetzt - rnSprungSeit) / 150.0f), ab = min(1.0f, (rnSprungBis - jetzt) / 150.0f);
       h = (int)(RN_SPRUNG_H * min(auf, ab));
-      tft.fillRoundRect(rnIchGx - RN_AUTO_B / 2 + h / 2, rnIchGy + h / 2, RN_AUTO_B, RN_AUTO_H, 9, 0x18E3);
+      static SbSprite schatten;                               // soft shadow below the flying car
+      if (!schatten.px) sbSpriteFein(schatten, RN_AUTO_B, RN_AUTO_H, 2, [](float x, float y) -> SbFA { return { { 0.03f, 0.03f, 0.05f }, 0.5f * sbG(-Pinsel::kasten(x, y, 15, 24, 28, 46, 9) / 3.5f) }; });
+      rnBildMalen(schatten, rnIchGx - RN_AUTO_B / 2 + h / 2, rnIchGy + h / 2, 0);
     }
     const int l = rnIchGx - RN_AUTO_B / 2, o = rnIchGy - h;
     rnKasten = { (int16_t)l, (int16_t)o, (int16_t)(RN_AUTO_B + h / 2), (int16_t)(RN_AUTO_H + h + h / 2) };
@@ -4219,8 +4242,11 @@ static void rennenUpdate() {
     }
     uint32_t noch = schutz ? rnSchutzBis - jetzt : 0;
     if (noch > 1500 || (noch / 150) % 2)
-      for (int k = 0; k < 3; k++)
-        tft.drawRoundRect(l + k, o + k, RN_AUTO_B - 2 * k, RN_AUTO_H - 2 * k, 8 - k, rgb565(90, 220, 255));
+    {                                                         // shield: a ring of light around the car
+      static SbSprite ring;
+      if (!ring.px) sbSpriteFein(ring, RN_AUTO_B, RN_AUTO_H, 2, [](float x, float y) -> SbFA { return { { 0.4f, 0.88f, 1 }, sbG(1 - fabsf(Pinsel::kasten(x, y, 15, 24, 30, 48, 9) + 2.3f) / 2.4f) }; });
+      rnBildMalen(ring, l, o, 0);
+    }
     rnIchGemalt = true;
   }
   rnTeileMalen(true);
@@ -4262,6 +4288,7 @@ static void rennenUpdate() {
 #include "bmx.h"
 #include "cockpit.h"
 #include "monster.h"
+#include "raketenstart.h"
 
 #include "spielbuch.h"
 
@@ -4697,9 +4724,14 @@ static void handleCmd() {
     esp_restart();
   } else if (was == "taste") {             // press foot buttons, n = bits from licht.h
     tasteSimulieren(n & 15, server.hasArg("ms") ? server.arg("ms").toInt() : 150);
-  } else if (was == "demo") {              // plays alone: n=1 BMX, n=2 cockpit, n=3 monster truck, n=0 stops
+  } else if (was == "demo") {              // plays alone: n=1 BMX, n=2 cockpit, n=3 monster truck, n=0 stops; n=4 blocks, n=5 racing, n=6 castle: only shows the game
     if (n >= 1 && (animLaeuft() || debugAn || spielGesperrt())) { sendeFehler(409, "Not now"); return; }
-    if (n == 3) monsterDemo(true, server.hasArg("welt") ? server.arg("welt").toInt() : -1); else if (n == 2) cockpitDemo(true); else { cockpitDemo(false); monsterDemo(false); bmxDemo(n == 1); }
+    if (n == 4) zeigeSteine(); else if (n == 5) zeigeRennen(); else if (n == 6) zeigeBurg();
+    else if (n == 3) monsterDemo(true, server.hasArg("welt") ? server.arg("welt").toInt() : -1); else if (n == 2) cockpitDemo(true); else { cockpitDemo(false); monsterDemo(false); bmxDemo(n == 1); }
+  } else if (was == "start") {            // show the rocket launch as after power-on; aus=1: the shutdown countdown instead (the display is off afterwards)
+    if (animLaeuft() || debugAn) { sendeFehler(409, "Not now"); return; }
+    if (server.hasArg("aus")) animStarten(false);
+    else { animStarten(true); startTon(); }
   } else if (was == "tipp") {              // touch, x and y in pixels
     gesteVerarbeiten({ G_TIPP, (int)server.arg("x").toInt(), (int)server.arg("y").toInt() });
   } else {

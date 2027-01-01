@@ -38,6 +38,22 @@ static void lavaZeichne() {
   tft.ganzNeu();
 }
 
+#define LAVA_BAND 7                                   // grid rows per piece: ten pieces
+static uint32_t lavaMessUs = 0, lavaMessMs = 0, lavaMessN = 0;     // measured once each time it is switched on, for the log
+static uint16_t *lavaZiel = nullptr;                   // painted into this
+static void lavaStueck(int k) {                        // piece k of the picture
+  const int g0 = k * LAVA_BAND;
+  lava->teil(g0, min(g0 + LAVA_BAND, LavaBild::GH - 1), [](int y, const uint16_t *p) { memcpy(lavaZiel + y * LCD_B, p, LCD_B * 2); });
+}
+// The buffer holds the last picture: it goes to the display while core 0 already paints the next one into the second buffer
+static void lavaVoraus() {
+  if (!lava) return;
+  lava->stelle();
+  lavaZiel = tft.hinten();
+  beideKerneVoraus((LavaBild::GH - 1 + LAVA_BAND - 1) / LAVA_BAND, lavaStueck, []() { tft.zeigenGanz(); });
+  tft.tauschen();
+}
+
 static void zeigeLava() {
   animStop();
   const bool wecken = anzeige == ANZ_AUS;
@@ -53,6 +69,7 @@ static void zeigeLava() {
   }
   lavaFarbeSetzen(lavaFarbe);
   lavaBild = millis();
+  lavaMessUs = lavaMessMs = lavaMessN = 0;
   lavaZeichne();
   logbuch.println("Lava lamp on");
   if (wecken) blkBlende(BLK_HELL);
@@ -80,11 +97,10 @@ static void lavaUpdate() {
   if (anzeige != ANZ_LAVA || debugAn || millis() - lavaBild < LAVA_TAKT_MS) return;
   const uint32_t jetzt = millis();
   if (lava) lava->lauf(min(0.2f, (jetzt - lavaBild) / 1000.0f));
+  const uint32_t dauer = jetzt - lavaBild;
   lavaBild = jetzt;
   const uint32_t t0 = micros();
-  lavaZeichne();
-  static uint32_t summe = 0, n = 0;
-  static bool gemeldet = false;
-  summe += micros() - t0;
-  if (++n >= 200 && !gemeldet) { logbuch.printf("Lava lamp: %u us per frame\n", (unsigned)(summe / n)); gemeldet = true; }
+  lavaVoraus();
+  lavaMessUs += micros() - t0; lavaMessMs += dauer;
+  if (++lavaMessN == 200) logbuch.printf("Lava lamp: %u ms per frame, %u us of it painting and sending\n", (unsigned)(lavaMessMs / 200), (unsigned)(lavaMessUs / 200));
 }

@@ -181,38 +181,55 @@ class LavaBild {
 
   void maleZeile(int y, const Knoten *o, const Knoten *u, int v, uint16_t *px) {
     static const uint8_t RASTER[4][4] = { { 0, 2, 0, 2 }, { 3, 1, 3, 1 }, { 1, 3, 1, 3 }, { 2, 0, 2, 0 } };
+    const uint8_t *raster = RASTER[y & 3];
     const float ny = (float)y / H;
     const int grund = (int)(255 * (0.05f + 0.58f * ny * ny * ny * ny + 0.13f * ny));   // liquid, lit from below
     const int kraft = (int)(256 * (0.62f + 0.62f * ny * ny));                     // wax, brighter at the bottom
-    int z0 = o[0].z * (S - v) + u[0].z * v, a0 = o[0].a * (S - v) + u[0].a * v, b0 = o[0].b * (S - v) + u[0].b * v;
-    for (int gx = 1; gx < GB; gx++) {
-      const int z1 = o[gx].z * (S - v) + u[gx].z * v, a1 = o[gx].a * (S - v) + u[gx].a * v, b1 = o[gx].b * (S - v) + u[gx].b * v;
-      const int dz = (z1 - z0) / S, da = (a1 - a0) / S, db = (b1 - b0) / S;
-      int z = z0, a = a0, b = b0;                         // all times 64
-      for (int j = 0, x = (gx - 1) * S; j < S; j++, x++, z += dz, a += da, b += db) {
-        const int d = RASTER[y & 3][x & 3];
-        uint16_t f = 0;
-        const int kante = 64 * 45;
-        if (z < kante) {
-          const int nah = z < 0 ? 256 + z / (int)(SCHWELLE * K * 64 / 256) : 256;   // glow around the wax
-          int h = (grund * spalte[x] >> 8) + (nah > 0 ? nah * nah / 1000 : 0) + streif[x];
-          f = fluess565[d][h > 255 ? 255 : h];
+    const int kante = 64 * 45, teiler = (int)(SCHWELLE * K * 64 / 256), fern = -225 * teiler;   // up to fern there is no glow
+    int z0 = o[0].z * (S - v) + u[0].z * v;               // all times 64
+    for (int gx = 1, x = 0; gx < GB; gx++) {
+      const int z1 = o[gx].z * (S - v) + u[gx].z * v;
+      if (z0 <= fern && z1 <= fern) {                     // far from the wax: the liquid alone
+        for (int j = 0; j < S; j++, x++) {
+          const int h = (grund * spalte[x] >> 8) + streif[x];
+          px[x] = fluess565[raster[x & 3]][h > 255 ? 255 : h];
         }
-        if (z > -kante) {
-          const float af = a * (1 / 64.0f), bf = b * (1 / 64.0f), zp = z > 0 ? z * (1 / 64.0f) : 0, zf = zp * (1 + zp * (1 / 350.0f));
-          const float q = af * af + bf * bf + zf, w = q > 1 ? invWurzel(q) * 31.5f : 0;
-          const int i = (int)(31.5f + af * w) & 63, k = (int)(31.5f + bf * w) & 63;
-          int h = (licht[k][i] * kraft >> 8) * (128 + (spalte[x] >> 1)) / 256 + glanz[k][i] + (streif[x] >> 1);
-          const uint16_t c = wachs565[d][h > 255 ? 255 : h];
-          if (z >= kante) f = c;
-          else {
-            const float st = 2 * sqrtf(af * af + bf * bf) + 1, t = 16 + 32 * (z * (1 / 64.0f)) / (st * 1.4f);
-            f = t <= 0 ? f : t >= 32 ? c : mische(f, c, (int)t);
+      } else if (z0 <= -kante && z1 <= -kante) {          // liquid in the glow around the wax
+        const int dz = (z1 - z0) / S;
+        for (int j = 0, z = z0; j < S; j++, x++, z += dz) {
+          const int nah = 256 + z / teiler;
+          const int h = (grund * spalte[x] >> 8) + (nah > 0 ? nah * nah / 1000 : 0) + streif[x];
+          px[x] = fluess565[raster[x & 3]][h > 255 ? 255 : h];
+        }
+      } else {                                            // wax and its edge
+        const int a0 = o[gx - 1].a * (S - v) + u[gx - 1].a * v, b0 = o[gx - 1].b * (S - v) + u[gx - 1].b * v;
+        const int a1 = o[gx].a * (S - v) + u[gx].a * v, b1 = o[gx].b * (S - v) + u[gx].b * v;
+        const int dz = (z1 - z0) / S, da = (a1 - a0) / S, db = (b1 - b0) / S;
+        int z = z0, a = a0, b = b0;
+        for (int j = 0; j < S; j++, x++, z += dz, a += da, b += db) {
+          const int d = raster[x & 3];
+          uint16_t f = 0;
+          if (z < kante) {
+            const int nah = z < 0 ? 256 + z / (int)(SCHWELLE * K * 64 / 256) : 256;   // glow around the wax
+            int h = (grund * spalte[x] >> 8) + (nah > 0 ? nah * nah / 1000 : 0) + streif[x];
+            f = fluess565[d][h > 255 ? 255 : h];
           }
+          if (z > -kante) {
+            const float af = a * (1 / 64.0f), bf = b * (1 / 64.0f), zp = z > 0 ? z * (1 / 64.0f) : 0, zf = zp * (1 + zp * (1 / 350.0f));
+            const float q = af * af + bf * bf + zf, w = q > 1 ? invWurzel(q) * 31.5f : 0;
+            const int i = (int)(31.5f + af * w) & 63, k = (int)(31.5f + bf * w) & 63;
+            int h = (licht[k][i] * kraft >> 8) * (128 + (spalte[x] >> 1)) / 256 + glanz[k][i] + (streif[x] >> 1);
+            const uint16_t c = wachs565[d][h > 255 ? 255 : h];
+            if (z >= kante) f = c;
+            else {
+              const float st = 2 * sqrtf(af * af + bf * bf) + 1, t = 16 + 32 * (z * (1 / 64.0f)) / (st * 1.4f);
+              f = t <= 0 ? f : t >= 32 ? c : mische(f, c, (int)t);
+            }
+          }
+          px[x] = f;
         }
-        px[x] = f;
       }
-      z0 = z1; a0 = a1; b0 = b1;
+      z0 = z1;
     }
   }
 };

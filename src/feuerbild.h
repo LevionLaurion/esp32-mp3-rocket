@@ -151,12 +151,13 @@ class FeuerBild {
     const float xf = x - 120.0f, breit = 84 + 40 * groesse;
     if (fabsf(xf) > breit + 44) return k;
     const float vv = v < 0 ? 0 : v;
+    const float weite = breit * (1 - 0.80f * stufe(0.10f, 1.10f, vv)) * (0.80f + 0.20f * stufe(0, 0.2f, vv));
+    if (fabsf(xf) > 1.27f * weite + 69.5f * (0.12f + vv)) return k;      // beside the flame whatever the noise does
     const float w1 = weich(x * 0.017f + 3.1f, y * 0.020f + zeit * 1.35f) - 0.5f;
     const float w2 = weich(x * 0.045f + 9.7f, y * 0.038f + zeit * 2.5f) - 0.5f;
     const float sx = xf + (w1 * 104 + w2 * 34) * (0.12f + vv);
     const float n = 0.58f * weich(sx * 0.040f + 17, y * 0.018f + zeit * 2.3f) + 0.29f * weich(sx * 0.082f + 5, y * 0.040f + zeit * 3.9f) +
                     0.13f * weich(sx * 0.18f + 41, y * 0.085f + zeit * 6.1f);
-    const float weite = breit * (1 - 0.80f * stufe(0.10f, 1.10f, vv)) * (0.80f + 0.20f * stufe(0, 0.2f, vv));
     const float q = sx / weite, form = 1 - q * q;
     if (form < -0.6f) return k;
     float h = 0.98f * form + 0.62f - 1.02f * vv - 1.35f * (1 - n) * (0.42f + 0.75f * vv);
@@ -167,26 +168,38 @@ class FeuerBild {
 
   void maleZeile(int y, const Knoten *o, const Knoten *u, int v, uint16_t *px) {
     static const uint8_t RASTER[4][4] = { { 0, 4, 1, 5 }, { 6, 2, 7, 3 }, { 1, 5, 0, 4 }, { 7, 3, 6, 2 } };
-    const uint8_t *s = bild + y * B * 3;
+    const uint8_t *s = bild + y * B * 3, *raster = RASTER[y & 3];
     int h0 = o[0].h * (S - v) + u[0].h * v, g0 = o[0].g * (S - v) + u[0].g * v;
     for (int gx = 1, x = 0; gx < GB; gx++) {
       const int h1 = o[gx].h * (S - v) + u[gx].h * v, g1 = o[gx].g * (S - v) + u[gx].g * v;
-      for (int j = 0; j < S; j++, x++, s += 3) {
-        uint32_t f = nacht[s[0]] + warm[s[1]];
-        int h = (h0 * (S - j) + h1 * j) >> 8;            // 0..255
-        if (s[2] & 128) h = h * 5 >> 3;
-        const int gl = s[2] & 127;
-        if (gl) {
-          const int g = gl * ((g0 * (S - j) + g1 * j) >> 8) >> 7;
-          if (g > h) h = g;
+      if (!(h0 | h1 | g0 | g1)) {                         // no flame, no embers: the scene in the light of the fire
+        for (int j = 0; j < S; j++, x++, s += 3) {
+          const uint32_t f = nacht[s[0]] + warm[s[1]];
+          const int d = raster[x & 3];
+          int r = (f >> 20) + d, g = (f >> 10 & 1023) + (d >> 1), b = (f & 1023) + d;
+          if (r > 255) r = 255;
+          if (g > 255) g = 255;
+          if (b > 255) b = 255;
+          px[x] = (r & 0xF8) << 8 | (g & 0xFC) << 3 | b >> 3;
         }
-        if (h) f += flamme[h > 255 ? 255 : h];
-        const int d = RASTER[y & 3][x & 3];
-        int r = (f >> 20) + d, g = (f >> 10 & 1023) + (d >> 1), b = (f & 1023) + d;
-        if (r > 255) r = 255;
-        if (g > 255) g = 255;
-        if (b > 255) b = 255;
-        px[x] = (r & 0xF8) << 8 | (g & 0xFC) << 3 | b >> 3;
+      } else {
+        for (int j = 0; j < S; j++, x++, s += 3) {
+          uint32_t f = nacht[s[0]] + warm[s[1]];
+          int h = (h0 * (S - j) + h1 * j) >> 8;            // 0..255
+          if (s[2] & 128) h = h * 5 >> 3;
+          const int gl = s[2] & 127;
+          if (gl) {
+            const int g = gl * ((g0 * (S - j) + g1 * j) >> 8) >> 7;
+            if (g > h) h = g;
+          }
+          if (h) f += flamme[h > 255 ? 255 : h];
+          const int d = raster[x & 3];
+          int r = (f >> 20) + d, g = (f >> 10 & 1023) + (d >> 1), b = (f & 1023) + d;
+          if (r > 255) r = 255;
+          if (g > 255) g = 255;
+          if (b > 255) b = 255;
+          px[x] = (r & 0xF8) << 8 | (g & 0xFC) << 3 | b >> 3;
+        }
       }
       h0 = h1; g0 = g1;
     }

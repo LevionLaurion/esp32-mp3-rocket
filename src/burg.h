@@ -9,6 +9,9 @@
 // so everything runs on bgUhr, not millis(). bgHg = picture without the building.
 
 #pragma once
+#include "zweikern.h"
+#include "spielbild.h"
+#include "spielrahmen.h"
 
 #define BG_BILD_MS     30
 #define BG_Z           8             // block size
@@ -230,67 +233,147 @@ static uint16_t bgMisch(uint16_t a, uint16_t b, int i, int n) {      // i of n s
   return (uint16_t)(r << 11 | g << 5 | ((a & 31) + ((b & 31) - (a & 31)) * i / n));
 }
 
+// Blocks are painted pixel by pixel; every block looks a little different (bgHash of its column and row)
+static inline uint32_t bgHash(uint32_t a) { a ^= a >> 15; a *= 0x2C1B3C6Du; a ^= a >> 12; a *= 0x297A2D39u; return a ^ a >> 15; }
+static int bgKachelFarbe(uint8_t art, int u, int v, int c, int r) {      // one pixel of a block as 565, -1 = see through
+  const uint32_t h = bgHash(c * 131 + r * 977 + art * 7919), korn = bgHash(h + u * 17 + v * 59);
+  const int d = (int)(korn & 7) - 3;                          // grain
+  int R, G, B;
+  switch (art) {
+    case BA_STEIN: case BA_HART: {                            // two courses of stones, the joints offset; each stone has its own tone, a light upper and a dark lower edge
+      const bool hart = art == BA_HART;
+      const int zeile = v >> 2, w = v & 3, fuge = zeile ? 6 : 2;
+      if (w == 3 || u == fuge) { R = hart ? 66 : 116; G = hart ? 70 : 110; B = hart ? 86 : 102; break; }
+      const int k = (int)(h >> (((u > fuge) + zeile * 2) * 4) & 15) - 7 + d + (w == 0 ? 16 : w == 2 ? -14 : 0) + (u == fuge + 1 || u == 0 ? 8 : 0);
+      R = (hart ? 112 : 176) + k; G = (hart ? 118 : 170) + k; B = (hart ? 136 : 160) + k;
+      break;
+    }
+    case BA_HOLZ: {                                           // plank with a light upper and a dark lower edge and a joint
+      const int fuge = r % 2 ? 2 : 5;
+      int k = d + (v == 0 ? 28 : v == 7 ? -52 : v == 2 || v == 5 ? -10 : 0);
+      if (v > 0 && v < 7) k += u == fuge ? -40 : u == fuge + 1 ? 10 : 0;
+      R = 178 + k; G = 118 + k * 3 / 4; B = 58 + k / 2;
+      break;
+    }
+    case BA_DACH: {                                           // two rows of tiles
+      const int w = v & 3;
+      int k = d + (w == 0 ? 26 : w == 3 ? -60 : w == 2 ? -14 : 0);
+      if (u == (v < 4 ? 5 : 1) && w < 3) k -= 50;
+      R = 206 + k; G = 62 + k / 3; B = 46 + k / 4;
+      break;
+    }
+    case BA_GLAS: {                                           // frame, bar and a pane with light from the top left
+      if (u == 0 || u == 7 || v == 0 || v == 7 || v == 4) { R = 80 + (v == 0 || u == 0 ? 24 : v == 7 || u == 7 ? -20 : 0); G = R * 3 / 4; B = R * 11 / 20; break; }
+      const int k = (u + v < 6 ? 18 : 0) - (u + v > 9 ? 22 : 0);
+      R = 255; G = 224 + k; B = 120 + k * 2;
+      break;
+    }
+    case BA_TUER: {
+      const int k = d + ((u & 3) == 3 ? -42 : (u & 3) == 0 ? 14 : 0) + (v == 0 ? 10 : 0);
+      R = 116 + k; G = 66 + k * 2 / 3; B = 28 + k / 3;
+      break;
+    }
+    case BA_STOFF: {                                          // cloth in folds
+      const int falte = (u == 1 || u == 5 ? 10 : u == 3 || u == 7 ? -16 : 0) + (v == 7 ? -18 : 0);
+      if (r % 2) { R = 245 + falte; G = 240 + falte; B = 225 + falte; } else { R = 215 + falte; G = 60 + falte / 2; B = 60 + falte / 2; }
+      break;
+    }
+    case BA_KISTE: {
+      if (v < 2) { R = 255; G = 205 - v * 20; B = 40; break; }
+      if (u >= 2 && u < 6 && v >= 3 && v < 6) { R = 255; G = 225; B = 80; break; }
+      const int k = d + (u == 0 ? 16 : u == 7 || v == 7 ? -36 : 0);
+      R = 150 + k; G = 90 + k * 2 / 3; B = 30 + k / 3;
+      break;
+    }
+    case BA_FAHNE:
+      if (u == 1) { R = v ? 96 : 160; G = v ? 64 : 120; B = 34; break; }
+      if (u < 2 || v > 4 || (u - 2) * 2 > 10 - 5 * abs(v - 2)) return -1;
+      R = v < 2 ? 70 : 30; G = v < 2 ? 150 : 120; B = 235;
+      break;
+    case BA_SCHUTT: {                                         // a heap of rubble
+      static const int8_t HOCH[8] = { 3, 4, 6, 5, 4, 6, 5, 3 };
+      if (7 - v >= HOCH[u]) return -1;
+      const int k = (int)(korn >> 3 & 31) - 14 + (7 - v == HOCH[u] - 1 ? 22 : 0);
+      R = 138 + k; G = 124 + k; B = 106 + k;
+      break;
+    }
+    default: return -1;
+  }
+  return rgb565(constrain(R, 0, 255), constrain(G, 0, 255), constrain(B, 0, 255));
+}
+static void bgKachel(uint8_t art, int x, int y, int c, int r, int schaden) {      // a block of 8 x 8 at x, y; schaden = one or two cracks
+  const int xa = max(0, x), xe = min((int)LCD_B, x + BG_Z), ya = max(0, y), ye = min((int)LCD_H, y + BG_Z);
+  if (xa >= xe || ya >= ye) return;
+  uint16_t *p = tft.getBuffer();
+  for (int j = ya; j < ye; j++)
+    for (int i = xa; i < xe; i++) {
+      const int u = i - x, v = j - y;
+      int f = bgKachelFarbe(art, u, v, c, r);
+      if (f < 0) continue;
+      if (schaden && ((u >= 2 && u <= 5 && v == u - 1 + ((u - 2) & 1)) || (schaden > 1 && u >= 3 && u <= 6 && v == 8 - u))) f = rgb565(40, 34, 30);
+      p[j * LCD_B + i] = f;
+    }
+  tft.neu(xa, ya, xe - xa, ye - ya);
+}
+static void bgBildMalen(const SbSprite &s, int x, int y) {         // picture with soft edges, x, y = left top
+  const int xa = max(0, x), xe = min((int)LCD_B, x + s.b), ya = max(0, y), ye = min((int)LCD_H, y + s.h);
+  if (!s.px || xa >= xe || ya >= ye) return;
+  uint16_t *p = tft.getBuffer();
+  for (int j = ya; j < ye; j++) {
+    const uint16_t *q = s.px + (j - y) * s.b - x;
+    const uint8_t  *a = s.a + (j - y) * s.b - x;
+    uint16_t *z = p + j * LCD_B;
+    for (int i = xa; i < xe; i++) { const int t = a[i]; if (t >= 32) z[i] = q[i]; else if (t) z[i] = sbMisch565(z[i], q[i], t); }
+  }
+  tft.neu(xa, ya, xe - xa, ye - ya);
+}
+static void bgScheibe(float cx, float cy, float r, uint16_t f, int deckt = 32, float weich = 1) {      // disc; weich = width of its soft edge, deckt 0..32
+  const int xa = max(0, (int)(cx - r - 1)), xe = min(LCD_B - 1, (int)(cx + r + 1)), ya = max(0, (int)(cy - r - 1)), ye = min(LCD_H - 1, (int)(cy + r + 1));
+  if (xa > xe || ya > ye) return;
+  uint16_t *p = tft.getBuffer();
+  for (int j = ya; j <= ye; j++)
+    for (int i = xa; i <= xe; i++) {
+      const int a = (int)(sbG((r + 0.5f - sqrtf((i - cx) * (i - cx) + (j - cy) * (j - cy))) / weich) * deckt);
+      if (a > 0) p[j * LCD_B + i] = a >= 32 ? f : sbMisch565(p[j * LCD_B + i], f, a);
+    }
+  tft.neu(xa, ya, xe - xa + 1, ye - ya + 1);
+}
+static void bgHolz(float x0, float y0, float x1, float y1, float dick, SbF f) {      // beam with round ends, lighter on its upper side
+  const float dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy, r = dick / 2;
+  if (l2 < 0.01f) return;
+  float nx = dy / sqrtf(l2), ny = -dx / sqrtf(l2);
+  if (ny > 0 || (ny == 0 && nx > 0)) { nx = -nx; ny = -ny; }
+  const int xa = max(0, (int)(min(x0, x1) - r - 1)), xe = min(LCD_B - 1, (int)(max(x0, x1) + r + 1)), ya = max(0, (int)(min(y0, y1) - r - 1)), ye = min(LCD_H - 1, (int)(max(y0, y1) + r + 1));
+  if (xa > xe || ya > ye) return;
+  uint16_t *p = tft.getBuffer();
+  for (int j = ya; j <= ye; j++)
+    for (int i = xa; i <= xe; i++) {
+      const float t = sbG(((i - x0) * dx + (j - y0) * dy) / l2), qx = i - x0 - t * dx, qy = j - y0 - t * dy, d = sqrtf(qx * qx + qy * qy), a = r + 0.5f - d;
+      if (a <= 0) continue;
+      const uint16_t z = sb565(f * ((1 + 0.22f * (qx * nx + qy * ny) / r) * (d > r - 0.9f ? 0.72f : 1.0f)));
+      p[j * LCD_B + i] = a >= 1 ? z : sbMisch565(p[j * LCD_B + i], z, (int)(a * 32));
+    }
+  tft.neu(xa, ya, xe - xa + 1, ye - ya + 1);
+}
+static void bgGlut(int cx, int cy, int r, bool frueh) {       // ball of fire: white at first, then yellow inside and orange outside; its edge fades
+  const int xa = max(0, cx - r), xe = min(LCD_B - 1, cx + r), ya = max(0, cy - r), ye = min(LCD_H - 1, cy + r);
+  if (r < 1 || xa > xe || ya > ye) return;
+  uint16_t *p = tft.getBuffer();
+  for (int j = ya; j <= ye; j++)
+    for (int i = xa; i <= xe; i++) {
+      const float t = sqrtf((i - cx) * (i - cx) + (j - cy) * (j - cy)) / (r + 0.5f);
+      if (t >= 1) continue;
+      const uint16_t f = frueh ? 0xFFFF : t < 0.45f ? sbMisch565(rgb565(255, 250, 200), rgb565(255, 225, 70), (int)(t * 71)) : sbMisch565(rgb565(255, 225, 70), rgb565(250, 110, 20), (int)((t - 0.45f) * 58));
+      p[j * LCD_B + i] = sbMisch565(p[j * LCD_B + i], f, min(32, (int)((1 - t) * 128)));
+    }
+  tft.neu(xa, ya, xe - xa + 1, ye - ya + 1);
+}
+
 static void bgZelleMalen(int c, int r) {
   const BgZelle &z = bgZ[r][c];
-  const int x = bgZx(c), y = bgZy(r);
-  auto stein = [&](uint16_t f, uint16_t fuge) {
-    tft.fillRect(x, y, BG_Z, BG_Z, f);
-    tft.fillRect(x, y + 3, BG_Z, 1, fuge);
-    tft.fillRect(x, y + 7, BG_Z, 1, fuge);
-    tft.fillRect(x + 2, y, 1, 3, fuge);
-    tft.fillRect(x + 6, y + 4, 1, 3, fuge);
-  };
-  switch (z.art) {
-    case BA_STEIN: stein(rgb565(176, 170, 160), rgb565(120, 114, 106)); break;
-    case BA_HART:  stein(rgb565(112, 118, 136), rgb565(70, 74, 90)); break;
-    case BA_HOLZ:
-      tft.fillRect(x, y, BG_Z, BG_Z, rgb565(178, 118, 58));
-      tft.fillRect(x, y, BG_Z, 1, rgb565(208, 148, 82));
-      tft.fillRect(x, y + 7, BG_Z, 1, rgb565(112, 70, 30));
-      tft.fillRect(x + (r % 2 ? 2 : 5), y + 1, 1, 6, rgb565(140, 90, 42));
-      break;
-    case BA_DACH:
-      tft.fillRect(x, y, BG_Z, BG_Z, rgb565(206, 62, 46));
-      for (int k = 0; k < 2; k++) {
-        tft.fillRect(x, y + 3 + k * 4, BG_Z, 1, rgb565(140, 32, 26));
-        tft.fillRect(x + (k ? 1 : 5), y + k * 4, 1, 3, rgb565(140, 32, 26));
-      }
-      break;
-    case BA_GLAS:
-      tft.fillRect(x, y, BG_Z, BG_Z, rgb565(80, 60, 44));
-      tft.fillRect(x + 1, y + 1, 6, 6, rgb565(255, 224, 120));
-      tft.fillRect(x + 1, y + 4, 6, 1, rgb565(80, 60, 44));
-      break;
-    case BA_TUER:
-      tft.fillRect(x, y, BG_Z, BG_Z, rgb565(116, 66, 28));
-      tft.fillRect(x + 3, y, 1, BG_Z, rgb565(78, 42, 16));
-      tft.fillRect(x + 7, y, 1, BG_Z, rgb565(78, 42, 16));
-      break;
-    case BA_STOFF:
-      tft.fillRect(x, y, BG_Z, BG_Z, r % 2 ? rgb565(245, 240, 225) : rgb565(215, 60, 60));
-      break;
-    case BA_KISTE:
-      tft.fillRect(x, y, BG_Z, BG_Z, rgb565(150, 90, 30));
-      tft.fillRect(x, y, BG_Z, 2, rgb565(255, 205, 40));
-      tft.fillRect(x + 2, y + 3, 4, 3, rgb565(255, 225, 80));
-      break;
-    case BA_FAHNE:
-      tft.fillRect(x + 1, y, 1, BG_Z, rgb565(90, 60, 30));
-      tft.fillTriangle(x + 2, y, x + 2, y + 4, x + 7, y + 2, rgb565(30, 120, 230));
-      break;
-    case BA_SCHUTT:
-      tft.fillRect(x, y + 3, BG_Z, 5, rgb565(140, 126, 108));
-      tft.fillRect(x + 1, y + 1, 3, 3, rgb565(168, 152, 130));
-      tft.fillRect(x + 5, y + 2, 2, 2, rgb565(112, 98, 82));
-      tft.fillRect(x + 4, y + 5, 3, 2, rgb565(100, 88, 74));
-      break;
-    default: return;
-  }
-  if (z.leben < BG_STOFF[z.art].leben) {
-    const uint16_t S = rgb565(40, 34, 30);
-    for (int k = 0; k < 4; k++) tft.drawPixel(x + 2 + k, y + 1 + k + (k & 1), S);
-    if (z.leben * 2 <= BG_STOFF[z.art].leben) for (int k = 0; k < 4; k++) tft.drawPixel(x + 6 - k, y + 2 + k, S);
-  }
+  const int x = bgZx(c), y = bgZy(r), ganz = BG_STOFF[z.art].leben;
+  if (!z.art) return;
+  bgKachel(z.art, x, y, c, r, z.leben >= ganz ? 0 : z.leben * 2 <= ganz ? 2 : 1);
   if (z.brand) {
     int h = 5 + bgWurf(3);
     tft.fillTriangle(x, y + 7, x + 7, y + 7, x + 2 + bgWurf(4), y + 7 - h, rgb565(255, 130, 20));
@@ -312,48 +395,95 @@ static void bgGrund(int x, int y, int b, int h) {
 }
 static void bgZelleNeu(int c, int r) { bgGrund(bgZx(c), bgZy(r), BG_Z, BG_Z); bgNeu = true; }
 
-// Sky, hills and ground, different per level; kept in bgHg
-static void bgLandschaft() {
+static const SbF BG_RAND = { 0.55f, 0.62f, 0.9f };            // edge of the glass panels
+static uint8_t bgLandArt = 0;
+static float   bgHuegel[2][LCD_B];                            // top edge of the far and of the near hills per column
+static void bgLandTeil(int y0, int y1) {                     // rows of the landscape, straight into the picture
   static const uint8_t F[5][5][3] = {        // sky top, sky bottom, hills, ground, soil
     { { 70, 150, 240 }, { 190, 225, 250 }, { 110, 180, 90 },  { 80, 170, 60 },   { 110, 75, 40 } },     // day
     { { 70, 60, 140 },  { 255, 160, 90 },  { 120, 80, 100 },  { 90, 120, 60 },   { 90, 60, 40 } },      // evening
     { { 120, 170, 220 }, { 225, 235, 245 }, { 200, 215, 230 }, { 245, 248, 255 }, { 150, 165, 185 } },  // snow
     { { 80, 170, 230 }, { 250, 225, 170 }, { 225, 180, 100 }, { 235, 195, 115 }, { 190, 145, 80 } },    // desert
     { { 8, 10, 40 },    { 40, 50, 110 },   { 25, 45, 60 },    { 30, 75, 45 },    { 45, 32, 24 } } };    // night
-  const int art = (bgStufe - 1) % 5;
-  uint16_t f[5];
-  for (int i = 0; i < 5; i++) f[i] = rgb565(F[art][i][0], F[art][i][1], F[art][i][2]);
-  for (int y = 0; y < BG_BODEN; y += 6) tft.fillRect(0, y, LCD_B, 6, bgMisch(f[0], f[1], y, BG_BODEN));
-  if (art == 4) {
-    for (int i = 0; i < 34; i++) tft.fillRect((i * 71 + 13) % LCD_B, 50 + (i * 37) % 130, 1 + i % 2, 1 + i % 2, ST77XX_WHITE);
-    tft.fillCircle(62, 78, 13, rgb565(250, 245, 210));
-    tft.fillCircle(68, 74, 11, bgMisch(f[0], f[1], 74, BG_BODEN));
-  } else {
-    tft.fillCircle(58, 80, 13, art == 1 ? rgb565(255, 210, 90) : rgb565(255, 235, 110));
-    for (int i = 0; i < 2; i++) {
-      int x = 100 + i * 82, y = 70 + i * 22;
-      const uint16_t W = art == 1 ? rgb565(255, 205, 170) : ST77XX_WHITE;
-      tft.fillCircle(x, y, 8, W);
-      tft.fillCircle(x + 11, y - 4, 10, W);
-      tft.fillCircle(x + 23, y, 8, W);
-      tft.fillRect(x, y, 24, 9, W);
+  static const int16_t WOLKE[3][3] = { { 100, 70, 10 }, { 182, 92, 10 }, { 12, 120, 7 } };               // clouds: x, y, size in tenths
+  const int art = bgLandArt;
+  SbF f[5];
+  for (int i = 0; i < 5; i++) f[i] = { F[art][i][0] / 255.0f, F[art][i][1] / 255.0f, F[art][i][2] / 255.0f };
+  const SbF sonne = art == 1 ? SbF{ 1, 0.8f, 0.36f } : SbF{ 1, 0.93f, 0.45f }, weiss = art == 1 ? SbF{ 1, 0.8f, 0.67f } : SbF{ 1, 1, 1 };
+  const SbF fern = sbMix(f[2], f[1], 0.5f);
+  uint16_t *p = tft.getBuffer();
+  for (int y = y0; y < y1; y++)
+    for (int x = 0; x < LCD_B; x++) {
+      SbF c;
+      if (y >= BG_BODEN) {                                   // grass with blades of different length, below it soil with stones
+        const int tief = y - BG_BODEN;
+        const float n = sbWeich(x * 0.31f, y * 0.43f), halm = 6 + 3 * sbWeich(x * 1.7f, 9.5f);
+        if (tief < halm) c = f[3] * ((1.12f - 0.3f * tief / halm) * (0.9f + 0.2f * n));
+        else c = f[4] * ((0.8f + 0.34f * n) * (1 - 0.3f * sbG((tief - 8) / 34.0f)) * (sbWeich(x * 0.23f + 40, y * 0.29f) > 0.8f ? 1.25f : 1.0f));
+      } else {
+        const float t = y / (float)BG_BODEN;
+        c = sbMix(f[0], f[1], t * t * (3 - 2 * t));
+        if (art == 4) {                                      // moon
+          const float d1 = sqrtf((x - 62) * (x - 62) + (y - 78) * (y - 78)), d2 = sqrtf((x - 68) * (x - 68) + (y - 74) * (y - 74));
+          c = c + SbF{ 0.5f, 0.5f, 0.42f } * (0.22f / (1 + d1 * d1 / 500));
+          c = sbMix(c, { 0.98f, 0.96f, 0.82f }, sbG(13.5f - d1) * (1 - sbG(11.5f - d2)));
+        } else {                                             // sun with its glow, clouds: three round tops on a flat base
+          const float d = sqrtf((x - 58) * (x - 58) + (y - 80) * (y - 80)), g = 1 / (1 + d * d / 700);
+          c = c + sonne * (0.42f * g * g);
+          c = sbMix(c, sbMix(sonne, SB_WEISS, 0.35f * sbG(1 - d / 13)), sbG(13.5f - d));
+          for (auto &w : WOLKE) {
+            const float s = w[2] / 10.0f, u = (x - w[0]) / s, v = (y - w[1]) / s;
+            if (u < -10 || u > 33 || v < -16 || v > 11) continue;
+            float dd = min(min(sqrtf(u * u + v * v) - 8, sqrtf((u - 11) * (u - 11) + (v + 4) * (v + 4)) - 10), sqrtf((u - 23) * (u - 23) + v * v) - 8);
+            if (u >= 0 && u <= 24 && v >= 0) dd = min(dd, v - 9);
+            if (v > 9) dd = max(dd, v - 9);
+            const float a = sbG(0.5f - dd * s);
+            if (a > 0) c = sbMix(c, sbMix(weiss, weiss * SbF{ 0.8f, 0.86f, 0.95f }, sbG((v + 10) / 19)), a * 0.96f);
+          }
+        }
+        const float h1 = bgHuegel[0][x], h2 = bgHuegel[1][x];  // hills, the far ones hazy
+        c = sbMix(c, fern * (1.05f - 0.2f * sbG((y - h1) / 30)), sbG(y - h1 + 0.5f));
+        c = sbMix(c, f[2] * (1.1f - 0.28f * sbG((y - h2) / 22)), sbG(y - h2 + 0.5f));
+      }
+      p[y * LCD_B + x] = sbPacke((int)(sbG(c.r) * 250), (int)(sbG(c.g) * 250), (int)(sbG(c.b) * 250), x, y);
     }
-  }
-  for (int i = 0; i < 4; i++) tft.fillCircle(20 + i * 70, BG_BODEN + 26 + (i % 2) * 10, 52, f[2]);
-  tft.fillRect(0, BG_BODEN, LCD_B, LCD_H - BG_BODEN, f[4]);
-  tft.fillRect(0, BG_BODEN, LCD_B, 7, f[3]);
-  for (int x = 3; x < LCD_B; x += 9) tft.fillRect(x, BG_BODEN + 7, 5, 2, f[3]);
+}
+
+// Sky, hills and ground, different per level, and the glass of the two panels; kept in bgHg
+static void bgLandschaft() {
+  sbDreh = 0; sbKlippY = LCD_H;
+  bgLandArt = (bgStufe - 1) % 5;
+  if (sbStart()) {
+    for (int x = 0; x < LCD_B; x++) {
+      bgHuegel[0][x] = BG_BODEN - (20 + 11 * sinf(x * 0.021f + 1 + bgLandArt) + 5 * sinf(x * 0.052f + 2));
+      bgHuegel[1][x] = BG_BODEN - (9 + 8 * sinf(x * 0.034f + 4 + bgLandArt * 2) + 3 * sinf(x * 0.083f));
+    }
+    beideKerne([](bool oben) { bgLandTeil(oben ? 0 : LCD_H / 2, oben ? LCD_H / 2 : LCD_H); });
+    if (bgLandArt == 4) {                                    // stars
+      uint16_t *p = tft.getBuffer();
+      for (int i = 0; i < 34; i++) {
+        const int x = (i * 71 + 13) % (LCD_B - 2) + 1, y = 50 + (i * 37) % 130;
+        if (y > bgHuegel[0][x] - 3) continue;
+        p[y * LCD_B + x] = sbMisch565(p[y * LCD_B + x], 0xFFFF, 18 + (i * 5) % 14);
+        if (i % 3 == 0) for (int k : { -1, 1, -LCD_B, LCD_B }) p[y * LCD_B + x + k] = sbMisch565(p[y * LCD_B + x + k], 0xFFFF, 8);
+      }
+    }
+    tft.ganzNeu();
+  } else tft.fillScreen(rgb565(60, 110, 170));
   // Catapult frame and wheels
-  const uint16_t H = rgb565(140, 88, 40), D = rgb565(90, 54, 22);
+  const SbF HOLZ = { 0.55f, 0.35f, 0.16f };
   const int X = BG_KAT_X;
-  tft.fillRect(X - 24, 222, 46, 7, H);
-  tft.fillTriangle(X - 14, 224, X - 6, 224, X, 204, H);
-  tft.fillTriangle(X + 6, 224, X + 14, 224, X, 204, H);
+  bgHolz(X - 21, 225.5f, X + 19, 225.5f, 7, HOLZ);
+  bgHolz(X - 10, 224, X - 1, 206, 5, HOLZ);
+  bgHolz(X + 10, 224, X + 1, 206, 5, HOLZ);
   for (int k = 0; k < 2; k++) {
-    tft.fillCircle(X - 18 + k * 34, 230, 7, D);
-    tft.fillCircle(X - 18 + k * 34, 230, 4, H);
-    tft.fillCircle(X - 18 + k * 34, 230, 1, D);
+    bgScheibe(X - 18 + k * 34, 230, 7, rgb565(78, 46, 18));
+    bgScheibe(X - 18 + k * 34, 230, 4.5f, rgb565(150, 96, 44));
+    bgScheibe(X - 18 + k * 34, 230, 1.6f, rgb565(60, 36, 14));
   }
+  sbGlas(22, 5, 196, 41, 9, BG_RAND);                        // glass of the two panels
+  sbGlas(28, 254, 184, 16, 7, BG_RAND);
+  sbAltN = 0;
   memcpy(bgHg, tft.getBuffer(), LCD_B * LCD_H * 2);
   bgSpurN = 0;
 }
@@ -374,86 +504,73 @@ static void bgSpurDazu(int x, int y) {
   bgGrund(x, y, 2, 2);
 }
 
-static void bgKugelMalen(uint8_t art, int x, int y, bool klein = false) {
-  const uint16_t GRAU = rgb565(130, 130, 136), HELL = rgb565(190, 190, 196);
+// One sample of a ball, x and y from its middle in the small size. BM_N = one of the three stones after they part
+static SbFA bgKugelFarbe(int art, float x, float y) {
+  static const SbF NIX = { 0, 0, 0 }, GH = { 0.8f, 0.8f, 0.83f }, GD = { 0.36f, 0.36f, 0.4f };
+  auto kugel = [&](float cx, float cy, float r, SbF hell, SbF dunkel, float glanz) -> SbFA {      // ball lit from the top left with a highlight
+    const float dx = x - cx, dy = y - cy, d = sqrtf(dx * dx + dy * dy);
+    if (d > r) return { NIX, 0 };
+    SbF c = sbMix(hell, dunkel, sbG(0.28f + 0.5f * (dx + dy) / r));
+    const float g = ((dx + r * 0.38f) * (dx + r * 0.38f) + (dy + r * 0.38f) * (dy + r * 0.38f)) / (r * r * 0.09f);
+    if (g < 1) c = sbMix(c, SB_WEISS, glanz * (1 - g));
+    return { d > r - 0.7f ? c * 0.72f : c, 1 };
+  };
   switch (art) {
-    case BM_BOMBE:
-      tft.fillRect(x + 2, y - 8, 2, 4, rgb565(200, 160, 100));
-      tft.fillRect(x + 3, y - 9, 3, 2, rgb565(255, 160, 30));
-      tft.fillCircle(x, y, 6, rgb565(24, 24, 32));
-      tft.fillRect(x - 3, y - 3, 2, 2, ST77XX_WHITE);
-      break;
-    case BM_DREI:
-      if (klein) { tft.fillCircle(x, y, 4, GRAU); tft.fillRect(x - 2, y - 2, 2, 2, HELL); break; }
-      tft.fillCircle(x - 4, y + 3, 4, GRAU);
-      tft.fillCircle(x + 4, y + 3, 4, GRAU);
-      tft.fillCircle(x, y - 3, 4, HELL);
-      break;
-    case BM_FEUER:
-      tft.fillCircle(x, y + 1, 6, rgb565(255, 90, 20));
-      tft.fillTriangle(x - 5, y - 1, x + 5, y - 1, x + 1, y - 9, rgb565(255, 90, 20));
-      tft.fillCircle(x, y + 2, 3, rgb565(255, 225, 70));
-      break;
-    case BM_RIESE:
-      tft.fillCircle(x, y, 10, rgb565(70, 72, 84));
-      tft.fillCircle(x - 3, y - 3, 3, HELL);
-      break;
-    default:
-      tft.fillCircle(x, y, 5, GRAU);
-      tft.fillRect(x - 3, y - 3, 3, 2, HELL);
+    case BM_BOMBE: {
+      const float f = (x - 3.8f) * (x - 3.8f) + (y + 9.6f) * (y + 9.6f);       // spark at the end of the fuse, then ball, neck and fuse
+      if (f < 2.2f) return { f < 0.7f ? SbF{ 1, 0.95f, 0.6f } : SbF{ 1, 0.55f, 0.1f }, 1 };
+      const SbFA k = kugel(0, 0, 6.3f, { 0.3f, 0.3f, 0.38f }, { 0.04f, 0.04f, 0.07f }, 0.9f);
+      if (k.a > 0) return k;
+      if (fabsf(x) < 1.7f && y > -7.6f && y < -5.4f) return { { 0.3f, 0.3f, 0.36f }, 1 };
+      if (y <= -7.4f && y > -9.8f && fabsf(x - (-7.4f - y) * 1.5f) < 0.75f) return { { 0.8f, 0.64f, 0.4f }, 1 };
+      return { NIX, 0 };
+    }
+    case BM_DREI: {
+      SbFA k = kugel(0, -3, 4.2f, GH * 1.1f, GD * 1.15f, 0.5f);
+      if (k.a <= 0) k = kugel(-4, 3, 4.2f, GH * 0.9f, GD, 0.4f);
+      if (k.a <= 0) k = kugel(4, 3, 4.2f, GH * 0.9f, GD, 0.4f);
+      return k;
+    }
+    case BM_FEUER: {
+      if (x * x + (y - 1) * (y - 1) > 40 && !sbImDreieck(x, y, -5.2f, -1, 5.2f, -1, 1, -9.8f) && !sbImDreieck(x, y, -5.8f, 1, -1, -2, -4.6f, -6.5f)) return { NIX, 0 };
+      const float heiss = sbG(1 - sqrtf(x * x + (y - 2.2f) * (y - 2.2f)) / 6.5f);       // 1 in the middle of the glow
+      return { heiss > 0.55f ? sbMix(SbF{ 1, 0.75f, 0.15f }, SbF{ 1, 0.97f, 0.7f }, (heiss - 0.55f) / 0.45f) : sbMix(SbF{ 0.9f, 0.16f, 0.05f }, SbF{ 1, 0.5f, 0.1f }, heiss / 0.55f), 1 };
+    }
+    case BM_RIESE: return kugel(0, 0, 10.4f, { 0.52f, 0.54f, 0.63f }, { 0.13f, 0.14f, 0.18f }, 0.8f);
+    case BM_N: return kugel(0, 0, 4.3f, GH, GD, 0.5f);
+    default: {
+      SbFA k = kugel(0, 0, 5.6f, GH, GD, 0.45f);
+      if (k.a > 0 && ((x - 1.8f) * (x - 1.8f) + (y - 1.4f) * (y - 1.4f) < 0.8f || (x + 1.4f) * (x + 1.4f) + (y - 2.7f) * (y - 2.7f) < 0.4f)) k.c = k.c * 0.72f;
+      return k;
+    }
   }
+}
+static const SbSprite &bgKugelBild(int art, bool gross) {      // painted at first use: small for flight and display, large for the panel
+  static const float MASS[BM_N] = { 4.6f, 4.2f, 4.0f, 4.0f, 3.6f };
+  static SbSprite klein[BM_N + 1], grosse[BM_N];
+  SbSprite &s = gross ? grosse[art] : klein[art];
+  if (!s.px) {
+    if (gross) sbSpriteFein(s, 91, 91, 2, [&](float x, float y) { return bgKugelFarbe(art, (x - 45.5f) / MASS[art], (y - 45.5f) / MASS[art]); });
+    else sbSpriteFein(s, 23, 23, 3, [&](float x, float y) { return bgKugelFarbe(art, x - 11.5f, y - 11.5f); });
+  }
+  return s;
+}
+static void bgKugelMalen(uint8_t art, int x, int y, bool klein = false) {
+  const SbSprite &s = bgKugelBild(klein && art == BM_DREI ? BM_N : art, false);
+  if (s.px) bgBildMalen(s, x - 11, y - 11);
+  else tft.fillCircle(x, y, 5, rgb565(130, 130, 136));
 }
 // The chosen ammunition, large
 static void bgKugelGross(uint8_t art, int x, int y, uint32_t ms) {
-  const uint16_t DUNKEL = rgb565(96, 96, 104), GRAU = rgb565(130, 130, 136), HELL = rgb565(190, 190, 196), GELB = rgb565(255, 225, 70);
   const int f = ms / 90 % 3;
-  auto stein = [&](int sx, int sy, int r) {
-    tft.fillCircle(sx, sy, r, DUNKEL);
-    tft.fillCircle(sx - r / 10, sy - r / 10, r * 9 / 10, GRAU);
-    tft.fillCircle(sx - r / 3, sy - r / 3, r / 3, HELL);
-    tft.fillCircle(sx + r / 3, sy + r / 4, r / 6, DUNKEL);
-    tft.fillCircle(sx - r / 4, sy + r / 2, r / 8, DUNKEL);
-  };
-  switch (art) {
-    case BM_BOMBE:
-      tft.fillCircle(x, y + 6, 26, rgb565(24, 24, 32));
-      tft.drawCircle(x, y + 6, 26, rgb565(90, 90, 110));
-      tft.fillRect(x - 7, y - 25, 14, 8, rgb565(70, 70, 86));
-      for (int i = 0; i < 4; i++) tft.fillRect(x + i * 4, y - 28 - i * 2, 5, 4, rgb565(200, 160, 100));
-      tft.fillCircle(x + 18, y - 36, 5 + f, rgb565(255, 120, 20));
-      tft.fillCircle(x + 18, y - 36, 3, GELB);
-      for (int i = 0; i < 4; i++) tft.fillRect(x + 17 + (i % 2 ? 9 + f : -9 - f), y - 37 + (i / 2 ? 7 : -5 - f), 2, 2, ST77XX_WHITE);
-      tft.fillCircle(x - 10, y - 5, 5, ST77XX_WHITE);
-      break;
-    case BM_DREI:
-      stein(x - 17, y + 13, 16);
-      stein(x + 17, y + 13, 16);
-      stein(x, y - 15, 16);
-      break;
-    case BM_FEUER:
-      tft.fillCircle(x, y + 10, 24, rgb565(235, 60, 20));
-      tft.fillTriangle(x - 23, y + 4, x + 23, y + 4, x + 4 - f * 4, y - 40 + f * 2, rgb565(235, 60, 20));
-      tft.fillTriangle(x - 24, y + 8, x - 4, y + 2, x - 20 + f * 2, y - 24, rgb565(235, 60, 20));
-      tft.fillCircle(x, y + 14, 17, rgb565(255, 140, 30));
-      tft.fillTriangle(x - 16, y + 9, x + 16, y + 9, x + f * 3, y - 20 - f * 2, rgb565(255, 140, 30));
-      tft.fillCircle(x, y + 19, 10, GELB);
-      tft.fillTriangle(x - 9, y + 16, x + 9, y + 16, x - f, y - 2, GELB);
-      break;
-    case BM_RIESE:
-      tft.fillCircle(x, y, 36, rgb565(44, 46, 56));
-      tft.fillCircle(x - 2, y - 2, 33, rgb565(70, 72, 84));
-      tft.fillCircle(x - 6, y - 6, 24, rgb565(92, 95, 110));
-      tft.fillCircle(x - 13, y - 13, 8, HELL);
-      tft.fillCircle(x - 15, y - 15, 4, ST77XX_WHITE);
-      break;
-    default: stein(x, y, 25);
-  }
+  bgBildMalen(bgKugelBild(art, true), x - 45 + (art == BM_FEUER ? f - 1 : 0), y - 45);
+  if (art == BM_BOMBE) for (int i = 0; i < 4; i++) tft.fillRect(x + 15 + (i % 2 ? 9 + f : -9 - f), y - 41 + (i / 2 ? 7 : -5 - f), 2, 2, ST77XX_WHITE);
 }
 static int bgKugelR(uint8_t art) { return art == BM_RIESE ? 10 : art == BM_BOMBE || art == BM_FEUER ? 10 : 8; }
 
 // ---- Ammunition and progress on top, power below
 static void bgHud() {
-  tft.fillRoundRect(22, 5, 196, 41, 9, ST77XX_BLACK);
+  bgGrund(17, 0, 206, 51);
   tft.fillCircle(29, 20, 4, ST77XX_RED);
   for (int k = 0; k < BM_N; k++) {
     int x = 36 + k * 29;
@@ -472,7 +589,7 @@ static void bgHud() {
   tft.fillRect(30, 39, b, 4, b >= 180 ? ST77XX_GREEN : rgb565(255, 170, 30));
 }
 static void bgBalken() {
-  tft.fillRoundRect(28, 254, 184, 16, 7, ST77XX_BLACK);
+  bgGrund(23, 249, 194, 26);
   tft.fillCircle(38, 262, 4, ST77XX_GREEN);
   int n = bgSpannt ? (int)(bgKraft * 20 + 0.5f) : 0;
   for (int i = 0; i < 20; i++)
@@ -480,13 +597,7 @@ static void bgBalken() {
   if (bgMarke) tft.fillRect(47 + (bgMarke - 1) * 158 / 1000, 255, 2, 14, ST77XX_WHITE);
 }
 
-static void bgStrich(int x0, int y0, int x1, int y1, float dick, uint16_t c) {
-  float dx = x1 - x0, dy = y1 - y0, l = sqrtf(dx * dx + dy * dy);
-  if (l < 1) return;
-  float nx = -dy / l * dick / 2, ny = dx / l * dick / 2;
-  tft.fillTriangle(x0 + nx, y0 + ny, x0 - nx, y0 - ny, x1 + nx, y1 + ny, c);
-  tft.fillTriangle(x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny, c);
-}
+
 
 static void bgMerke(int x, int y, int b, int h) {
   if (bgAltN < (int)(sizeof(bgAlt) / sizeof(bgAlt[0]))) bgAlt[bgAltN++] = { (int16_t)x, (int16_t)y, (int16_t)b, (int16_t)h };
@@ -500,9 +611,10 @@ static void bgArmMalen(uint32_t jetzt) {
   float b = a * PI / 180;
   const int X = BG_KAT_X;
   int x = X + (int)(BG_ARM * cosf(b)), y = 212 - (int)(BG_ARM * sinf(b));
-  bgStrich(X, 212, x, y, 5, rgb565(180, 118, 58));
-  tft.fillCircle(X, 212, 3, rgb565(60, 40, 20));
-  tft.fillCircle(x, y, 5, rgb565(110, 66, 28));
+  bgHolz(X, 212, x, y, 5, { 0.7f, 0.46f, 0.23f });
+  bgScheibe(X, 212, 3, rgb565(60, 40, 20));
+  bgScheibe(x, y, 5, rgb565(110, 66, 28));
+  bgScheibe(x - 1, y - 1, 2.5f, rgb565(150, 96, 46), 18, 2);
   bgMerke(min(x, X) - 7, min(y, 212) - 7, abs(x - X) + 15, abs(y - 212) + 15);
   if (bgPhase == BG_FLUG && jetzt - bgWurfSeit < 400) return;
   if (bgPhase <= BG_FLUG) {
@@ -519,8 +631,8 @@ static void bgPunkteMalen() {
   for (int i = 1; i <= 5; i++) {
     float t = i * 0.065f;
     int x = BG_KUGEL_X + (int)(vx * t), y = BG_KUGEL_Y - (int)(vy * t - BG_G / 2 * t * t), r = i == 5 ? 4 : 2;
-    tft.fillCircle(x, y, r + 1, ST77XX_BLACK);
-    tft.fillCircle(x, y, r, ST77XX_WHITE);
+    bgScheibe(x, y, r + 1, rgb565(20, 24, 40), 22);
+    bgScheibe(x, y, r, ST77XX_WHITE);
     bgMerke(x - r - 1, y - r - 1, 2 * r + 3, 2 * r + 3);
   }
 }
@@ -530,30 +642,25 @@ static void bgBewegtesMalen(uint32_t jetzt) {
   bgArmMalen(jetzt);
   for (auto &b : bgBrocken) {
     if (!b.da) continue;
-    static const uint8_t F[BA_N][3] = { { 0, 0, 0 }, { 176, 170, 160 }, { 112, 118, 136 }, { 178, 118, 58 }, { 206, 62, 46 }, { 255, 224, 120 },
-                                        { 116, 66, 28 }, { 245, 240, 225 }, { 255, 205, 40 }, { 30, 120, 230 }, { 140, 126, 108 } };
     int x = (int)b.x, y = (int)b.y;
-    tft.fillRect(x, y, BG_Z, BG_Z, rgb565(F[b.art][0] * 2 / 3, F[b.art][1] * 2 / 3, F[b.art][2] * 2 / 3));
-    tft.fillRect(x, y, BG_Z - 1, BG_Z - 1, rgb565(F[b.art][0], F[b.art][1], F[b.art][2]));
+    bgKachel(b.art, x, y, (int)(&b - bgBrocken), 0, 0);
     bgMerke(x, y, BG_Z, BG_Z);
   }
   for (auto &s : bgStaub) {
     if (!s.da) continue;
-    tft.fillRect((int)s.x, (int)s.y, s.gr, s.gr, s.farbe);
-    bgMerke((int)s.x, (int)s.y, s.gr, s.gr);
+    bgScheibe(s.x + s.gr * 0.5f, s.y + s.gr * 0.5f, s.gr * 0.7f, s.farbe, 24, s.gr * 0.7f + 0.5f);
+    bgMerke((int)s.x - 2, (int)s.y - 2, s.gr + 5, s.gr + 5);
   }
   for (auto &k : bgKnall) {
     if (!k.da) continue;
     int d = bgUhr - k.seit, r = k.r * min(d + 60, 200) / 200;
-    tft.fillCircle(k.x, k.y, r, d < 90 ? ST77XX_WHITE : rgb565(255, 150, 30));
-    if (d >= 90) tft.fillCircle(k.x, k.y, r * 2 / 3, rgb565(255, 230, 80));
-    if (d >= 90 && bgLupe) {
+    bgGlut(k.x, k.y, r, d < 90);
+    if (d >= 90 && bgLupe)
       for (int i = 0; i < 8; i++) {
         float w = i * PI / 4 + 0.3f;
-        tft.fillCircle(k.x + (int)(r * 0.8f * cosf(w)), k.y + (int)(r * 0.8f * sinf(w)), r / 5, rgb565(255, 110, 20));
+        bgScheibe(k.x + r * 0.8f * cosf(w), k.y + r * 0.8f * sinf(w), r / 5.0f, rgb565(255, 110, 20), 26, 2);
       }
-    }
-    bgMerke(k.x - r, k.y - r, 2 * r + 1, 2 * r + 1);
+    bgMerke(k.x - r - r / 5 - 2, k.y - r - r / 5 - 2, 2 * r + 2 * (r / 5) + 5, 2 * r + 2 * (r / 5) + 5);
   }
   for (auto &k : bgKugel) {
     if (!k.da) continue;
@@ -578,11 +685,16 @@ static void bgAltesWeg() {
 }
 
 static void bgTafelMalen(bool start) {
-  char z[8], r[20] = "";
-  snprintf(z, sizeof(z), "%u", bgSchuesse);
-  if (bgRekord > 1) snprintf(r, sizeof(r), "Best %u", bgRekord);
-  if (start) spielTafel(nullptr, r);
-  else       spielTafel(z, bgSchuesse == 1 ? "try" : "tries", true);
+  if (start) sbStartTafel(bgRekord > 1 ? bgRekord : 0, BG_RAND);
+  else {
+    char z[8];
+    snprintf(z, sizeof(z), "%u", bgSchuesse);
+    sbGlas(30, 40, 180, 196, 20, BG_RAND, 0.76f);
+    sbText(z, 120, 72, 24, { 1, 1, 0.9f }, { 1, 0.75f, 0.2f }, { 1, 0.4f, 0.05f });
+    sbText(bgSchuesse == 1 ? "TRY" : "TRIES", 120, 107, 11, { 1, 0.95f, 0.7f }, { 1, 0.7f, 0.25f }, { 0.6f, 0.3f, 0.05f });
+    startKnopf(MITTE_X, ENDE_Y);
+  }
+  sbAltN = 0;
 }
 
 static void bgAllesMalen() {

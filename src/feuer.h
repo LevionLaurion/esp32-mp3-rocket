@@ -34,6 +34,22 @@ static void feuerZeichne() {
   tft.ganzNeu();
 }
 
+#define FEUER_BAND 7                                   // grid rows per piece: ten pieces
+static uint32_t feuerMessUs = 0, feuerMessMs = 0, feuerMessN = 0;     // measured once each time it is switched on, for the log
+static uint16_t *feuerZiel = nullptr;                   // painted into this
+static void feuerStueck(int k) {                        // piece k of the picture
+  const int g0 = k * FEUER_BAND;
+  feuer->teil(g0, min(g0 + FEUER_BAND, FeuerBild::GH - 1), [](int y, const uint16_t *p) { memcpy(feuerZiel + y * LCD_B, p, LCD_B * 2); });
+}
+// The buffer holds the last picture: it goes to the display while core 0 already paints the next one into the second buffer
+static void feuerVoraus() {
+  if (!feuer) return;
+  feuer->stelle();
+  feuerZiel = tft.hinten();
+  beideKerneVoraus((FeuerBild::GH - 1 + FEUER_BAND - 1) / FEUER_BAND, feuerStueck, []() { tft.zeigenGanz(); });
+  tft.tauschen();
+}
+
 static void zeigeFeuer() {
   animStop();
   const bool wecken = anzeige == ANZ_AUS;
@@ -52,6 +68,7 @@ static void zeigeFeuer() {
   feuerTonFehlt = false;
   feuerFarbeSetzen(feuerFarbe);
   feuerBild = millis();
+  feuerMessUs = feuerMessMs = feuerMessN = 0;
   feuerZeichne();
   logbuch.println("Campfire on");
   if (wecken) blkBlende(BLK_HELL);
@@ -99,11 +116,10 @@ static void feuerUpdate() {
   const uint32_t jetzt = millis();
   static Knack::Leser leser;
   if (feuer) { feuer->knack(knack.hole(leser, jetzt + 40)); feuer->lauf(min(0.2f, (jetzt - feuerBild) / 1000.0f), feuerGross()); feuerHell = feuer->helligkeit(); }
+  const uint32_t dauer = jetzt - feuerBild;
   feuerBild = jetzt;
   const uint32_t t0 = micros();
-  feuerZeichne();
-  static uint32_t summe = 0, n = 0;
-  static bool gemeldet = false;
-  summe += micros() - t0;
-  if (++n >= 200 && !gemeldet) { logbuch.printf("Campfire: %u us per frame\n", (unsigned)(summe / n)); gemeldet = true; }
+  feuerVoraus();
+  feuerMessUs += micros() - t0; feuerMessMs += dauer;
+  if (++feuerMessN == 200) logbuch.printf("Campfire: %u ms per frame, %u us of it painting and sending\n", (unsigned)(feuerMessMs / 200), (unsigned)(feuerMessUs / 200));
 }

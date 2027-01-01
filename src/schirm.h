@@ -61,6 +61,23 @@ class Schirm : public GFXcanvas16 {
   void ganzNeu() { merke(0, 0, LCD_B, LCD_H); }
   void neu(int16_t x, int16_t y, int16_t b, int16_t h) { merke(x, y, b, h); }   // painted directly into getBuffer()
 
+  // Second buffer: the next picture is painted there (also by the other core) while this one is still being
+  // sent. zeigenGanz() sends the whole picture (or only its top rows), tauschen() makes the second buffer
+  // the picture
+  uint16_t *hinten() {
+    if (!zweiter) zweiter = (uint16_t *)ps_malloc(LCD_B * LCD_H * 2);
+    return zweiter ? zweiter : buffer;                 // without memory: into the picture itself
+  }
+  void tauschen() { if (zweiter) { uint16_t *p = buffer; buffer = zweiter; zweiter = p; } }
+  void zeigenGanz(int zeilen = LCD_H) {
+    nFeld = 0;
+    if (lupeDa) { merke(0, 0, LCD_B, LCD_H); zeigen(); return; }
+    lcd.startWrite();
+    lcd.setAddrWindow(0, 0, LCD_B, zeilen);
+    for (int y = 0; y < zeilen; y++) lcd.writePixels(buffer + y * LCD_B, LCD_B);
+    lcd.endWrite();
+  }
+
   // Zoom: rows y0 to y1 show the buffer f times enlarged around (mx, my)
   void lupe(float f, int mx, int my, int y0, int y1) {
     int b = min((int)(LCD_B / f) + 1, LCD_B), h = min((int)((y1 - y0 + 1) / f) + 1, y1 - y0 + 1);
@@ -116,6 +133,7 @@ class Schirm : public GFXcanvas16 {
   int  lupeX = 0, lupeY = 0, lupeY0 = 0, lupeY1 = 0;
   uint32_t lupeInv = 65536;
   uint16_t lupeZeile[LCD_B];
+  uint16_t *zweiter = nullptr;
 
   void schicke(int x0, int x1, int y0, int y1) {
     if (y1 < y0) return;

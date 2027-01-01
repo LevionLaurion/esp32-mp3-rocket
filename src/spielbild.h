@@ -296,6 +296,25 @@ template <class F> static void sbSpriteNeu(SbSprite &s, int b, int h, F f) {
       s.a[y * b + x] = (uint8_t)(sbG(q.a) * 32 + 0.5f);
     }
 }
+// the same with n x n samples per pixel: soft edges. f gets the place as float
+template <class F> static void sbSpriteFein(SbSprite &s, int b, int h, int n, F f) {
+  if (!sbSpritePlatz(s, b, h)) return;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < b; x++) {
+      SbF c = { 0, 0, 0 };
+      float a = 0;
+      for (int k = 0; k < n * n; k++) {
+        const SbFA q = f(x + (k % n + 0.5f) / n, y + (k / n + 0.5f) / n);
+        c = c + q.c * q.a; a += q.a;
+      }
+      s.px[y * b + x] = a > 0 ? sb565(c * (1 / a)) : 0;
+      s.a[y * b + x] = (uint8_t)(a * 32 / (n * n) + 0.5f);
+    }
+}
+static bool sbImDreieck(float x, float y, float ax, float ay, float bx, float by, float cx, float cy) {
+  const float d1 = (x - bx) * (ay - by) - (ax - bx) * (y - by), d2 = (x - cx) * (by - cy) - (bx - cx) * (y - cy), d3 = (x - ax) * (cy - ay) - (cx - ax) * (y - ay);
+  return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
+}
 static void sbBildAuf(uint16_t *p, bool fest, const SbSprite &s, int x, int y, int kraft, int kx, int ky, int b, int h) {
   for (int j = ky; j < ky + h; j++) {
     const uint16_t *q = s.px + (j - y) * s.b + kx - x;
