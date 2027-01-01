@@ -9,7 +9,7 @@
 | ![Clock](photos/clock.jpg) | ![Racing](photos/racing.jpg) | ![Castle](photos/castle.jpg) |
 
 - MP3 stories and music from SD card, started by NFC figures
-- Mini games: memory, racing, castle, falling blocks, pinball, breakout, bike course, BMX track, racing from the cockpit
+- Mini games: memory, racing, castle, falling blocks, pinball, breakout, bike course, BMX track, racing from the cockpit, monster truck arena
 - Campfire with crackling sound and synced lights, lava lamp, night light
 - Clock and weather when idle
 - Web page for parents: volume, quiet hours, time limits
