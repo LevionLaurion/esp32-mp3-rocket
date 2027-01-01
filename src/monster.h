@@ -5,7 +5,7 @@
 // A game is five arenas, each thrown together anew: a stadium with a cheering crowd, a forest, the moon with little
 // gravity, a land of sweets, a volcano ... with ramps, hills, trampolines, mud, water and lava, and with things of any
 // size to flatten. Cars go flat under the wheels, houses, trees and the like are mown down, crates of TNT blow up and
-// take their neighbours along, rockets take off. What counts is the time for all five (best time in NVS "truckzeit",
+// take their neighbours along, rockets take off, panes of glass and walls burst when the truck drives through. What counts is the time for all five (best time in NVS "truckzeit",
 // tenths of a second). Nothing can go wrong: the truck always comes down on its wheels.
 // The arena is one height profile (mtH, a sample every 2 px) with the kind of ground (mtT), built in mtArenaBauen().
 // mtSchritt() is all the driving. The background stands still, only the ground and what moves goes to the display.
@@ -42,10 +42,11 @@
 enum MtPhase : uint8_t { MT_TAFEL, MT_FAHRT, MT_JUBEL, MT_ENDE };
 enum MtBoden : uint8_t { MB_ERDE, MB_SCHLAMM, MB_WASSER, MB_HOLZ, MB_FEDER, MB_LAVA };
 enum MtSorteNr : uint8_t { MS_AUTO1, MS_AUTO2, MS_AUTO3, MS_BUS, MS_WAGEN, MS_IGLU, MS_UFO, MS_HAUS, MS_HUETTE, MS_BAUM, MS_TANNE, MS_PILZ, MS_KAKTUS,
-                           MS_SCHNEEMANN, MS_LOLLI, MS_RAKETE, MS_TNT, MS_ZAHL };
+                           MS_SCHNEEMANN, MS_LOLLI, MS_RAKETE, MS_TNT, MS_GLAS, MS_MAUER, MS_ZAHL };
 struct MtDing  { float x, y, b, hoch, heil, zuend; uint8_t sorte; bool da; };         // middle, ground there, half length, height when whole, 1 = whole .. 0 = flat, fuse
 struct MtFass  { float x, y, vx, vy, w, om; uint8_t art, zustand; };                  // barrel, bale or rocket: 1 stands, 2 and 3 flies, 0 gone
 struct MtBumm  { float x, y, t; };                           // explosion and how long it has been burning
+struct MtSplitter { float x, y, vx, vy, rest; uint16_t farbe; uint8_t gr; };         // shard of glass or piece of brick
 struct MtTruck { float x, y, vx, vy, w, om, feder, federV, dreh, dreck, luftS; bool luft, salto; int8_t blick; };
 struct MtWelt  { const char *name; SbF oben, unten, erde, tief, kante, fern, ring; float schwer, glatt; uint8_t dinge[4]; };     // gravity and grip, what stands there
 static const MtWelt MT_WELT[MT_WELTEN] = {
@@ -64,6 +65,7 @@ static uint16_t *mtErde = nullptr, *mtHudGrund = nullptr, *mtTrib[2] = { nullptr
 static MtDing   mtDing[MT_DINGE];
 static MtFass   mtFass[MT_FASS];
 static MtBumm   mtBumm[4];
+static MtSplitter mtSplitter[32];
 static MtTruck  mtTruck;
 static SbSprite mtKarosse, mtRadB[MT_RAEDER], mtDingB[MS_ZAHL][2], mtFassB[2], mtDoppelB;         // things whole and wrecked
 static int      mtI = 0, mtRestN = 0, mtSekAlt = -1, mtRestAlt = -1, mtOrtAlt = -1, mtTribAlt = 0;
@@ -193,6 +195,21 @@ static SbFA mtMalTnt(float u, float v) {                      // crate with a fu
   if (v > 0.36f && v < 0.76f) return { ckBox(u, v, 0.46f, 0.42f, 0.54f, 0.60f) || ckBox(u, v, 0.46f, 0.64f, 0.54f, 0.70f) ? SbF{ 0.1f, 0.1f, 0.1f } : sbHex(0xFFD228), 1 };
   return { ckLack * (((int)(u * 5) & 1) ? 1.0f : 0.85f), 1 };
 }
+static SbFA mtMalGlas(float u, float v) {                     // pane of glass in a frame
+  if (u < 0.14f || u > 0.86f || v < 0.03f) return { { 0.55f, 0.58f, 0.66f }, 1 };
+  if (v > 0.96f) return { { 0.35f, 0.37f, 0.44f }, 1 };
+  const bool glanz = fmodf(u * 0.6f + v * 2.2f, 1) < 0.12f;
+  return { glanz ? SB_WEISS : SbF{ 0.62f, 0.86f, 1 }, glanz ? 0.7f : 0.38f };
+}
+static SbFA mtMalMauer(float u, float v) {                    // brick wall with a window
+  if (ckBox(u, v, 0.2f, 0.16f, 0.8f, 0.5f)) {
+    if (fabsf(u - 0.5f) < 0.05f || fabsf(v - 0.33f) < 0.012f || u < 0.26f || u > 0.74f || v < 0.18f || v > 0.48f) return { { 0.92f, 0.92f, 0.88f }, 1 };
+    return { { 0.62f, 0.86f, 1 }, 0.55f };
+  }
+  const int reihe = (int)(v * 18), stein = (int)(u * 2.5f + (reihe & 1) * 0.5f);
+  if (fmodf(u * 2.5f + (reihe & 1) * 0.5f, 1) < 0.09f || v * 18 - reihe < 0.14f) return { { 0.78f, 0.76f, 0.7f }, 1 };      // mortar
+  return { sbHex(0xB8503A) * (0.85f + 0.06f * ((reihe * 7 + stein * 13) % 5)), 1 };
+}
 static SbFA mtMalTonne(float u, float v) {
   if (!ckRund(u, v, 0.08f, 0.02f, 0.92f, 0.98f, 0.14f)) return CK_NICHTS;
   return { ((int)(v * 5) & 1 ? sbHex(0xF4F4F4) : sbHex(0xE8302C)) * (1.25f - 0.6f * u), 1 };
@@ -202,14 +219,14 @@ static SbFA mtMalBallen(float u, float v) {                   // bale of straw
   return { sbHex(0xE8C24A) * (((int)(v * 7 + u * 2) & 1) ? 1.0f : 0.84f) * (ckBox(u, v, 0.3f, 0, 0.36f, 1) || ckBox(u, v, 0.64f, 0, 0.7f, 1) ? 0.6f : 1.0f), 1 };
 }
 
-// size of the sprite; hart: the wheels roll over it, else it is mown down; extra: 1 blows up, 2 takes off; eigen: paints its own wreck
+// size of the sprite; hart: the wheels roll over it, else it is mown down; extra: 1 blows up, 2 takes off, 3 bursts; eigen: paints its own wreck
 struct MtSorte { CkMaler mal; uint8_t b, h, hart, extra, eigen; uint32_t lack; };
 static const MtSorte MT_SORTE[MS_ZAHL] = {
   { mtMalAuto, 69, 28, 1, 0, 1, 0x2C7CF0 }, { mtMalAuto, 69, 28, 1, 0, 1, 0xF0C020 }, { mtMalAuto, 69, 28, 1, 0, 1, 0x30B060 },
   { mtMalBus, 78, 40, 1, 0, 1, 0x8A5CD8 }, { mtMalWagen, 75, 39, 1, 0, 1, 0xF2F0E8 }, { mtMalIglu, 70, 40, 1, 0, 0, 0 }, { mtMalUfo, 78, 42, 1, 0, 0, 0x60E0C0 },
   { mtMalHaus, 66, 60, 0, 0, 0, 0xF0D8A0 }, { mtMalHaus, 58, 52, 0, 0, 0, 0x9A6A3A }, { ckMalBaum, 52, 78, 0, 0, 0, 0 }, { ckMalTanne, 50, 84, 0, 0, 0, 0 },
   { mtMalPilz, 56, 60, 0, 0, 0, 0xE83A3A }, { ckMalKaktus, 42, 68, 0, 0, 0, 0 }, { ckMalSchneemann, 42, 63, 0, 0, 0, 0 }, { mtMalLolli, 36, 86, 0, 0, 0, 0xFF5AA8 },
-  { mtMalRakete, 36, 88, 0, 2, 0, 0xE8E8F0 }, { mtMalTnt, 38, 38, 0, 1, 0, 0xD82828 } };
+  { mtMalRakete, 36, 88, 0, 2, 0, 0xE8E8F0 }, { mtMalTnt, 38, 38, 0, 1, 0, 0xD82828 }, { mtMalGlas, 26, 112, 0, 3, 0, 0 }, { mtMalMauer, 36, 108, 0, 3, 0, 0 } };
 
 static bool mtSpriteNeu(SbSprite &s, int b, int h, CkMaler f, bool dellen = false) {      // four samples per pixel; dellen: dents all over
   ckForm = (float)b / h;
@@ -284,8 +301,9 @@ static int mtStell(uint8_t sorte, float luecke = 10) {        // a thing on leve
 static uint8_t mtWahl() {                                     // mostly what belongs to this world, sometimes anything at all
   const uint32_t z = esp_random() % 100;
   if (z < 70) return MT_WELT[mtWelt].dinge[esp_random() % 4];
-  if (z < 82) return MS_TNT;
-  if (z < 88) return MS_RAKETE;
+  if (z < 80) return MS_TNT;
+  if (z < 86) return MS_RAKETE;
+  if (z < 92) return z & 1 ? MS_GLAS : MS_MAUER;
   return esp_random() % MS_TNT;
 }
 static int mtGruppe(int n, float luecke = 10) { int da = 0; for (int i = 0; i < n; i++) da += mtStell(mtWahl(), luecke); return da; }
@@ -298,13 +316,14 @@ static void mtArenaBauen(int nr) {
   for (auto &d : mtDing) d.da = false;
   for (auto &f : mtFass) f.zustand = 0;
   for (auto &b : mtBumm) b.t = 0;
+  for (auto &k : mtSplitter) k.rest = 0;
   mtStrecke(150, 0);
   const int soll = min(5 + nr, 10);                           // so many things to flatten
   const uint8_t grube = mtWelt == 7 ? MB_LAVA : mtWelt == 5 || mtWelt == 6 ? MB_WASSER : esp_random() % 8 == 0 ? MB_LAVA : esp_random() & 1 ? MB_SCHLAMM : MB_WASSER;
   int n = 0;
   while (n < soll && mtX() < 1850) {
     uint8_t art;
-    do art = esp_random() % 9; while (art == mtLetztes);
+    do art = esp_random() % 10; while (art == mtLetztes);
     mtLetztes = art;
     switch (art) {
       case 0: n += mtGruppe(1 + esp_random() % 2); mtZug(sbZuf(24, 60), 0); break;
@@ -315,6 +334,7 @@ static void mtArenaBauen(int nr) {
       case 5: mtStrecke(46, 0, 0, MB_FEDER); mtZug(60, 0); n += mtGruppe(1); break;                                                 // trampoline
       case 6: mtTonne(esp_random() & 1); if (esp_random() & 1) mtTonne(esp_random() & 1); break;
       case 7: n += mtGruppe(1, 4); n += mtStell(MS_TNT, 4); n += mtGruppe(1, 4); mtZug(30, 0); break;                               // TNT between two neighbours
+      case 8: n += mtStell(esp_random() & 1 ? MS_GLAS : MS_MAUER, 16); mtZug(sbZuf(30, 50), 0); break;                                 // a pane of glass or a wall across the way
       default: n += mtStell(MT_WELT[mtWelt].dinge[0]); mtZug(sbZuf(20, 40), 0);
     }
   }
@@ -616,6 +636,18 @@ static void mtDingeMalen() {
     mtDrehBild(s, mtSx(f.x), mtSy(f.y + s.h * 0.25f), f.w, false, 0);
   }
 }
+static void mtSplitterMalen() {                               // shards, one area for all of them
+  uint16_t *p = tft.getBuffer();
+  int x0 = LCD_B, y0 = LCD_H, x1 = 0, y1 = 0;
+  for (auto &k : mtSplitter) {
+    if (k.rest <= 0) continue;
+    const int x = (int)mtSx(k.x), y = (int)mtSy(k.y), xa = max(0, x), xe = min((int)LCD_B, x + k.gr), ya = max(MT_KOPF, y), ye = min((int)LCD_H, y + k.gr);
+    if (xa >= xe || ya >= ye) continue;
+    for (int j = ya; j < ye; j++) for (int i = xa; i < xe; i++) p[j * LCD_B + i] = k.farbe;
+    x0 = min(x0, xa); y0 = min(y0, ya); x1 = max(x1, xe); y1 = max(y1, ye);
+  }
+  if (x1 > x0) sbMerke(x0, y0, x1 - x0, y1 - y0);
+}
 static void mtBummMalen() {                                   // balls of fire
   for (auto &b : mtBumm) {
     if (b.t <= 0) continue;
@@ -671,6 +703,7 @@ static void mtBildMalen(uint32_t jetzt) {
   sbAltN = 0;
   mtDingeMalen();
   mtTruckMalen();
+  mtSplitterMalen();
   mtBummMalen();
   sbFunkenMalen();
   sbAnsageMalen(jetzt);
@@ -705,12 +738,29 @@ static void mtKnallen(float x, float y) {                     // blows up: what 
   MtTruck &t = mtTruck;
   if (fabsf(t.x - x) < 95 && t.y < y + 80) mtWerfen(t.x >= x ? 90 : -90, 300 * sqrtf(MT_WELT[mtWelt].schwer));
 }
+static void mtSplittern(const MtDing &d, float vx) {           // shards all the way up, they fly on with the truck
+  int n = 0;
+  for (auto &k : mtSplitter) {
+    if (k.rest > 0) continue;
+    if (++n > 26) break;
+    const uint16_t f = d.sorte == MS_MAUER && (n & 3) ? (n & 1 ? rgb565(184, 80, 58) : rgb565(140, 60, 44)) : (n & 1 ? 0xFFFF : rgb565(160, 220, 255));
+    k = { d.x + sbZuf(-8, 8), d.y + sbZuf(0.05f, 1) * d.hoch, vx * sbZuf(0.3f, 1.2f) + sbZuf(-40, 40), sbZuf(-20, 170), sbZuf(0.6f, 1.1f), f, (uint8_t)(2 + esp_random() % 4) };
+  }
+}
 static void mtPlatt(MtDing &d) {                              // flat: one less to go
   const MtSorte &q = MT_SORTE[d.sorte];
   d.heil = 0; d.zuend = 0;
   mtRestN--;
   mtHud = mtKarte = true;
   mtJubelBis = mtUhr + 0.9f;
+  if (q.extra == 3) {                                         // glass and walls burst, the truck drives right through
+    d.da = false;
+    mtSplittern(d, mtTruck.vx);
+    klang(KL_HART, 230, 420); klang(KL_STEIN, 200, 500);
+    mtWackel = max(mtWackel, 0.15f);
+    sbAnsage("SMASH!", 84, 600, SB_WEISS, sbHex(0x60C0FF), sbHex(0x2060C0), 20);
+    return;
+  }
   klang(KL_BOMBE, 170, 300);
   if (q.extra == 1) { d.da = false; mtKnallen(d.x, d.y + 18); sbAnsage("BOOM!", 84, 700, { 1, 1, 0.7f }, sbHex(0xFF8A20), sbHex(0xC03000), 21); return; }
   if (q.extra == 2) {                                         // the rocket takes off
@@ -739,7 +789,7 @@ static void mtMaehen(float dt, float wucht) {                 // houses, trees a
   MtTruck &t = mtTruck;
   for (auto &d : mtDing) {
     if (!d.da || d.heil <= 0 || MT_SORTE[d.sorte].hart || fabsf(t.x - d.x) > d.b + MT_D + 6 || t.y > d.y + d.hoch * (0.16f + 0.84f * d.heil) - 4) continue;
-    if (MT_SORTE[d.sorte].extra) { mtPlatt(d); continue; }   // TNT and rockets go off at the first touch
+    if (MT_SORTE[d.sorte].extra) { mtPlatt(d); continue; }   // TNT, rockets, glass and walls go at the first touch
     t.vx *= 1 - 1.4f * dt;
     mtSchaden(d, wucht > 0 ? 1 : dt * (1.3f + fabsf(t.vx) / 70));
   }
@@ -829,6 +879,14 @@ static void mtDingeWeiter(float dt) {                         // fuses, fire, an
     if (d.zuend <= 0) mtPlatt(d);
   }
   for (auto &b : mtBumm) if (b.t > 0) { b.t += dt; if (b.t > 0.45f) b.t = 0; }
+  for (auto &k : mtSplitter) {                                // shards fall and lie for a moment
+    if (k.rest <= 0) continue;
+    k.rest -= dt;
+    k.vy -= mtSchwer() * dt;
+    k.x += k.vx * dt; k.y += k.vy * dt;
+    const float g = mtHoehe(k.x);
+    if (k.y < g) { k.y = g; k.vx = k.vy = 0; k.rest = min(k.rest, 0.2f); }
+  }
   for (auto &f : mtFass) {
     if (f.zustand < 2) continue;
     if (f.art == 2) {                                         // rocket: faster and faster, then it bursts into stars
