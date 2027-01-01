@@ -4699,7 +4699,7 @@ static void handleCmd() {
     tasteSimulieren(n & 15, server.hasArg("ms") ? server.arg("ms").toInt() : 150);
   } else if (was == "demo") {              // plays alone: n=1 BMX, n=2 cockpit, n=3 monster truck, n=0 stops
     if (n >= 1 && (animLaeuft() || debugAn || spielGesperrt())) { sendeFehler(409, "Not now"); return; }
-    if (n == 3) monsterDemo(true); else if (n == 2) cockpitDemo(true); else { cockpitDemo(false); monsterDemo(false); bmxDemo(n == 1); }
+    if (n == 3) monsterDemo(true, server.hasArg("welt") ? server.arg("welt").toInt() : -1); else if (n == 2) cockpitDemo(true); else { cockpitDemo(false); monsterDemo(false); bmxDemo(n == 1); }
   } else if (was == "tipp") {              // touch, x and y in pixels
     gesteVerarbeiten({ G_TIPP, (int)server.arg("x").toInt(), (int)server.arg("y").toInt() });
   } else {

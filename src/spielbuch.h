@@ -26,7 +26,7 @@ static void spielBuchStart() {
                            nvs.isKey("steinbest") ? nvs.getUShort("steinbest", 0) : (uint16_t)0,
                            nvs.isKey("pinbest") ? nvs.getUInt("pinbest", 0) : 0, nvs.isKey("brkbest") ? nvs.getUInt("brkbest", 0) : 0,
                            nvs.isKey("radbest") ? nvs.getUInt("radbest", 0) : 0, nvs.isKey("bmxbest") ? nvs.getUInt("bmxbest", 0) : 0,
-                           nvs.isKey("cockzeit") ? nvs.getUInt("cockzeit", 0) : 0, nvs.isKey("monsterzeit") ? nvs.getUInt("monsterzeit", 0) : 0 };
+                           nvs.isKey("cockzeit") ? nvs.getUInt("cockzeit", 0) : 0, nvs.isKey("truckzeit") ? nvs.getUInt("truckzeit", 0) : 0 };
   if (l.begin("licht", true)) { alt[1] = l.getUChar("merkbest", 0); l.end(); }
   for (int i = 0; i < SPIELE; i++)
     if (alt[i] != spielBuch.rekord[i]) { spielBuch.rekord[i] = alt[i]; spielBuch.wann[i] = 0; }
